@@ -168,6 +168,22 @@ class CloudTests(unittest.TestCase):
         self.assertEqual(other_device.catalog(new), {})
         self.assertFalse(list(self.store.objects("files/")))
 
+    def test_retire_takes_out_some_editions_and_keeps_the_others(self):
+        _, first, _ = self.publish("一", b"pages")
+        _, second, doc = self.publish("二", b"other")
+        self.assertEqual(len(list(self.store.objects("files/"))), 2)
+        kept = self.store.retire("JM7", {first})
+        self.assertEqual(set(kept["editions"]), {second})
+        self.assertEqual(self.store.record("JM7")[0]["editions"], kept["editions"])
+        self.assertEqual([item["Key"] for item in self.store.objects("files/")],
+                         [self.store.object_key("JM7", doc["editions"][second])])
+        # An edition that is gone already, or the last one, is not taken.
+        with self.assertRaises(r2.Conflict):
+            self.store.retire("JM7", {first})
+        with self.assertRaises(r2.Conflict):
+            self.store.retire("JM7", {second})
+        self.assertEqual(set(self.store.record("JM7")[0]["editions"]), {second})
+
     def test_simultaneous_publications_merge_without_losing_an_edition(self):
         self.client.before_put=lambda:self.publish("另一本", b"other")
         _, _, doc=self.publish("本地", b"main")
