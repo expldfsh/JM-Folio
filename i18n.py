@@ -324,10 +324,20 @@ ZH = {
     "Clear tags": "清除标签",
     "Find a tag:": "查找标签：",
     "Remove this tag from the filter": "不再按这个标签筛选",
-    "Show only the comics that have the tags you choose.": "只显示带有所选标签的作品。",
+    "Show only the comics that have the tags you choose, or hide the comics with tags you do not want.":
+        "只显示带有所选标签的作品，或者屏蔽带有不想看的标签的作品。",
     "Tags filter your library. JMComic results are not filtered.": "标签只筛选本地书库，不筛选 JM 的搜索结果。",
     "Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all.":
         "点一个标签，只显示带这个标签的作品。选了多个标签时，作品要同时带有它们。",
+    "Tick Hide to leave out every comic that has the tag. Hidden tags stay hidden after a restart.":
+        "勾选「屏蔽」，带这个标签的作品都不显示。屏蔽的标签在重新打开 JMFolio 后仍然有效。",
+    "Hide": "屏蔽",
+    "Hidden:": "已屏蔽：",
+    "Show the comics with this tag again": "取消屏蔽，重新显示带这个标签的作品",
+    "Hide comics tagged “{tag}”": "屏蔽标签「{tag}」",
+    "Hidden tags…": "屏蔽的标签…",
+    "Every comic that would be listed here has a hidden tag.": "符合条件的作品都带有已屏蔽的标签。",
+    "Could not save the hidden tags: {error}": "未能保存屏蔽的标签：{error}",
     "No comic in your library has all the chosen tags.": "书库里没有同时带有所选标签的作品。",
     "Nothing in your library matches “{text}” and has all the chosen tags.": "书库里没有和「{text}」匹配、又带有所选标签的作品。",
     "Copied {key}": "已复制 {key}",
