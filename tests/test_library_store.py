@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import os
 import sqlite3
@@ -8,7 +9,7 @@ import time
 import unittest
 from contextlib import closing
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import library_store
 from library_store import (CATALOG, CHECK_PREFIX, TEMP, LibraryError, LibraryLock, check_catalog, library_file,
@@ -146,19 +147,40 @@ class LibraryStoreTests(unittest.TestCase):
                 (Path(folder) / "settings.json").write_text(text, encoding="utf-8")
                 self.assertEqual(read_settings(folder), {})
 
-    def test_only_a_successfully_migrated_pointer_is_removed(self):
+    def test_a_failed_pointer_update_keeps_the_previous_selection(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            pointer, legacy = root / "local", root / "legacy"
+            pointer = root / ".folio-library"
             a, b = root / "A", root / "B"
-            legacy.write_text(str(a), encoding="utf-8")
-            write_pointer(pointer, b)
-            self.assertEqual(read_pointer(legacy), a)
+            self.assertTrue(write_pointer(pointer, b))
             with patch.object(Path, "replace", side_effect=PermissionError):
-                self.assertFalse(write_pointer(pointer, a, legacy))
-            self.assertEqual((read_pointer(pointer), read_pointer(legacy)), (b, a))
-            self.assertTrue(write_pointer(pointer, a, legacy))
-            self.assertFalse(legacy.exists())
+                self.assertFalse(write_pointer(pointer, a))
+            self.assertEqual(read_pointer(pointer), b)
+            self.assertEqual(list(root.iterdir()), [pointer])
+
+    def test_fresh_install_ignores_the_old_home_pointer(self):
+        # folio.py creates the desktop at import time. Run its startup handler up to the folder picker.
+        source = Path(__file__).resolve().parents[1] / "folio.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "open_library"]
+        with tempfile.TemporaryDirectory() as home:
+            program = Path(home) / "program"
+            program.mkdir()
+            old = Path(home) / ".folio-library"
+            old.write_text(str(Path(home) / "deleted"), encoding="utf-8")
+            pointer = program / ".folio-library"
+            default = program / "Data"
+            reader, root, dialogs = Mock(wraps=read_pointer), Mock(), Mock()
+            dialogs.choose_first_library.return_value = None
+            ui = dict(vars(library_store), POINTER=pointer, LEGACY_POINTER=old, read_pointer=reader,
+                      requested_library=lambda: (None, False), default_library=lambda: default,
+                      offered_library=lambda: default, root=root, dialogs=dialogs)
+            exec(compile(tree, str(source), "exec"), ui)
+            with patch.object(Path, "home", return_value=Path(home)), self.assertRaises(SystemExit):
+                ui["open_library"]()
+            reader.assert_called_once_with(pointer)
+            dialogs.choose_first_library.assert_called_once_with(root, default)
+            self.assertTrue(old.exists())
 
     def test_a_library_inside_the_pointers_folder_is_remembered_by_a_relative_path(self):
         with tempfile.TemporaryDirectory() as folder:

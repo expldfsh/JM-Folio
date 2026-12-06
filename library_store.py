@@ -79,8 +79,8 @@ def read_pointer(file):
     return file.parent.absolute() / path
 
 
-def write_pointer(file, folder, legacy=None):
-    """Remember the library, then retire the legacy pointer actually used to open it."""
+def write_pointer(file, folder):
+    """Remember the library next to the program after it opens successfully."""
     file, folder = Path(file), Path(folder)
     try:
         if read_pointer(file) != folder:
@@ -99,11 +99,6 @@ def write_pointer(file, folder, legacy=None):
                 pending.replace(file)
     except OSError:
         return False
-    if legacy is not None and legacy != file and read_pointer(legacy) == folder:
-        try:
-            legacy.unlink()
-        except OSError:
-            pass
     return True
 
 

@@ -113,6 +113,58 @@ function SqliteExec(Db: NativeInt; Sql: AnsiString; Callback, Arg, ErrorText: Na
 function SqliteClose(Db: NativeInt): Integer;
   external 'sqlite3_close@{sys}\winsqlite3.dll stdcall delayload uninstallonly';
 
+function OpenDirectoryHandle(Name: String; Access, Share: Cardinal; Security: NativeInt;
+  Creation, Flags: Cardinal; Template: NativeInt): NativeInt;
+  external 'CreateFileW@kernel32.dll stdcall delayload uninstallonly';
+function GetFinalDirectoryPath(Handle: NativeInt; Buffer: String; Size, Flags: Cardinal): Cardinal;
+  external 'GetFinalPathNameByHandleW@kernel32.dll stdcall delayload uninstallonly';
+function CloseDirectoryHandle(Handle: NativeInt): Integer;
+  external 'CloseHandle@kernel32.dll stdcall delayload uninstallonly';
+
+function FinalDirectoryPath(const Dir: String): String;
+var
+  Handle: NativeInt;
+  Buffer: String;
+  Count: Cardinal;
+begin
+  Result := '';
+  { OPEN_EXISTING with FILE_FLAG_BACKUP_SEMANTICS opens the directory itself. }
+  Handle := OpenDirectoryHandle(Dir, 0, 7, 0, 3, $02000000, 0);
+  if Handle = -1 then Exit;
+  try
+    SetLength(Buffer, 32768);
+    { A normalized NT path resolves junctions, drive aliases and short filenames. }
+    Count := GetFinalDirectoryPath(Handle, Buffer, Length(Buffer), 2);
+    if (Count > 0) and (Count < Cardinal(Length(Buffer))) then
+      Result := Copy(Buffer, 1, Count);
+  finally
+    CloseDirectoryHandle(Handle);
+  end;
+end;
+
+function OutsideDocuments(const Dir: String): Boolean;
+var
+  Documents, DefaultDocs, Target, Known: String;
+begin
+  Result := False;
+  { CSIDL_PERSONAL follows Windows folder redirection, including OneDrive.
+    Do not create a missing Documents folder while deciding what to delete. }
+  Documents := GetShellFolderByCSIDL(5, False);
+  if Documents = '' then Exit;
+  DefaultDocs := AddBackslash(GetEnv('USERPROFILE')) + 'Documents';
+  if PathStartsWith(AddBackslash(Documents), AddBackslash(Dir), True) or
+     PathStartsWith(AddBackslash(DefaultDocs), AddBackslash(Dir), True) then Exit;
+  Target := FinalDirectoryPath(Dir);
+  Known := FinalDirectoryPath(Documents);
+  if (Target = '') or (Known = '') or
+     PathStartsWith(AddBackslash(Known), AddBackslash(Target), True) then Exit;
+  if not PathSame(Documents, DefaultDocs) and DirExists(DefaultDocs) then begin
+    Known := FinalDirectoryPath(DefaultDocs);
+    if (Known = '') or PathStartsWith(AddBackslash(Known), AddBackslash(Target), True) then Exit;
+  end;
+  Result := True;
+end;
+
 function HasLibrary(const Dir: String): Boolean;
 var
   Catalog: String;
@@ -163,7 +215,7 @@ begin
   if (Length(Dir) <= Length(ExtractFileDrive(Dir)) + 1) or
      PathStartsWith(AddBackslash(GetEnv('USERPROFILE')), AddBackslash(Dir), True) or
      PathStartsWith(AddBackslash(AppDir), AddBackslash(Dir), True) then Exit;
-  if HasLibrary(Dir) then Result := Dir;
+  if OutsideDocuments(Dir) and HasLibrary(Dir) then Result := Dir;
 end;
 
 { /DELETEDATA lets a silent uninstall remove the default Data library. }
@@ -321,13 +373,18 @@ begin
   if (CurUninstallStep <> usPostUninstall) or not DeleteData then
     Exit;
   Remaining := LibraryDir;
-  if HasLibrary(LibraryDir) and not InUse(AddBackslash(LibraryDir) + '.jmfolio-lock') then begin
+  if HasLibrary(LibraryDir) and not InUse(AddBackslash(LibraryDir) + '.jmfolio-lock') and
+     OutsideDocuments(LibraryDir) then begin
     { Rename only the folder shown to the user. A pre-existing sibling is never removed. }
     Doomed := GenerateUniqueName(ExtractFileDir(LibraryDir), '.deleting');
     if RenameFile(LibraryDir, Doomed) then begin
-      if DelTree(Doomed, True, True, True) then begin
-        RemoveDir(ExpandConstant('{app}'));
-        Exit;
+      { Even if a path alias moved Documents itself, its known location must
+        still be accessible before we delete a single file. Otherwise restore. }
+      if OutsideDocuments(Doomed) then begin
+        if DelTree(Doomed, True, True, True) then begin
+          if OutsideDocuments(ExpandConstant('{app}')) then RemoveDir(ExpandConstant('{app}'));
+          Exit;
+        end;
       end;
       if not RenameFile(Doomed, LibraryDir) then Remaining := Doomed;
     end;

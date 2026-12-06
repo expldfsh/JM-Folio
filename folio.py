@@ -104,8 +104,6 @@ PANEL_WRAP=SIDE_WIDTH-40
 # The last library is remembered next to the program, so deleting the program folder
 # and the library leaves nothing behind. None means this copy saves no pointer.
 POINTER = pointer_file()
-# Earlier versions kept the pointer in the home folder.
-LEGACY_POINTER = Path.home() / ".folio-library"
 
 def requested_library():
     """Return a library folder named on the command line and whether creating it was confirmed."""
@@ -161,12 +159,8 @@ def open_library():
     """Open the requested or remembered library, asking for a folder when neither works."""
     folder, confirmed = requested_library()
     chosen = folder is not None
-    legacy = None
     if not chosen and POINTER is not None:
         folder = read_pointer(POINTER)
-        if folder is None and not POINTER.exists() and LEGACY_POINTER != POINTER:
-            folder = read_pointer(LEGACY_POINTER)
-            legacy = LEGACY_POINTER
     # A true first start: nothing requested and nothing remembered.
     first_start = folder is None and not chosen and (POINTER is None or not POINTER.exists())
     if first_start and is_library(default_library()):
@@ -175,7 +169,6 @@ def open_library():
     hint = folder
     while True:
         if folder is None:
-            legacy = None
             if first_start:
                 # One dialog says what a library is and where it goes; using its folder needs no second question.
                 # The main window is still empty and would lie over the dialog, so it waits out of sight.
@@ -206,7 +199,7 @@ def open_library():
             else:
                 check_catalog(folder)
             lock.acquire()
-            return folder, lock, open_catalog(folder, create, initialize_temp=True), legacy
+            return folder, lock, open_catalog(folder, create, initialize_temp=True)
         except (OSError, sqlite3.Error, LibraryError) as error:
             lock.release()
             if SWITCH_CHILD:
@@ -245,7 +238,7 @@ if theme.zoom != 1.0:
 style = theme.start(root)
 theme.apply(root, theme.resolve("system", root))
 # library_lock stays referenced for the whole session; the lock ends with the process.
-library, library_lock, db, legacy = open_library()
+library, library_lock, db = open_library()
 download_threads = image_threads(read_settings(library).get("image_threads")) or DEFAULT_IMAGE_THREADS
 saved_login = read_session(library)
 if saved_login:
@@ -8424,7 +8417,7 @@ if SWITCH_CHILD and not SELF_TEST_CHILD:
     root.deiconify()
     root.update_idletasks()
 if POINTER is not None and not (SELF_TEST or SELF_TEST_CHILD):
-    write_pointer(POINTER, library, legacy)
+    write_pointer(POINTER, library)
 if SWITCH_CHILD:
     reply_to_switch()
 if SELF_TEST_CHILD:

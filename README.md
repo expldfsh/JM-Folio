@@ -20,7 +20,7 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 
 ## 第一次使用
 
-在[发布页](https://github.com/expldfsh/JM-Folio/releases)按系统和文件名结尾选择。比如 Windows 安装包叫 `JMFolio-1.0.0-windows-x64-setup.exe`。下载后可以直接安装或解压，无需另装 Python。
+在[发布页](https://github.com/expldfsh/JM-Folio/releases)按系统和文件名结尾选择。比如 Windows 安装包的文件名以 `-windows-x64-setup.exe` 结尾。下载后可以直接安装或解压，无需另装 Python。
 
 | Windows 10+（x64） | macOS 15+（Apple 芯片） | macOS 15+（Intel） | Linux x64（glibc 2.39+） |
 | --- | --- | --- | --- |

@@ -19,7 +19,7 @@ JMFolio is a desktop comic library organized by JM number. Import your ZIPs, fil
 
 ## Getting started
 
-On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the end of the file name to your computer. For example, the Windows installer is `JMFolio-1.0.0-windows-x64-setup.exe`. Each download includes Python.
+On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the end of the file name to your computer. For example, the Windows installer ends in `-windows-x64-setup.exe`. Each download includes Python.
 
 | Windows 10+ (x64) | macOS 15+ (Apple silicon) | macOS 15+ (Intel) | Linux x64 (glibc 2.39+) |
 | --- | --- | --- | --- |
