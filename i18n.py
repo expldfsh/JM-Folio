@@ -338,6 +338,7 @@ ZH = {
     "Hidden tags…": "屏蔽的标签…",
     "Every comic that would be listed here has a hidden tag.": "符合条件的作品都带有已屏蔽的标签。",
     "Could not save the hidden tags: {error}": "未能保存屏蔽的标签：{error}",
+    "{key} is not listed: it has a hidden tag ({tags}).": "{key} 带有已屏蔽的标签（{tags}），所以没有列出。",
     "No comic in your library has all the chosen tags.": "书库里没有同时带有所选标签的作品。",
     "Nothing in your library matches “{text}” and has all the chosen tags.": "书库里没有和「{text}」匹配、又带有所选标签的作品。",
     "Copied {key}": "已复制 {key}",

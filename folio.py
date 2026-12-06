@@ -5746,6 +5746,11 @@ def go_to_library(key=None):
         tree.selection_set(key)
         tree.focus(key)
         tree.see(key)
+    elif key:
+        # The library has it, but a hidden tag keeps it out of the list: that is said, not left to guess.
+        hiding=[spelling for name,spelling in split_tags(book(key).get("Tags")).items() if name in hidden_tags]
+        if hiding:
+            say(tr("{key} is not listed: it has a hidden tag ({tags}).",key=key,tags="、".join(hiding)),"stopped")
 
 def update_search_button(*_):
     """Search JMComic can be clicked when there is something to search for and no search is running. While
