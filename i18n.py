@@ -121,6 +121,29 @@ ZH = {
     "Delete cloud copy…": "删除云端副本…",
     "Delete local credential file": "删除本机凭证文件",
     "Different editions": "两端版本不同",
+    "This computer and the cloud have different editions of this comic.": "这部作品在本地和云端的版本不同。",
+    "Replace local with cloud editions": "本地改成云端版本",
+    "Replace cloud with local editions": "云端改成本地版本",
+    "Replace local with cloud editions ({count})": "本地改成云端版本（{count}）",
+    "Replace cloud with local editions ({count})": "云端改成本地版本（{count}）",
+    "Download the cloud's editions that are not on this computer, then move the ones here that the cloud does not have to Recently Deleted.":
+        "先从云端下载本地没有的版本，再把云端没有的本地版本移到「最近删除」。",
+    "Upload the editions on this computer that the cloud does not have, then delete the cloud's editions that are not here from R2, for everyone who uses the bucket.":
+        "先把云端没有的本地版本上传，再从 R2 删除本地没有的云端版本，所有使用这个桶的人都会受影响。",
+    "Replace the editions of {key} on this computer with the cloud's?": "把 {key} 在本地的版本改成云端的版本？",
+    "Replace the editions of {count} comics on this computer with the cloud's?": "把 {count} 部作品在本地的版本改成云端的版本？",
+    "The cloud's editions that are not on this computer are downloaded first. Then the editions on this computer that the cloud does not have go to Recently Deleted, where they can be restored with their reading position.":
+        "先从云端下载本地没有的版本。成功后，云端没有的本地版本会移到「最近删除」，可以连同阅读进度还原。",
+    "Replace the cloud's editions of {key} with the ones on this computer?": "把 {key} 在云端的版本改成本地的版本？",
+    "Replace the cloud's editions of {count} comics with the ones on this computer?": "把 {count} 部作品在云端的版本改成本地的版本？",
+    "The editions on this computer that the cloud does not have are uploaded first. Then the cloud's editions that are not on this computer are deleted from R2, for everyone who uses this bucket. This cannot be undone.":
+        "先上传云端没有的本地版本。成功后，本地没有的云端版本会从 R2 删除。所有使用这个桶的人都会受影响，删除后无法恢复。",
+    "Started for {count} comics · {skipped} skipped: a task of theirs is still running, or an edition to remove is open":
+        "已开始处理 {count} 部作品 · 跳过 {skipped}：它们还有任务没完成，或者要移除的版本正在阅读",
+    "Started for {count} comics · see the task list": "已开始处理 {count} 部作品 · 进度见任务列表",
+    "The cloud no longer has {key}.": "云端已经没有 {key}。",
+    "{key} on this computer now has the cloud's editions": "{key} 在本地已改成云端的版本",
+    "The cloud now has the editions of {key} that are on this computer": "{key} 在云端已改成本地的版本",
     "Disconnect": "断开连接",
     "Enter a connection name and both access keys.": "请填写连接名称和两项访问密钥。",
     "Enter the HTTPS S3 endpoint shown in your Cloudflare R2 dashboard.": "请填写 Cloudflare R2 控制台显示的 HTTPS S3 地址。",

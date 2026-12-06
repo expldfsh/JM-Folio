@@ -4310,25 +4310,37 @@ def cloud_cover(path, pages):
         return ""
 
 
+def publish_entries(store, key, entries, meta, cover, check, progress):
+    """In a cloud task: publish the local editions of key in entries, (path, digest, pages, manifest, label), with
+    meta and cover, the comic's cover file or None. Returns the book as the cloud has it then."""
+    doc = None
+    picture = None
+    for path, digest, pages, manifest, label in entries:
+        check()
+        if file_digest(path, check) != digest:
+            raise ValueError(tr("The ZIP changed. Select it again."))
+        if not picture:
+            if cover and cover.is_file():
+                with Image.open(cover) as image:
+                    picture = base64.b64encode(cover_jpeg(image)).decode("ascii")
+            else:
+                picture = cloud_cover(path, pages)
+        doc = store.publish(key, path, digest, label, meta, picture, check, manifest=manifest, progress=progress)
+    return doc
+
+
+def local_entries(key):
+    """The editions of key whose ZIPs are here, as publish_entries takes them."""
+    return [(e.path, e.fingerprint, e.pages, e.manifest, edition_label(str(e.path), e.fingerprint))
+            for e in library_sync.editions_for(db, library, key) if e.path.is_file()]
+
+
 def upload_files(key, entries, meta, *, done=None, failed=None):
     if not cloud.store or not cloud.writable:
         raise ValueError(tr("Connect with cloud write access to upload."))
     cover = current_cover(db, library, key)
     def work(store, folder, check, progress):
-        doc = None
-        picture = None
-        for path, digest, pages, manifest, label in entries:
-            check()
-            if file_digest(path, check) != digest:
-                raise ValueError(tr("The ZIP changed. Select it again."))
-            if not picture:
-                if cover and cover.is_file():
-                    with Image.open(cover) as image:
-                        picture = base64.b64encode(cover_jpeg(image)).decode("ascii")
-                else:
-                    picture = cloud_cover(path, pages)
-            doc = store.publish(key, path, digest, label, meta, picture, check, manifest=manifest, progress=progress)
-        return doc
+        return publish_entries(store, key, entries, meta, cover, check, progress)
     def finish(doc):
         cloud.updated(key, doc)
         if done:
@@ -4341,9 +4353,7 @@ def upload_selected(keys):
         cloud.show()
         return
     for key in keys:
-        editions = library_sync.editions_for(db, library, key)
-        entries = [(e.path, e.fingerprint, e.pages, e.manifest, edition_label(str(e.path), e.fingerprint))
-                   for e in editions if e.path.is_file()]
+        entries = local_entries(key)
         if entries:
             upload_files(key, entries, public_fields(book(key)))
 
@@ -4428,6 +4438,146 @@ def remove_cloud_book(key):
         check()
         return store.remove(key, doc)
     tasks.cloud_job(key, tr("Delete cloud copy…"), work, lambda new: cloud.updated(key, new))
+
+
+# When this computer and the cloud have different editions of a comic, one side can be made the same as the other.
+# Nothing is taken away before the other side has what it lacked: first the missing editions are copied over, then
+# the ones the other side does not have are removed.
+
+def edition_sets(key):
+    """The editions of key, by digest: those whose ZIPs are on this computer, and those in the cloud."""
+    readable()
+    return set(availability["hashes"].get(key, set())), set(cloud.books.get(key, {}).get("editions", {}))
+
+
+def editions_differ(key):
+    """Whether this computer and the cloud both have editions of key, but not the same ones."""
+    local, remote = edition_sets(key)
+    return bool(cloud.verified and local and remote and local != remote)
+
+
+def confirm_replacement(title, question, consequences):
+    return messagebox.askyesno(title, question + "\n\n" + consequences, parent=root, default="no")
+
+
+def say_replacements(queued, skipped):
+    if skipped:
+        say(tr("Started for {count} comics · {skipped} skipped: a task of theirs is still running, or an edition to remove is open",
+               count=queued, skipped=", ".join(skipped)), "stopped")
+    elif queued > 1:
+        say(tr("Started for {count} comics · see the task list", count=queued))
+
+
+def use_cloud_editions(keys):
+    """Make the editions on this computer those of the cloud, for each of keys whose editions differ: the cloud's
+    editions that are not here are downloaded, then the ones here that the cloud does not have go to Recently
+    Deleted. A task each."""
+    keys = [key for key in keys if editions_differ(key)]
+    if not keys or not cloud.store:
+        return
+    if not confirm_replacement(tr("Replace local with cloud editions"),
+                               tr("Replace the editions of {key} on this computer with the cloud's?", key=keys[0]) if len(keys) == 1
+                               else tr("Replace the editions of {count} comics on this computer with the cloud's?", count=len(keys)),
+                               tr("The cloud's editions that are not on this computer are downloaded first. Then the "
+                                  "editions on this computer that the cloud does not have go to Recently Deleted, where "
+                                  "they can be restored with their reading position.")):
+        return
+    skipped = []
+    for key in keys:
+        local, remote = edition_sets(key)
+        extra = local - remote
+        if tasks.pending(key) or any((key, digest) in readers for digest in extra):
+            skipped.append(key)
+            continue
+        replace_local_editions(key, local, extra)
+    say_replacements(len(keys) - len(skipped), skipped)
+
+
+def replace_local_editions(key, local, extra):
+    """The task of use_cloud_editions for key: local are the digests of its editions here, extra the ones of them
+    the cloud did not have when this was asked for."""
+    def work(store, folder, check, progress):
+        doc, _ = store.record(key)
+        if not r2_library.has_book(doc):
+            raise ValueError(tr("The cloud no longer has {key}.", key=key))
+        fetched = []
+        for digest, edition in doc["editions"].items():
+            if digest in local:
+                continue
+            path = folder / (digest + ".zip")
+            store.fetch(key, digest, edition, path, check, progress)
+            fetched.append((path, digest, index_zip(path), edition.get("manifest")))
+        return doc, fetched
+
+    def done(result):
+        doc, fetched = result
+        for path, digest, pages, manifest in fetched:
+            apply_import(path, (pages, digest), confirmed=key, details=doc["meta"], manifest=manifest)
+        # Only now that the cloud's editions are here do the others go; one opened meanwhile stays.
+        for digest in extra - set(doc["editions"]):
+            if (key, digest) not in readers:
+                trash_file(db, library, key, fingerprint=digest)
+        cloud.updated(key, doc)
+        say(tr("{key} on this computer now has the cloud's editions", key=key), "ok")
+
+    tasks.cloud_job(key, tr("Replace local with cloud editions"), work, done)
+
+
+def use_local_editions(keys):
+    """Make the cloud's editions those of this computer, for each of keys whose editions differ: the editions here
+    that the cloud does not have are uploaded, then the cloud's that are not here are deleted from R2, for everyone
+    who uses the bucket. A task each."""
+    keys = [key for key in keys if editions_differ(key)]
+    if not keys or not cloud.writable:
+        return
+    if not confirm_replacement(tr("Replace cloud with local editions"),
+                               tr("Replace the cloud's editions of {key} with the ones on this computer?", key=keys[0]) if len(keys) == 1
+                               else tr("Replace the cloud's editions of {count} comics with the ones on this computer?", count=len(keys)),
+                               tr("The editions on this computer that the cloud does not have are uploaded first. Then the "
+                                  "cloud's editions that are not on this computer are deleted from R2, for everyone who "
+                                  "uses this bucket. This cannot be undone.")):
+        return
+    skipped = []
+    for key in keys:
+        if tasks.pending(key):
+            skipped.append(key)
+            continue
+        local, remote = edition_sets(key)
+        replace_cloud_editions(key, local_entries(key), remote - local)
+    say_replacements(len(keys) - len(skipped), skipped)
+
+
+def replace_cloud_editions(key, entries, extra):
+    """The task of use_local_editions for key: entries are its editions here, as publish_entries takes them, and
+    extra the digests of the cloud's editions that were not here when this was asked for."""
+    meta = public_fields(book(key))
+    cover = current_cover(db, library, key)
+    mine = {entry[1] for entry in entries}
+
+    def work(store, folder, check, progress):
+        doc, _ = store.record(key)
+        present = set(doc["editions"]) if r2_library.has_book(doc) else set()
+        publish_entries(store, key, [entry for entry in entries if entry[1] not in present], meta, cover, check, progress)
+        doc, _ = store.record(key)
+        # Only what was seen is deleted: an edition another device added meanwhile stops this.
+        left = set(doc["editions"]) - mine
+        if left != extra:
+            raise r2_library.Conflict()
+        check()
+        if left:
+            doc = store.retire(key, left)
+        # A JM edition carries its page list in the cloud too, which one edition of a book can have; the one
+        # deleted may have had it.
+        for path, digest, pages, manifest, label in entries:
+            if manifest and not doc["editions"].get(digest, {}).get("manifest"):
+                doc = store.publish(key, path, digest, label, meta, "", check, manifest=manifest)
+        return doc
+
+    def done(doc):
+        cloud.updated(key, doc)
+        say(tr("The cloud now has the editions of {key} that are on this computer", key=key), "ok")
+
+    tasks.cloud_job(key, tr("Replace cloud with local editions"), work, done)
 
 
 def cloud_read_error(key, error):
@@ -6505,6 +6655,19 @@ def show_multi_detail(keys):
                            state="disabled" if switch_pending or tasks.stopping else "normal")
     for button in (multi_export,multi_trash):
         button.configure(state="disabled" if import_running or switch_pending else "normal")
+    differing=sum(1 for key in keys if editions_differ(key))
+    if differing:
+        busy=import_running or switch_pending
+        multi_use_cloud.configure(text=tr("Replace local with cloud editions ({count})",count=differing),
+                                  state="normal" if cloud.store and not busy else "disabled")
+        multi_use_local.configure(text=tr("Replace cloud with local editions ({count})",count=differing),
+                                  state="normal" if cloud.writable and not busy else "disabled")
+        if not multi_use_cloud.winfo_manager():
+            multi_use_cloud.pack(fill="x",pady=2,after=multi_upload)
+            multi_use_local.pack(fill="x",pady=2,after=multi_use_cloud)
+    else:
+        multi_use_cloud.pack_forget()
+        multi_use_local.pack_forget()
 
 def has_edition(key):
     return db.execute("SELECT 1 FROM editions WHERE id=?",(key,)).fetchone() is not None
@@ -7399,6 +7562,11 @@ def button_help(text):
         tr("Read"): tr("Open the reader on this comic."),
         tr("Comments"): tr("Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any."),
         tr("Show in library"): tr("Go to this comic in your library."),
+        tr("Replace local with cloud editions"): tr("Download the cloud's editions that are not on this computer, then move "
+                                                    "the ones here that the cloud does not have to Recently Deleted."),
+        tr("Replace cloud with local editions"): tr("Upload the editions on this computer that the cloud does not have, then "
+                                                    "delete the cloud's editions that are not here from R2, for everyone who "
+                                                    "uses the bucket."),
         tr("Cancel this download"): tr("Stop this download. The pages it has fetched are removed."),
         tr("Cancel this check"): tr("Stop checking this comic's details."),
         tr("Try again"): tr("Start this again."),
@@ -7498,6 +7666,15 @@ def set_actions():
     selection_buttons[4].configure(text=tr("Remove local copies…") if local and remote else tr("Move to Recently Deleted"),
                                    command=(lambda:remove_local_copies(current())) if local and remote else delete_entry)
     cloud_delete.configure(state="normal" if remote and cloud.writable and not busy else "disabled")
+    # Editions that differ between this computer and the cloud: either side can be made like the other.
+    if selected and editions_differ(selected):
+        waiting=busy or tasks.pending(selected)
+        use_cloud_button.configure(state="normal" if cloud.store and not waiting else "disabled")
+        use_local_button.configure(state="normal" if cloud.writable and not waiting else "disabled")
+        if not mismatch_box.winfo_manager():
+            mismatch_box.pack(fill="x",after=cloud_delete)
+    else:
+        mismatch_box.pack_forget()
     if selected and not db.execute("SELECT 1 FROM books WHERE id=?",(selected,)).fetchone():
         for button in (selection_buttons[3], selection_buttons[4]):
             button.configure(state="disabled")
@@ -7758,6 +7935,15 @@ upload_button.pack(fill="x",pady=2)
 hint(upload_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else selection_reason())
 cloud_delete=ttk.Button(single_panel,text=tr("Delete cloud copy…"),command=lambda:remove_cloud_book(current()))
 cloud_delete.pack(fill="x",pady=2)
+# For a comic whose editions here and in the cloud differ: either side can be made like the other.
+mismatch_box=ttk.Frame(single_panel)
+WrapLabel(mismatch_box,PANEL_WRAP,text=tr("This computer and the cloud have different editions of this comic."),
+          justify="left").pack(anchor="w",pady=(6,2))
+use_cloud_button=ttk.Button(mismatch_box,text=tr("Replace local with cloud editions"),command=lambda:use_cloud_editions(selected_keys()))
+use_cloud_button.pack(fill="x",pady=2)
+use_local_button=ttk.Button(mismatch_box,text=tr("Replace cloud with local editions"),command=lambda:use_local_editions(selected_keys()))
+use_local_button.pack(fill="x",pady=2)
+hint(use_local_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else waiting_reason())
 review_button=ttk.Button(single_panel,command=review_ocr)
 # For a comic without a readable ZIP: Download to library and Import ZIP…; while it downloads, its progress.
 download_box=ttk.Frame(single_panel)
@@ -7775,6 +7961,14 @@ multi_download=ttk.Button(multi_panel,command=lambda:download_selected())
 multi_download.pack(fill="x",pady=2)
 multi_upload=ttk.Button(multi_panel,text=tr("Upload selected to cloud"),command=lambda:upload_selected(selected_keys()))
 multi_upload.pack(fill="x",pady=2)
+# Shown while some of the selected comics have different editions here and in the cloud.
+multi_use_cloud=ttk.Button(multi_panel,command=lambda:use_cloud_editions(selected_keys()))
+multi_use_local=ttk.Button(multi_panel,command=lambda:use_local_editions(selected_keys()))
+hint(multi_use_cloud,tr("Download the cloud's editions that are not on this computer, then move the ones here that the cloud "
+                        "does not have to Recently Deleted."),waiting_reason)
+hint(multi_use_local,tr("Upload the editions on this computer that the cloud does not have, then delete the cloud's editions "
+                        "that are not here from R2, for everyone who uses the bucket."),
+     lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else waiting_reason())
 multi_verify=ttk.Button(multi_panel,command=verify_selected)
 multi_verify.pack(fill="x",pady=2)
 multi_export=ttk.Button(multi_panel,text=tr("Export selected to Excel…"),command=lambda:export(selected_keys()))
