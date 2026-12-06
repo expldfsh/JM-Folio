@@ -785,6 +785,12 @@ ZH = {
     "In library": "已在书库",
     "Show in library": "在书库中查看",
     "Download and add": "下载并添加",
+    "Add to library": "添加到书库",
+    "Keep this comic in your library without downloading it: its details and cover are saved. Read it online from the library, or download it later.":
+        "不下载，只把这部作品的资料和封面存进书库。之后可以在书库里找到它、在线阅读，也可以再下载。",
+    "Adding {key} to the library…": "正在把 {key} 添加到书库…",
+    "Added {key} to the library without downloading it": "已把 {key} 添加到书库（未下载）",
+    "Could not add {key} to the library: {reason}": "未能把 {key} 添加到书库：{reason}",
     "Download to library": "下载到书库",
     "Import ZIP…": "导入 ZIP…",
     "Choose the ZIP of {key}": "选择 {key} 的 ZIP",

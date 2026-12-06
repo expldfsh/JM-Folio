@@ -6236,6 +6236,9 @@ def update_result_actions(number):
             choices+=download_choices_for(key,tr("Download to library"))
     else:
         choices=download_choices_for(key,tr("Download and add"))
+        if state not in ("running","waiting"):
+            # Kept in the library without its file: it is read online from there, and downloaded when wanted.
+            choices.append((tr("Add to library"),lambda:add_to_library(number)))
     # What has its ZIP is read from the library; anything else can be read online without downloading it.
     if readable().get(key):
         choices.append((tr("Read"),lambda:read(key)))
@@ -6249,10 +6252,80 @@ def update_result_actions(number):
         if text==tr("Upload to cloud") and not cloud.writable:
             button.configure(state="disabled")
             continue
+        if text==tr("Add to library"):
+            button.configure(state="disabled" if number in adding or switch_pending else "normal")
+            continue
         button.configure(state="disabled" if text not in (tr("Show in library"),tr("Cancel this download"),tr("Test connection…"),
                                                            tr("Read"),tr("Read online"),tr("Comments"))
                          and (switch_pending or tasks.stopping) else "normal")
     result_state.set(task_text(key))
+
+# The JM numbers of the comics being added to the library without their files, while JMComic is asked.
+adding=set()
+
+def keep_in_library(key,details,picture=None):
+    """Write a comic of JMComic into the catalog without its file: its details, and picture, the bytes of JMComic's
+    cover, as its cover when it has none yet. What the library already holds of it stays."""
+    image=None
+    if picture:
+        try:
+            with Image.open(BytesIO(picture)) as opened:
+                opened.load()
+                image=opened.copy()
+        except (OSError,ValueError,Image.DecompressionBombError):
+            # The details are worth having without the picture.
+            image=None
+    with db:
+        save(key,fill_details(book(key),catalog_fields(details,details.get("pages"))))
+        if image is not None and not current_cover(db,library,key):
+            thumb(key,image)
+
+def add_to_library(number):
+    """Keep a comic of JMComic in the library without downloading it: its details as JMComic gives them, and its
+    cover. In the library it is listed without a file: it can be read online from there, and downloaded later."""
+    key="JM"+number
+    if number in adding or in_library(key):
+        return
+    found=jm_results["details"].get(number)
+    known=found if found and "error" not in found else None
+    # JMComic's details of one comic do not say when it was updated; the list it was chosen from did.
+    updated=result_of(key).get("updated","")
+    session=JM
+    def fetch():
+        # In a JM thread. The cover is the large one, as a check of the library's details takes it.
+        details=known or session.lookup(number)
+        try:
+            picture=session.cover(number,small=False)
+        except jm_source.JmError:
+            picture=None
+        return details,picture
+    adding.add(number)
+    say(tr("Adding {key} to the library…",key=key))
+    update_download_panel()
+    future=jm_call(fetch)
+    def finish():
+        if not future.done():
+            root.after(150,finish)
+            return
+        jm_futures.discard(future)
+        adding.discard(number)
+        try:
+            details,picture=future.result()
+            keep_in_library(key,{**details,"updated":details.get("updated") or updated},picture)
+        except jm_source.JmError as error:
+            say(tr("Could not add {key} to the library: {reason}",key=key,reason=jm_message(error)),"failed")
+        except (OSError,ValueError,sqlite3.Error) as error:
+            say(tr("Could not add {key} to the library: {reason}",key=key,reason=error),"failed")
+        else:
+            say(tr("Added {key} to the library without downloading it",key=key),"ok")
+        if search_mode.get()=="library":
+            refresh(announce=False)
+        else:
+            if tree.exists("jm:"+number):
+                tree.set("jm:"+number,"Status",result_status(key))
+            cards.changed()
+            update_download_panel()
+    root.after(150,finish)
 
 def show_result_detail(number):
     key="JM"+number
@@ -7193,6 +7266,8 @@ def button_help(text):
         tr("Move to Recently Deleted"): tr("Take this out of the library. It can be put back from Library → Recently Deleted."),
         tr("Download to library"): tr("Download this comic from JMComic and keep it in the library."),
         tr("Download and add"): tr("Download this comic from JMComic and add it to the library."),
+        tr("Add to library"): tr("Keep this comic in your library without downloading it: its details and cover are saved. "
+                                 "Read it online from the library, or download it later."),
         tr("Import ZIP…"): tr("Choose this comic's ZIP on this computer; it is copied into the library."),
         tr("Read online"): tr("Read this comic from JMComic now, without downloading it. Nothing is added to the library."),
         tr("Read"): tr("Open the reader on this comic."),
