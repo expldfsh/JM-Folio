@@ -216,17 +216,21 @@ def open_library():
 # The zoom of the interface, chosen in the View menu and saved in the library.
 ZOOMS = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
-def saved_zoom():
-    """The zoom saved in the library that is about to open. Tk has to be told before anything is drawn, so
-    the library's settings are read ahead of opening it. A first start, and a library that is chosen in a
-    dialog instead, open at 100 %."""
+def settings_ahead():
+    """The settings of the library that is about to open, for what Tk has to be told before anything is drawn:
+    they are read ahead of opening it. A first start, and a library that is chosen in a dialog instead, have
+    none."""
     folder, _ = requested_library()
     if folder is None and POINTER is not None:
         folder = read_pointer(POINTER)
     try:
-        value = read_settings(folder).get("zoom") if folder is not None and is_library(folder) else None
+        return read_settings(folder) if folder is not None and is_library(folder) else {}
     except (OSError, ValueError):
-        value = None
+        return {}
+
+def saved_zoom():
+    """The zoom saved in the library that is about to open; without one, 100 %."""
+    value = settings_ahead().get("zoom")
     return float(value) if value in ZOOMS else 1.0
 
 theme.zoom = saved_zoom()
@@ -234,6 +238,37 @@ if theme.zoom != 1.0:
     # Everything measured in points follows: the text and the theme's own spacing. Sizes written in pixels
     # go through theme.px().
     root.tk.call("tk", "scaling", float(root.tk.call("tk", "scaling")) * theme.zoom)
+
+# The main window's size when JMFolio was last closed, and whether it was maximized, saved in the library
+# (see remember_window).
+WINDOW_SETTING = "window"
+
+def saved_window():
+    """(width, height, maximized) of the main window when the library about to open was last closed, or None."""
+    value = settings_ahead().get(WINDOW_SETTING)
+    try:
+        width, height = int(value["width"]), int(value["height"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (width, height, value.get("maximized") is True) if width > 0 and height > 0 else None
+
+def maximize(window):
+    try:
+        if WINDOWING == "x11":
+            window.attributes("-zoomed", True)
+        else:
+            window.state("zoomed")
+    except tk.TclError:
+        pass
+
+last_window = saved_window()
+if last_window is not None:
+    # The size it had, or as much of it as the screen has room for, and never less than the least size.
+    least = root.minsize()
+    fit_window(root, max(last_window[0], least[0]), max(last_window[1], least[1]))
+    # A window that opens hidden and is shown later is maximized then (see the end of this file).
+    if last_window[2] and not SWITCH_CHILD:
+        maximize(root)
 # Until a library is open, the colors are the system's light or dark ones.
 style = theme.start(root)
 theme.apply(root, theme.resolve("system", root))
@@ -5265,6 +5300,8 @@ def reopen(target, create, progress, failure_title, undo=None):
     usable catalog. On failure this window stays as it was and undo() runs."""
     global switch_pending
     same_library = target == library
+    # The new window opens at this one's size when it opens this library again, as for another language.
+    remember_window()
     # A packaged build is its own executable; a source run needs the script path.
     arguments = [sys.executable] + ([] if FROZEN else [str(Path(__file__).resolve())]) + ["--switch", str(target)]
     if create:
@@ -8217,10 +8254,43 @@ if AFTER_UPDATE:
 if (read_settings(library).get("check_updates",True) and not (SELF_TEST or SELF_TEST_CHILD or SWITCH_CHILD)
         and not updates["ready"] and not updater.why_not_updatable()):
     root.after(4000,check_for_updates)
+# The main window's size while it is neither maximized nor minimized: the size it goes back to.
+window_size={"normal":None}
+def window_maximized():
+    return root.tk.getboolean(root.attributes("-zoomed")) if WINDOWING=="x11" else root.state()=="zoomed"
+def window_resized(event):
+    if event.widget is root and root.state()=="normal" and not window_maximized():
+        window_size["normal"]=(event.width,event.height)
+root.bind("<Configure>",window_resized,add="+")
+
+def remember_window():
+    """Save the main window's size in the library, and whether it is maximized, so that it opens so next time.
+    A maximized window keeps the size it goes back to."""
+    if SELF_TEST or SELF_TEST_CHILD:
+        return
+    try:
+        if root.state()=="withdrawn":
+            return
+        maximized=window_maximized()
+        if window_size["normal"]:
+            width,height=window_size["normal"]
+        elif maximized and last_window is not None:
+            # Maximized since it opened: it goes back to the size it had before.
+            width,height=last_window[:2]
+        else:
+            width,height=root.winfo_width(),root.winfo_height()
+        settings=read_settings(library)
+        settings[WINDOW_SETTING]={"width":width,"height":height,"maximized":maximized}
+        write_settings(library,settings)
+    except (OSError,tk.TclError):
+        # The window still closes; it opens at its usual size next time.
+        pass
+
 def request_close():
     if import_running:
         messagebox.showinfo(tr("Import in progress"),tr("Wait for the current import to finish before closing JMFolio."),parent=root)
         return
+    remember_window()
     finish_tasks(root.destroy)
 root.protocol("WM_DELETE_WINDOW",request_close)
 if WINDOWING == "aqua":
@@ -8572,6 +8642,8 @@ def run_self_test():
 
 if SWITCH_CHILD and not SELF_TEST_CHILD:
     root.deiconify()
+    if last_window is not None and last_window[2]:
+        maximize(root)
     root.update_idletasks()
 if POINTER is not None and not (SELF_TEST or SELF_TEST_CHILD):
     write_pointer(POINTER, library)
