@@ -2492,7 +2492,8 @@ def jm_message(error):
     if isinstance(error,jm_source.LoginFailed):
         return tr("The account name or password was not accepted.")
     if isinstance(error,jm_source.LoggedOut):
-        return tr("JMComic declined this account request. Retry or log in again.")
+        # Most often the saved login has run out: logging in again is what helps.
+        return tr("The account request failed. Try logging in again.")
     if isinstance(error,jm_source.NoPages):
         return tr("JMComic returned an empty page list. Try again in a moment.")
     if isinstance(error,jm_source.Cancelled):
@@ -5743,7 +5744,7 @@ def load_favorites(results,place,page=None):
         results["retry_page"]=page
         if isinstance(error,jm_source.LoggedOut):
             results["login"]=True
-            results["error"]=tr("JMComic declined this favorites request. Retry or log in again.")
+            results["error"]=tr("The favorites request failed. Try logging in again.")
         elif isinstance(error,jm_source.Unreachable):
             results["error"]=tr("Could not load this favorites page. Your login was kept. Try again later.")
     load_results(work,page,done,results,failed,wanted,replace=page==1)
@@ -6856,11 +6857,13 @@ class AccountWindow:
             self.busy.discard("check")
             try:
                 outcome=future.result()
-            except jm_source.LoggedOut as error:
-                self.result=(jm_message(error),"stopped")
-            except Exception as error:
-                self.result=(tr("The check-in did not work: {reason}",reason=str(error) if isinstance(error,jm_source.CheckInFailed)
-                                else jm_message(error)),"failed")
+            except jm_source.CheckInFailed as error:
+                # The site said why, in its own words.
+                self.result=(tr("The check-in did not work: {reason}",reason=str(error)),"failed")
+            except Exception:
+                # A login the site no longer takes fails here as often as a network that is down, and logging in
+                # again is what usually helps.
+                self.result=(tr("The check-in did not work. Try logging in again or check the network."),"failed")
             else:
                 if outcome["state"]=="done":
                     self.result=(tr("Checked in: {coins} coins and {exp} experience",coins=outcome["coins"],exp=outcome["exp"])
