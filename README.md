@@ -42,7 +42,7 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 
 ## 在线阅读
 
-打开「探索 JMComic」，输入 JM 号或关键词，选中作品后点「在线阅读」。想留下整本时，在阅读器点「下载到书库」。搜索封面只在内存里预览，关掉阅读器就会清理这次从 JM 读取的临时书页。[阅读和翻页](docs/user-guide.md#read) · [文件存放位置](docs/user-guide.md#files)
+打开「探索 JMComic」，输入 JM 号或关键词，选中作品后点「在线阅读」。想留下整本时，在阅读器点「下载到书库」。只想先记下来，就点「添加到书库」，不下载也能在书库里找到它、在线阅读。搜索封面只在内存里预览，关掉阅读器就会清理这次从 JM 读取的临时书页。[阅读和翻页](docs/user-guide.md#read) · [文件存放位置](docs/user-guide.md#files)
 
 ![从 JM 号搜索结果打开阅读器，接着从第 1 页翻到第 2 页](docs/media/online-zh.gif)
 
@@ -57,7 +57,7 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 ## 账号和书库
 
 - **我的收藏和签到。** 登录后可以浏览自己的 JM 收藏，直接打开或下载一本。右上角的「JM 账号」可以看等级、经验、金币和本月签到日历。登录时勾选「记住账号和密码」，掉线或退出后再打开登录框，两栏都会填好，点「登录」就行。[账号和收藏图解](docs/user-guide.md#account)
-- **整理和阅读。** 按标签筛选、为同一本保留不同 ZIP、跳页或换章续读。还可以从详情或阅读器查看作品评论及回复。[整理书库](docs/user-guide.md#organize) · [阅读和评论](docs/user-guide.md#read)
+- **整理和阅读。** 按标签筛选或屏蔽不想看的标签、为同一本保留不同 ZIP、跳页或换章续读。还可以从详情或阅读器查看作品评论及回复。[整理书库](docs/user-guide.md#organize) · [阅读和评论](docs/user-guide.md#read)
 - **自己的云书库（可选）。** 如果你熟悉云存储，可以连接自己的 Cloudflare R2 桶，在几台电脑之间上传、取回 ZIP。平时只用本地书库，选文件夹就够了。[从建桶到连接](docs/user-guide.md#r2)
 
 <a href="docs/user-guide.md#account"><img src="docs/media/favorites-zh.png" width="430" alt="示例账号的「我的收藏」，列表里有三本作品"></a>

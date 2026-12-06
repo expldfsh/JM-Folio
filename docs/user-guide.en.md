@@ -77,7 +77,7 @@ Try importing the [sample ZIP](examples/JM9900000101.zip) before the workbook. O
 
 **My library** filters your titles, authors, tags and JM numbers as you type. In **Explore JMComic**, type a JM number or keywords and press Enter or click **Search JMComic**. If a local search is empty, you can send the same search to JM. Explore also shows new releases and daily, weekly and monthly rankings. Keyword results can be sorted by likes, views or image count.
 
-Select a result to load its details and cover. **Read online** opens the reader. **Download and add** saves the complete book. For a catalog entry that lacks a file, choose **Download to library** or **Import ZIP…**. Cover previews in Explore and My favorites are kept in memory.
+Select a result to load its details and cover. **Read online** opens the reader. **Download and add** saves the complete book. To keep a book for later without downloading it, choose **Add to library**: its details and cover are saved, and from **My library** you can read it online or download it when you want. For a catalog entry that lacks a file, choose **Download to library** or **Import ZIP…**. Cover previews in Explore and My favorites are kept in memory.
 
 **Where is my download?** Click the task count at the bottom of the window or open **Library → Task list…**. The task shows when it is waiting for page one, downloading pages, packing the ZIP and adding it to the library. A canceled download reports how many partial pages were cleared. Only a complete, checked book is added. If the connection fails, pages are missing or the disk fills up, select the failed task to see the reason and retry. **Library → Download settings…** changes the number of images fetched at once, starting with the next book.
 
@@ -98,7 +98,7 @@ Select a result to load its details and cover. **Read online** opens the reader.
 1. Click **Log in to JMComic…** at the top right. **Keep me logged in** lets you reopen this library with the same session. To fill in the form after a session expires, select **Remember account and password**. A successful login saves both fields in the current library. Even after logging out, you can open the form and click **Log in** to try again.
 2. Open **My favorites** next to **Explore JMComic**. Pick a favorites folder or sort by when you added a book or when it was updated. Scroll to fetch more, or choose **Load all** and **Stop loading**. The search box filters the favorites already loaded.
 3. Select a favorite to read it online or download it. If loading a favorites page is interrupted, entries you already see can still be queued by JM number. Retry the page with **Load the rest**. If JM rejects a request, use the sign-in option when prompted. Add or remove favorites on the JM website.
-4. Click **JM account (your name)** to see your level, experience, coins and favorites count. **Refresh** reads them again. The monthly calendar has a **Check in** button for today. It shows the result or tells you if you have already checked in. The date follows Beijing time. **Open on the JM website** uses your browser, which has its own sign-in session.
+4. Click **JM account (your name)** to see your level, experience, coins and favorites count. **Refresh** reads them again. The monthly calendar has a **Check in** button for today. It shows the result or tells you if you have already checked in. The date follows Beijing time. **Open on the JM website** uses your browser, which has its own sign-in session. When the account window says the account request failed or the check-in did not work, the login has usually expired: click **Log in again…** and log in once more.
 
 <img src="media/favorites-en.png" width="510" alt="Three sample books in My favorites"> <img src="media/account-en.png" width="263" alt="The sample account details, check-in calendar and Check in button">
 
@@ -110,13 +110,13 @@ Select a result to load its details and cover. **Read online** opens the reader.
 
 ## Organize your library
 
-Choose list, cards or large icons under **View**. Sort by time added, update date, last read, JM number, title or author. In list view you can drag the column dividers. Click **Tags** or a tag in the details panel to filter. With several tags selected, a book must match all of them. **Multi-select**, Ctrl / Command and Shift let you act on several books.
+Choose list, cards or large icons under **View**. Sort by time added, update date, last read, JM number, title or author. In list view you can drag the column dividers. Click **Tags** or a tag in the details panel to filter. With several tags selected, a book must match all of them. To hide the books with a tag you do not want to see, tick **Hide** beside it in the **Tags** window, or right-click the tag in the details and choose to hide it. Hidden tags are listed under the search box; click a tag's × to show its books again. They are saved in the library, so they stay hidden after a restart. **Multi-select**, Ctrl / Command and Shift let you act on several books.
 
 - **Files and covers.** In **Manage files…**, rename editions, change the cover, replace a ZIP, or move a misplaced edition or screenshot to the right JM number. The reading position follows the edition.
 - **Edit a title or write a note.** Select a book and click **Edit details…**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
 - **Check a book or the entire library.** **Verify and update details** checks a book's details and files against JM. **Check library for updates** includes books hidden by the current filter. Follow the results in the task list. An updated ZIP is checked before it replaces the old one, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
 - **Restore a file or free up space.** In **Library → Recently Deleted…**, select the books or files to restore. **Delete permanently…** removes the selected copies from disk after confirmation. Shared cloud editions have a separate deletion action.
-- **Appearance and shortcuts.** Change the language or light/dark appearance at the bottom right. Changing language or interface zoom reopens the window. Changing the appearance takes effect immediately. Hover over a disabled button to see what it needs.
+- **Appearance and shortcuts.** Change the language or light/dark appearance at the bottom right. Changing language or interface zoom reopens the window. Changing the appearance takes effect immediately. The main window opens at the size it had when you last closed it, maximized if it was. Hover over a disabled button to see what it needs.
 
 <a id="files"></a>
 
@@ -125,7 +125,7 @@ Choose list, cards or large icons under **View**. Sort by time added, update dat
 | What | Where it goes |
 | --- | --- |
 | Default library | `Data` in the program folder on Windows and Linux, or `~/Documents/JMFolio` on macOS. You can choose another folder on first launch. |
-| Books and reading positions | `Books/` holds ZIPs, saved covers and imported screenshots. `catalog.sqlite` holds the catalog and local reading positions. `settings.json` holds library settings. |
+| Books and reading positions | `Books/` holds ZIPs, saved covers and imported screenshots. `catalog.sqlite` holds the catalog and local reading positions. `settings.json` holds library settings, including the window size and hidden tags. |
 | Online reading cache | JM pages are kept temporarily in `.jmfolio-temp/` in the library. Reading from R2 uses a temporary ZIP. Closing the reader cleans up that session's files. After an unexpected exit, reopening the same library cleans up leftovers. A book you choose to download stays in the library. Temporary files from drag and drop also go here. After an interrupted database write, JMFolio checks a temporary copy inside that library and removes it when finished. |
 | JM login | **Keep me logged in** uses `.jm-session.json`. **Remember account and password** uses `.jm-login.enc` and `.jm-login.key`. All three files are in the library. |
 | Connections and updates | Saved R2 connections live in `Connections/`. The program folder holds the last library location and program updates. Excel exports go wherever you choose. |
