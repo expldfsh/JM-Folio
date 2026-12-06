@@ -326,11 +326,12 @@ ZH = {
     "Remove this tag from the filter": "不再按这个标签筛选",
     "Show only the comics that have the tags you choose, or hide the comics with tags you do not want.":
         "只显示带有所选标签的作品，或者屏蔽带有不想看的标签的作品。",
-    "Tags filter your library. JMComic results are not filtered.": "标签只筛选本地书库，不筛选 JM 的搜索结果。",
+    "Tags filter your library. A search on JMComic also leaves out the comics with hidden tags.":
+        "标签筛选的是本地书库。在 JM 搜索时，带屏蔽标签的作品也会被排除。",
     "Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all.":
         "点一个标签，只显示带这个标签的作品。选了多个标签时，作品要同时带有它们。",
-    "Tick Hide to leave out every comic that has the tag. Hidden tags stay hidden after a restart.":
-        "勾选「屏蔽」，带这个标签的作品都不显示。屏蔽的标签在重新打开 JMFolio 后仍然有效。",
+    "Tick Hide to leave out every comic that has the tag, in your library and in searches on JMComic. Hidden tags stay hidden after a restart.":
+        "勾选「屏蔽」，书库里和 JM 搜索结果里带这个标签的作品都不显示。屏蔽的标签在重新打开 JMFolio 后仍然有效。",
     "Hide": "屏蔽",
     "Hidden:": "已屏蔽：",
     "Show the comics with this tag again": "取消屏蔽，重新显示带这个标签的作品",
@@ -769,6 +770,10 @@ ZH = {
     "Search JMComic for “{text}”": "到 JM 搜索「{text}」",
     "Searching JMComic for “{text}”…": "正在 JM 搜索「{text}」…",
     "JMComic results for “{text}”: {shown} of {total}": "JM 搜索结果「{text}」：显示 {shown} 个，共 {total} 个",
+    "JMComic results for “{text}”, hidden tags left out: {shown} of {total}":
+        "JM 搜索结果「{text}」（已排除屏蔽的标签）：显示 {shown} 个，共 {total} 个",
+    "JMComic left out the comics with these hidden tags: {tags}. Rankings and the newest uploads are not filtered.":
+        "JM 已排除带这些屏蔽标签的作品：{tags}。今日、本周、本月排行和最新上架不会过滤。",
     "JMComic search": "JM 搜索结果",
     "Nothing on JMComic matches “{text}”.": "JM 上没有和「{text}」匹配的作品。",
     "Type a JM number or keywords, then press Enter or click Search JMComic.": "输入车牌号或关键字，按回车或点「搜索 JM」。",

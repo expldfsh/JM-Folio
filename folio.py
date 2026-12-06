@@ -5417,8 +5417,9 @@ def open_folder(path):
 # of its own, so that one goes on loading and keeps what it shows while the other is looked at. jm_results is the
 # state of the tab on screen, or of the one seen last while the library shows.
 def empty_jm_results(details=None):
+    # exclude: the hidden tags a search by words asked JMComic to leave out.
     return {"text":"","items":[],"total":0,"page":0,"busy":False,"error":"","login":False,
-            "details":{} if details is None else details,"order":"latest","browse":""}
+            "details":{} if details is None else details,"order":"latest","browse":"","exclude":[]}
 
 def new_jm_results():
     """Fresh states for the two tabs. What was looked up about a comic holds in both, so they share it."""
@@ -5537,6 +5538,12 @@ def toggle_hidden(name,spelling=""):
     show_tag_row()
     refresh()
 
+def search_exclusions():
+    """The hidden tags as a search of JMComic can leave them out, "-tag" after the words. A tag with a space in it,
+    or one that starts with a sign, cannot be put so and is not sent."""
+    return [spelling for spelling in hidden_tags.values()
+            if spelling and not any(character.isspace() for character in spelling) and spelling[0] not in "+-"]
+
 def save_hidden_tags():
     """Keep the hidden tags in the library for the next start."""
     try:
@@ -5618,7 +5625,8 @@ class TagPanel:
         frame=ttk.Frame(window,padding=12); frame.pack(fill="both",expand=True)
         WrapLabel(frame,350,text=tr("Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all."),
                   justify="left").pack(anchor="w")
-        WrapLabel(frame,350,text=tr("Tick Hide to leave out every comic that has the tag. Hidden tags stay hidden after a restart."),
+        WrapLabel(frame,350,text=tr("Tick Hide to leave out every comic that has the tag, in your library and in searches on JMComic. "
+                                    "Hidden tags stay hidden after a restart."),
                   justify="left").pack(anchor="w",pady=(4,0))
         row=ttk.Frame(frame); row.pack(fill="x",pady=(8,6))
         ttk.Label(row,text=tr("Find a tag:")).pack(side="left",padx=(0,6))
@@ -5774,11 +5782,12 @@ def browse_jm(kind=None,more=False,again=False):
     kind=jm_browse=kind or jm_results["browse"] or jm_browse
     kept=browse_kept.get(kind)
     if kept and not more and not again:
-        jm_results.update(text="",browse=kind,items=list(kept["items"]),total=kept["total"],page=kept["page"],error="",login=False)
+        jm_results.update(text="",browse=kind,items=list(kept["items"]),total=kept["total"],page=kept["page"],error="",login=False,
+                          exclude=[])
         show_jm_results()
         return
     if not more:
-        jm_results.update(text="",browse=kind,items=[],total=0,page=0,error="",login=False)
+        jm_results.update(text="",browse=kind,items=[],total=0,page=0,error="",login=False,exclude=[])
     page=jm_results["page"]+1
     session=JM
     def work():
@@ -5929,16 +5938,20 @@ def run_jm_search(event=None,more=False,again=False):
             browse_jm()
         return "break"
     if not more:
-        jm_results.update(text=text,browse="",items=[],total=0,page=0,error="",login=False,order=jm_sort)
+        # A search by words leaves out the comics with a hidden tag: JMComic does that itself, for "-tag" after
+        # the words. A whole JM number is looked up as it is.
+        jm_results.update(text=text,browse="",items=[],total=0,page=0,error="",login=False,order=jm_sort,
+                          exclude=[] if canon(text) else search_exclusions())
     page=jm_results["page"]+1
     number=canon(text)
     order=jm_results["order"]
+    words=" ".join([text]+["-"+tag for tag in jm_results["exclude"]])
     session=JM
     def work():
         if number and not more:
             found=session.lookup(number[2:])
             return [{"number":found["number"],"title":found["title"],"author":"、".join(found["authors"]),"category":""}],1,{found["number"]:found}
-        items,total=session.search(text,page,order)
+        items,total=session.search(words,page,order)
         return items,total,{}
     load_results(work,page)
     return "break"
@@ -6029,6 +6042,9 @@ def show_jm_results():
         result_text.set(tr("Loading {list}…",list=listed) if listed else tr("Searching JMComic for “{text}”…",text=jm_results["text"]))
     elif listed:
         result_text.set(tr("{list}: {shown} of {total}",list=listed,shown=shown,total=jm_results["total"]))
+    elif jm_results["text"] and jm_results["exclude"]:
+        result_text.set(tr("JMComic results for “{text}”, hidden tags left out: {shown} of {total}",text=jm_results["text"],
+                           shown=shown,total=jm_results["total"]))
     elif jm_results["text"]:
         result_text.set(tr("JMComic results for “{text}”: {shown} of {total}",text=jm_results["text"],shown=shown,total=jm_results["total"]))
     else:
@@ -7869,7 +7885,12 @@ refresh_button=ttk.Button(result_bar,text=tr("Refresh"),command=lambda:browse_jm
 refresh_button.pack(side="left",padx=(4,10))
 hint(refresh_button,tr("Ask JMComic for this list again."),
      lambda:tr("Only JMComic's own lists are refreshed. To search again, press Enter in the search box."))
-ttk.Label(result_bar,textvariable=result_text).pack(side="left")
+result_label=ttk.Label(result_bar,textvariable=result_text)
+result_label.pack(side="left")
+# Which hidden tags a search left out, while the pointer rests on what it found.
+Tooltip(result_label,lambda:tr("JMComic left out the comics with these hidden tags: {tags}. Rankings and the newest uploads "
+                               "are not filtered.",tags="、".join(jm_results["exclude"]))
+        if search_mode.get()=="jm" and jm_results["text"] and jm_results["exclude"] else "")
 # Above the list in My favorites.
 favorite_bar=ttk.Frame(body)
 favorite_text=tk.StringVar()
@@ -8220,7 +8241,7 @@ hint(multi_export,why=busy_reason)
 hint(multi_trash,why=busy_reason)
 hint(search_button,why=search_reason)
 hint(tags_button,tr("Show only the comics that have the tags you choose, or hide the comics with tags you do not want."),
-     lambda:tr("Tags filter your library. JMComic results are not filtered."))
+     lambda:tr("Tags filter your library. A search on JMComic also leaves out the comics with hidden tags."))
 hint(multi_button,tr("Tick several comics to act on them together: a click on a comic ticks or unticks it. Without it, hold {key} and click, "
                      "or hold Shift and click to select a range.",key="Command" if WINDOWING=="aqua" else "Ctrl"),
      lambda:tr("Results on JMComic are handled one at a time."))
