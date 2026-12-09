@@ -41,7 +41,7 @@ Copy a listing screenshot and click **Recognize clipboard screenshot**. JMFolio 
 
 ## Read online
 
-In **Explore JMComic**, search by JM number or keyword, select a result and click **Read online**. To keep the whole book, click **Download to library** in the reader. Search cover previews stay in memory. Closing the reader clears the temporary pages fetched from JM. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
+In **Explore JMComic**, search by JM number or keyword, select a result and click **Read online**. To keep the whole book, click **Download to library** in the reader. To keep a book for later without downloading it, click **Add to library**: you can find it in your library and read it online from there. Search cover previews stay in memory. Closing the reader clears the temporary pages fetched from JM. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
 
 ![Opening a search result in the online reader and turning from page one to page two](docs/media/online-en.gif)
 
@@ -56,7 +56,7 @@ Export an Excel catalog from the **Library** menu, then drop it into JMFolio on 
 ## Account and library
 
 - **Favorites and check-in.** Sign in to browse your JM favorites, read a book or download it. Click **JM account** to see your level, experience, coins and monthly check-in calendar. Select **Remember account and password** to have both fields filled in when you sign in again, even if your session expires. [Account and favorites guide](docs/user-guide.en.md#account)
-- **Reading and organizing.** Filter by tags, keep multiple editions and jump to a page or chapter. Open a book's comments and replies from its details or the reader. [Organize your library](docs/user-guide.en.md#organize) · [Read and view comments](docs/user-guide.en.md#read)
+- **Reading and organizing.** Filter by tags or hide the tags you do not want to see, keep multiple editions and jump to a page or chapter. Open a book's comments and replies from its details or the reader. [Organize your library](docs/user-guide.en.md#organize) · [Read and view comments](docs/user-guide.en.md#read)
 - **Your own cloud library (optional).** If you manage your own cloud storage, connect a Cloudflare R2 bucket to share ZIPs across computers. A folder on your computer is enough for local reading. [Set up an R2 library](docs/user-guide.en.md#r2)
 
 <a href="docs/user-guide.en.md#account"><img src="docs/media/favorites-en.png" width="430" alt="My favorites showing three books in the sample account"></a>

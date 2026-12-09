@@ -403,6 +403,25 @@ class Store:
             self.client.delete_object(Bucket=self.bucket, Key=self.object_key(key, edition))
         return doc
 
+    def retire(self, key, digests):
+        """Take the editions named by digests out of the book key and delete their ZIPs; its other editions stay.
+        A book keeps at least one edition here: remove() takes the whole book. Raises Conflict when one of them is
+        no longer there, or no other edition would be left."""
+        digests = set(digests)
+        taken = {}
+        def update(doc):
+            versions = doc["editions"]
+            if not digests <= set(versions) or not set(versions) - digests:
+                raise Conflict()
+            taken.clear()
+            for digest in digests:
+                taken[digest] = versions.pop(digest)
+        doc = self.change(key, update)
+        # The record no longer names them, so nobody fetches them any more.
+        for edition in taken.values():
+            self.client.delete_object(Bucket=self.bucket, Key=self.object_key(key, edition))
+        return doc
+
     def remove(self, key, expected):
         def update(doc):
             if doc["editions"] != expected["editions"]:

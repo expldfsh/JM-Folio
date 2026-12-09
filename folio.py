@@ -216,17 +216,21 @@ def open_library():
 # The zoom of the interface, chosen in the View menu and saved in the library.
 ZOOMS = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
-def saved_zoom():
-    """The zoom saved in the library that is about to open. Tk has to be told before anything is drawn, so
-    the library's settings are read ahead of opening it. A first start, and a library that is chosen in a
-    dialog instead, open at 100 %."""
+def settings_ahead():
+    """The settings of the library that is about to open, for what Tk has to be told before anything is drawn:
+    they are read ahead of opening it. A first start, and a library that is chosen in a dialog instead, have
+    none."""
     folder, _ = requested_library()
     if folder is None and POINTER is not None:
         folder = read_pointer(POINTER)
     try:
-        value = read_settings(folder).get("zoom") if folder is not None and is_library(folder) else None
+        return read_settings(folder) if folder is not None and is_library(folder) else {}
     except (OSError, ValueError):
-        value = None
+        return {}
+
+def saved_zoom():
+    """The zoom saved in the library that is about to open; without one, 100 %."""
+    value = settings_ahead().get("zoom")
     return float(value) if value in ZOOMS else 1.0
 
 theme.zoom = saved_zoom()
@@ -234,6 +238,37 @@ if theme.zoom != 1.0:
     # Everything measured in points follows: the text and the theme's own spacing. Sizes written in pixels
     # go through theme.px().
     root.tk.call("tk", "scaling", float(root.tk.call("tk", "scaling")) * theme.zoom)
+
+# The main window's size when JMFolio was last closed, and whether it was maximized, saved in the library
+# (see remember_window).
+WINDOW_SETTING = "window"
+
+def saved_window():
+    """(width, height, maximized) of the main window when the library about to open was last closed, or None."""
+    value = settings_ahead().get(WINDOW_SETTING)
+    try:
+        width, height = int(value["width"]), int(value["height"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (width, height, value.get("maximized") is True) if width > 0 and height > 0 else None
+
+def maximize(window):
+    try:
+        if WINDOWING == "x11":
+            window.attributes("-zoomed", True)
+        else:
+            window.state("zoomed")
+    except tk.TclError:
+        pass
+
+last_window = saved_window()
+if last_window is not None:
+    # The size it had, or as much of it as the screen has room for, and never less than the least size.
+    least = root.minsize()
+    fit_window(root, max(last_window[0], least[0]), max(last_window[1], least[1]))
+    # A window that opens hidden and is shown later is maximized then (see the end of this file).
+    if last_window[2] and not SWITCH_CHILD:
+        maximize(root)
 # Until a library is open, the colors are the system's light or dark ones.
 style = theme.start(root)
 theme.apply(root, theme.resolve("system", root))
@@ -1706,6 +1741,13 @@ tag_filter={}
 # For the tag panel, {key: [spelling, comics]} over the comics the list shows: with that tag chosen as well,
 # so many would remain.
 tag_counts={}
+# The hidden tags, {key: spelling}: a comic with any of them is not listed in the library. They are saved in the
+# library, so they stay hidden after a restart, until they are shown again. A hidden tag is not chosen as well.
+HIDDEN_SETTING="hidden_tags"
+hidden_tags={tag_key(spelling):" ".join(spelling.split()) for spelling in read_settings(library).get(HIDDEN_SETTING) or []
+             if isinstance(spelling,str) and tag_key(spelling)}
+# For the tag panel, {key: comics}: how many comics that would be listed each hidden tag keeps out.
+hidden_counts={}
 def current():
     """The library comic when exactly one is selected."""
     sel=tree.selection()
@@ -1720,7 +1762,7 @@ def refresh(*_,announce=True):
         return
     old=selected_keys(); tree.delete(*tree.get_children())
     q=query.get().strip().casefold()
-    sort_data.clear(); tag_counts.clear()
+    sort_data.clear(); tag_counts.clear(); hidden_counts.clear()
     total=0
     local_rows = {row[0]: row[1:] for row in db.execute(
             "SELECT b.id,b.meta,b.rowid,b.added,max(e.read_at),b.cover FROM books b "
@@ -1732,6 +1774,11 @@ def refresh(*_,announce=True):
         if q not in (key+" "+" ".join(map(str,data.values()))).casefold(): continue
         tags=split_tags(data.get("Tags")) or {NO_TAGS:""}
         if any(name not in tags for name in tag_filter): continue
+        hiding=[name for name in tags if name in hidden_tags]
+        if hiding:
+            for name in hiding:
+                hidden_counts[name]=hidden_counts.get(name,0)+1
+            continue
         for name,spelling in tags.items():
             tag_counts.setdefault(name,[spelling,0])[1]+=1
         tree.insert("","end",iid=key,values=(key,data.get("Clean title") or key,data.get("Author",""),row_status(key),cloud_location(key)))
@@ -1784,6 +1831,11 @@ def show_empty_state():
         message=(tr("Nothing in your library matches “{text}” and has all the chosen tags.",text=text) if text else
                  tr("No comic in your library has all the chosen tags."))
         jm_hint.configure(text=tr("Clear tags"),command=clear_tags)
+        jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
+    elif hidden_counts:
+        # Comics are there, but every one that would be listed has a hidden tag.
+        message=tr("Every comic that would be listed here has a hidden tag.")
+        jm_hint.configure(text=tr("Hidden tags…"),command=tag_panel.show)
         jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif text:
         message=tr("Nothing in your library matches “{text}”.",text=text)
@@ -2492,7 +2544,8 @@ def jm_message(error):
     if isinstance(error,jm_source.LoginFailed):
         return tr("The account name or password was not accepted.")
     if isinstance(error,jm_source.LoggedOut):
-        return tr("JMComic declined this account request. Retry or log in again.")
+        # Most often the saved login has run out: logging in again is what helps.
+        return tr("The account request failed. Try logging in again.")
     if isinstance(error,jm_source.NoPages):
         return tr("JMComic returned an empty page list. Try again in a moment.")
     if isinstance(error,jm_source.Cancelled):
@@ -4257,25 +4310,37 @@ def cloud_cover(path, pages):
         return ""
 
 
+def publish_entries(store, key, entries, meta, cover, check, progress):
+    """In a cloud task: publish the local editions of key in entries, (path, digest, pages, manifest, label), with
+    meta and cover, the comic's cover file or None. Returns the book as the cloud has it then."""
+    doc = None
+    picture = None
+    for path, digest, pages, manifest, label in entries:
+        check()
+        if file_digest(path, check) != digest:
+            raise ValueError(tr("The ZIP changed. Select it again."))
+        if not picture:
+            if cover and cover.is_file():
+                with Image.open(cover) as image:
+                    picture = base64.b64encode(cover_jpeg(image)).decode("ascii")
+            else:
+                picture = cloud_cover(path, pages)
+        doc = store.publish(key, path, digest, label, meta, picture, check, manifest=manifest, progress=progress)
+    return doc
+
+
+def local_entries(key):
+    """The editions of key whose ZIPs are here, as publish_entries takes them."""
+    return [(e.path, e.fingerprint, e.pages, e.manifest, edition_label(str(e.path), e.fingerprint))
+            for e in library_sync.editions_for(db, library, key) if e.path.is_file()]
+
+
 def upload_files(key, entries, meta, *, done=None, failed=None):
     if not cloud.store or not cloud.writable:
         raise ValueError(tr("Connect with cloud write access to upload."))
     cover = current_cover(db, library, key)
     def work(store, folder, check, progress):
-        doc = None
-        picture = None
-        for path, digest, pages, manifest, label in entries:
-            check()
-            if file_digest(path, check) != digest:
-                raise ValueError(tr("The ZIP changed. Select it again."))
-            if not picture:
-                if cover and cover.is_file():
-                    with Image.open(cover) as image:
-                        picture = base64.b64encode(cover_jpeg(image)).decode("ascii")
-                else:
-                    picture = cloud_cover(path, pages)
-            doc = store.publish(key, path, digest, label, meta, picture, check, manifest=manifest, progress=progress)
-        return doc
+        return publish_entries(store, key, entries, meta, cover, check, progress)
     def finish(doc):
         cloud.updated(key, doc)
         if done:
@@ -4288,9 +4353,7 @@ def upload_selected(keys):
         cloud.show()
         return
     for key in keys:
-        editions = library_sync.editions_for(db, library, key)
-        entries = [(e.path, e.fingerprint, e.pages, e.manifest, edition_label(str(e.path), e.fingerprint))
-                   for e in editions if e.path.is_file()]
+        entries = local_entries(key)
         if entries:
             upload_files(key, entries, public_fields(book(key)))
 
@@ -4375,6 +4438,146 @@ def remove_cloud_book(key):
         check()
         return store.remove(key, doc)
     tasks.cloud_job(key, tr("Delete cloud copy…"), work, lambda new: cloud.updated(key, new))
+
+
+# When this computer and the cloud have different editions of a comic, one side can be made the same as the other.
+# Nothing is taken away before the other side has what it lacked: first the missing editions are copied over, then
+# the ones the other side does not have are removed.
+
+def edition_sets(key):
+    """The editions of key, by digest: those whose ZIPs are on this computer, and those in the cloud."""
+    readable()
+    return set(availability["hashes"].get(key, set())), set(cloud.books.get(key, {}).get("editions", {}))
+
+
+def editions_differ(key):
+    """Whether this computer and the cloud both have editions of key, but not the same ones."""
+    local, remote = edition_sets(key)
+    return bool(cloud.verified and local and remote and local != remote)
+
+
+def confirm_replacement(title, question, consequences):
+    return messagebox.askyesno(title, question + "\n\n" + consequences, parent=root, default="no")
+
+
+def say_replacements(queued, skipped):
+    if skipped:
+        say(tr("Started for {count} comics · {skipped} skipped: a task of theirs is still running, or an edition to remove is open",
+               count=queued, skipped=", ".join(skipped)), "stopped")
+    elif queued > 1:
+        say(tr("Started for {count} comics · see the task list", count=queued))
+
+
+def use_cloud_editions(keys):
+    """Make the editions on this computer those of the cloud, for each of keys whose editions differ: the cloud's
+    editions that are not here are downloaded, then the ones here that the cloud does not have go to Recently
+    Deleted. A task each."""
+    keys = [key for key in keys if editions_differ(key)]
+    if not keys or not cloud.store:
+        return
+    if not confirm_replacement(tr("Replace local with cloud editions"),
+                               tr("Replace the editions of {key} on this computer with the cloud's?", key=keys[0]) if len(keys) == 1
+                               else tr("Replace the editions of {count} comics on this computer with the cloud's?", count=len(keys)),
+                               tr("The cloud's editions that are not on this computer are downloaded first. Then the "
+                                  "editions on this computer that the cloud does not have go to Recently Deleted, where "
+                                  "they can be restored with their reading position.")):
+        return
+    skipped = []
+    for key in keys:
+        local, remote = edition_sets(key)
+        extra = local - remote
+        if tasks.pending(key) or any((key, digest) in readers for digest in extra):
+            skipped.append(key)
+            continue
+        replace_local_editions(key, local, extra)
+    say_replacements(len(keys) - len(skipped), skipped)
+
+
+def replace_local_editions(key, local, extra):
+    """The task of use_cloud_editions for key: local are the digests of its editions here, extra the ones of them
+    the cloud did not have when this was asked for."""
+    def work(store, folder, check, progress):
+        doc, _ = store.record(key)
+        if not r2_library.has_book(doc):
+            raise ValueError(tr("The cloud no longer has {key}.", key=key))
+        fetched = []
+        for digest, edition in doc["editions"].items():
+            if digest in local:
+                continue
+            path = folder / (digest + ".zip")
+            store.fetch(key, digest, edition, path, check, progress)
+            fetched.append((path, digest, index_zip(path), edition.get("manifest")))
+        return doc, fetched
+
+    def done(result):
+        doc, fetched = result
+        for path, digest, pages, manifest in fetched:
+            apply_import(path, (pages, digest), confirmed=key, details=doc["meta"], manifest=manifest)
+        # Only now that the cloud's editions are here do the others go; one opened meanwhile stays.
+        for digest in extra - set(doc["editions"]):
+            if (key, digest) not in readers:
+                trash_file(db, library, key, fingerprint=digest)
+        cloud.updated(key, doc)
+        say(tr("{key} on this computer now has the cloud's editions", key=key), "ok")
+
+    tasks.cloud_job(key, tr("Replace local with cloud editions"), work, done)
+
+
+def use_local_editions(keys):
+    """Make the cloud's editions those of this computer, for each of keys whose editions differ: the editions here
+    that the cloud does not have are uploaded, then the cloud's that are not here are deleted from R2, for everyone
+    who uses the bucket. A task each."""
+    keys = [key for key in keys if editions_differ(key)]
+    if not keys or not cloud.writable:
+        return
+    if not confirm_replacement(tr("Replace cloud with local editions"),
+                               tr("Replace the cloud's editions of {key} with the ones on this computer?", key=keys[0]) if len(keys) == 1
+                               else tr("Replace the cloud's editions of {count} comics with the ones on this computer?", count=len(keys)),
+                               tr("The editions on this computer that the cloud does not have are uploaded first. Then the "
+                                  "cloud's editions that are not on this computer are deleted from R2, for everyone who "
+                                  "uses this bucket. This cannot be undone.")):
+        return
+    skipped = []
+    for key in keys:
+        if tasks.pending(key):
+            skipped.append(key)
+            continue
+        local, remote = edition_sets(key)
+        replace_cloud_editions(key, local_entries(key), remote - local)
+    say_replacements(len(keys) - len(skipped), skipped)
+
+
+def replace_cloud_editions(key, entries, extra):
+    """The task of use_local_editions for key: entries are its editions here, as publish_entries takes them, and
+    extra the digests of the cloud's editions that were not here when this was asked for."""
+    meta = public_fields(book(key))
+    cover = current_cover(db, library, key)
+    mine = {entry[1] for entry in entries}
+
+    def work(store, folder, check, progress):
+        doc, _ = store.record(key)
+        present = set(doc["editions"]) if r2_library.has_book(doc) else set()
+        publish_entries(store, key, [entry for entry in entries if entry[1] not in present], meta, cover, check, progress)
+        doc, _ = store.record(key)
+        # Only what was seen is deleted: an edition another device added meanwhile stops this.
+        left = set(doc["editions"]) - mine
+        if left != extra:
+            raise r2_library.Conflict()
+        check()
+        if left:
+            doc = store.retire(key, left)
+        # A JM edition carries its page list in the cloud too, which one edition of a book can have; the one
+        # deleted may have had it.
+        for path, digest, pages, manifest, label in entries:
+            if manifest and not doc["editions"].get(digest, {}).get("manifest"):
+                doc = store.publish(key, path, digest, label, meta, "", check, manifest=manifest)
+        return doc
+
+    def done(doc):
+        cloud.updated(key, doc)
+        say(tr("The cloud now has the editions of {key} that are on this computer", key=key), "ok")
+
+    tasks.cloud_job(key, tr("Replace cloud with local editions"), work, done)
 
 
 def cloud_read_error(key, error):
@@ -5247,6 +5450,8 @@ def reopen(target, create, progress, failure_title, undo=None):
     usable catalog. On failure this window stays as it was and undo() runs."""
     global switch_pending
     same_library = target == library
+    # The new window opens at this one's size when it opens this library again, as for another language.
+    remember_window()
     # A packaged build is its own executable; a source run needs the script path.
     arguments = [sys.executable] + ([] if FROZEN else [str(Path(__file__).resolve())]) + ["--switch", str(target)]
     if create:
@@ -5362,8 +5567,9 @@ def open_folder(path):
 # of its own, so that one goes on loading and keeps what it shows while the other is looked at. jm_results is the
 # state of the tab on screen, or of the one seen last while the library shows.
 def empty_jm_results(details=None):
+    # exclude: the hidden tags a search by words asked JMComic to leave out.
     return {"text":"","items":[],"total":0,"page":0,"busy":False,"error":"","login":False,
-            "details":{} if details is None else details,"order":"latest","browse":""}
+            "details":{} if details is None else details,"order":"latest","browse":"","exclude":[]}
 
 def new_jm_results():
     """Fresh states for the two tabs. What was looked up about a comic holds in both, so they share it."""
@@ -5456,13 +5662,44 @@ def tag_label(name,spelling=""):
     return tr("(no tags)") if name==NO_TAGS else spelling or name
 
 def toggle_tag(name):
-    """Add a tag to the library's filter, or take it out. NO_TAGS chooses the comics without tags."""
+    """Add a tag to the library's filter, or take it out. NO_TAGS chooses the comics without tags. A hidden tag
+    that is chosen is shown again: its comics are the ones wanted."""
     if name in tag_filter:
         del tag_filter[name]
     else:
-        tag_filter[name]=tag_counts.get(name,[name])[0]
+        tag_filter[name]=hidden_tags.get(name) or tag_counts.get(name,[name])[0]
+        if name in hidden_tags:
+            del hidden_tags[name]
+            save_hidden_tags()
     show_tag_row()
     refresh()
+
+def toggle_hidden(name,spelling=""):
+    """Hide the comics with a tag, or show them again. A tag that is hidden is no longer chosen. The comics
+    without tags cannot be hidden."""
+    if name==NO_TAGS:
+        return
+    if name in hidden_tags:
+        del hidden_tags[name]
+    else:
+        hidden_tags[name]=spelling or tag_filter.get(name) or tag_counts.get(name,[name])[0]
+        tag_filter.pop(name,None)
+    save_hidden_tags()
+    show_tag_row()
+    refresh()
+
+def search_exclusions():
+    """The hidden tags as a search of JMComic can leave them out, "-tag" after the words. A tag with a space in it,
+    or one that starts with a sign, cannot be put so and is not sent."""
+    return [spelling for spelling in hidden_tags.values()
+            if spelling and not any(character.isspace() for character in spelling) and spelling[0] not in "+-"]
+
+def save_hidden_tags():
+    """Keep the hidden tags in the library for the next start."""
+    try:
+        write_settings(library,{**read_settings(library),HIDDEN_SETTING:list(hidden_tags.values())})
+    except OSError as error:
+        say(tr("Could not save the hidden tags: {error}",error=error),"failed")
 
 def clear_tags():
     tag_filter.clear()
@@ -5477,14 +5714,21 @@ def show_tag_row():
     in_library_tab=search_mode.get()=="library"
     tags_button.configure(text=tr("Tags ({count})",count=len(tag_filter)) if tag_filter else tr("Tags"),
                           state="normal" if in_library_tab else "disabled")
-    if not tag_filter or not in_library_tab:
+    if not (tag_filter or hidden_tags) or not in_library_tab:
         tag_row.pack_forget()
         return
-    ttk.Label(tag_row,text=tr("Tags:"))
-    for name,spelling in tag_filter.items():
-        chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_tag(name))
-        hint(chip,tr("Remove this tag from the filter"))
-    ttk.Button(tag_row,text=tr("Clear"),style="Chip.TButton",command=clear_tags)
+    if tag_filter:
+        ttk.Label(tag_row,text=tr("Tags:"))
+        for name,spelling in tag_filter.items():
+            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_tag(name))
+            hint(chip,tr("Remove this tag from the filter"))
+        ttk.Button(tag_row,text=tr("Clear"),style="Chip.TButton",command=clear_tags)
+    # The hidden tags always show here, so that no comic is left out without a word.
+    if hidden_tags:
+        ttk.Label(tag_row,text=tr("Hidden:"))
+        for name,spelling in hidden_tags.items():
+            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_hidden(name))
+            hint(chip,tr("Show the comics with this tag again"))
     if not tag_row.winfo_manager():
         tag_row.pack(fill="x",pady=(6,0))
     flow_tags()
@@ -5526,11 +5770,14 @@ class TagPanel:
         window=self.window=dialogs.Window(root)
         window.title(tr("Tags"))
         window.transient(root)
-        window.geometry(f"{theme.px(320)}x{theme.px(440)}")
-        window.minsize(theme.px(260),theme.px(280))
+        window.geometry(f"{theme.px(380)}x{theme.px(460)}")
+        window.minsize(theme.px(300),theme.px(280))
         frame=ttk.Frame(window,padding=12); frame.pack(fill="both",expand=True)
-        WrapLabel(frame,290,text=tr("Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all."),
+        WrapLabel(frame,350,text=tr("Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all."),
                   justify="left").pack(anchor="w")
+        WrapLabel(frame,350,text=tr("Tick Hide to leave out every comic that has the tag, in your library and in searches on JMComic. "
+                                    "Hidden tags stay hidden after a restart."),
+                  justify="left").pack(anchor="w",pady=(4,0))
         row=ttk.Frame(frame); row.pack(fill="x",pady=(8,6))
         ttk.Label(row,text=tr("Find a tag:")).pack(side="left",padx=(0,6))
         self.find=tk.StringVar(master=window)
@@ -5540,13 +5787,17 @@ class TagPanel:
         hint(self.clear_button,why=lambda:tr("No tag is chosen."))
         self.clear_button.pack(side="left")
         ttk.Button(actions,text=tr("Close"),command=self.close).pack(side="right")
-        table=self.table=ttk.Treeview(frame,columns=("check","tag","count"),show="headings",selectmode="browse")
+        table=self.table=ttk.Treeview(frame,columns=("check","tag","count","hide"),show="headings",selectmode="browse")
         bar=ttk.Scrollbar(frame,command=table.yview); bar.pack(side="right",fill="y"); table.configure(yscrollcommand=bar.set)
         table.column("check",width=theme.px(34),minwidth=theme.px(34),stretch=False,anchor="center")
         table.column("tag",width=theme.px(160),minwidth=theme.px(80))
         table.column("count",width=theme.px(70),minwidth=theme.px(50),stretch=False,anchor="e")
+        table.column("hide",width=theme.px(56),minwidth=theme.px(44),stretch=False,anchor="center")
         table.heading("tag",command=lambda:self.sort(True))
         table.heading("count",command=lambda:self.sort(False))
+        table.heading("hide",text=tr("Hide"))
+        # A hidden tag is listed in the quiet color, with the comics it keeps out.
+        table.tag_configure("hidden",foreground=theme.color("muted"))
         table.pack(fill="both",expand=True)
         table.bind("<ButtonRelease-1>",self.clicked)
         for key_event in ("<space>","<Return>"):
@@ -5567,23 +5818,31 @@ class TagPanel:
         self.fill()
 
     def rows(self):
-        """(key, label, comics) for the tags to list, in the chosen order; the comics without tags last."""
+        """(key, label, comics) for the tags to list, in the chosen order; the comics without tags, then the hidden
+        tags, last. A hidden tag counts the comics it keeps out of the list."""
         rows=[(name,tag_label(name,spelling),count) for name,(spelling,count) in tag_counts.items()]
         # A chosen tag that no listed comic has stays, so that it can be taken out here too.
         rows+=[(name,tag_label(name,spelling),0) for name,spelling in tag_filter.items() if name not in tag_counts]
+        rows+=[(name,tag_label(name,spelling),hidden_counts.get(name,0)) for name,spelling in hidden_tags.items()
+               if name not in tag_counts]
         wanted=tag_key(self.find.get())
         if wanted:
             rows=[row for row in rows if wanted in row[0] or wanted in tag_key(row[1])]
-        return sorted(rows,key=lambda row:(row[0]==NO_TAGS,0 if self.by_name else -row[2],natural(row[0])))
+        return sorted(rows,key=lambda row:(row[0] in hidden_tags,row[0]==NO_TAGS,0 if self.by_name else -row[2],natural(row[0])))
 
     def fill(self):
         if not self.open():
             return
         table=self.table
+        table.tag_configure("hidden",foreground=theme.color("muted"))
         top,chosen=table.yview()[0],table.selection()
         table.delete(*table.get_children())
         for name,label,count in self.rows():
-            table.insert("","end",iid="t:"+name,values=(CHECKED if name in tag_filter else UNCHECKED,label,count))
+            hidden=name in hidden_tags
+            # The comics without tags cannot be hidden: their row has no box there.
+            hide="" if name==NO_TAGS else CHECKED if hidden else UNCHECKED
+            table.insert("","end",iid="t:"+name,values=(CHECKED if name in tag_filter else UNCHECKED,label,count,hide),
+                         tags=("hidden",) if hidden else ())
         if chosen and table.exists(chosen[0]):
             table.selection_set(chosen[0])
             table.focus(chosen[0])
@@ -5593,9 +5852,14 @@ class TagPanel:
         self.clear_button.configure(state="normal" if tag_filter else "disabled")
 
     def clicked(self,event):
+        """A click in the Hide column hides the tag's comics or shows them again; anywhere else on the row, it
+        chooses the tag or takes it out of the filter."""
         row=self.table.identify_row(event.y)
         if row and self.table.identify_region(event.x,event.y)=="cell":
-            toggle_tag(row[2:])
+            if self.table.column(self.table.identify_column(event.x),"id")=="hide":
+                toggle_hidden(row[2:])
+            else:
+                toggle_tag(row[2:])
 
     def pressed(self,_=None):
         chosen=self.table.selection()
@@ -5640,6 +5904,11 @@ def go_to_library(key=None):
         tree.selection_set(key)
         tree.focus(key)
         tree.see(key)
+    elif key:
+        # The library has it, but a hidden tag keeps it out of the list: that is said, not left to guess.
+        hiding=[spelling for name,spelling in split_tags(book(key).get("Tags")).items() if name in hidden_tags]
+        if hiding:
+            say(tr("{key} is not listed: it has a hidden tag ({tags}).",key=key,tags="、".join(hiding)),"stopped")
 
 def update_search_button(*_):
     """Search JMComic can be clicked when there is something to search for and no search is running. While
@@ -5663,11 +5932,12 @@ def browse_jm(kind=None,more=False,again=False):
     kind=jm_browse=kind or jm_results["browse"] or jm_browse
     kept=browse_kept.get(kind)
     if kept and not more and not again:
-        jm_results.update(text="",browse=kind,items=list(kept["items"]),total=kept["total"],page=kept["page"],error="",login=False)
+        jm_results.update(text="",browse=kind,items=list(kept["items"]),total=kept["total"],page=kept["page"],error="",login=False,
+                          exclude=[])
         show_jm_results()
         return
     if not more:
-        jm_results.update(text="",browse=kind,items=[],total=0,page=0,error="",login=False)
+        jm_results.update(text="",browse=kind,items=[],total=0,page=0,error="",login=False,exclude=[])
     page=jm_results["page"]+1
     session=JM
     def work():
@@ -5743,7 +6013,7 @@ def load_favorites(results,place,page=None):
         results["retry_page"]=page
         if isinstance(error,jm_source.LoggedOut):
             results["login"]=True
-            results["error"]=tr("JMComic declined this favorites request. Retry or log in again.")
+            results["error"]=tr("The favorites request failed. Try logging in again.")
         elif isinstance(error,jm_source.Unreachable):
             results["error"]=tr("Could not load this favorites page. Your login was kept. Try again later.")
     load_results(work,page,done,results,failed,wanted,replace=page==1)
@@ -5818,16 +6088,20 @@ def run_jm_search(event=None,more=False,again=False):
             browse_jm()
         return "break"
     if not more:
-        jm_results.update(text=text,browse="",items=[],total=0,page=0,error="",login=False,order=jm_sort)
+        # A search by words leaves out the comics with a hidden tag: JMComic does that itself, for "-tag" after
+        # the words. A whole JM number is looked up as it is.
+        jm_results.update(text=text,browse="",items=[],total=0,page=0,error="",login=False,order=jm_sort,
+                          exclude=[] if canon(text) else search_exclusions())
     page=jm_results["page"]+1
     number=canon(text)
     order=jm_results["order"]
+    words=" ".join([text]+["-"+tag for tag in jm_results["exclude"]])
     session=JM
     def work():
         if number and not more:
             found=session.lookup(number[2:])
             return [{"number":found["number"],"title":found["title"],"author":"、".join(found["authors"]),"category":""}],1,{found["number"]:found}
-        items,total=session.search(text,page,order)
+        items,total=session.search(words,page,order)
         return items,total,{}
     load_results(work,page)
     return "break"
@@ -5918,6 +6192,9 @@ def show_jm_results():
         result_text.set(tr("Loading {list}…",list=listed) if listed else tr("Searching JMComic for “{text}”…",text=jm_results["text"]))
     elif listed:
         result_text.set(tr("{list}: {shown} of {total}",list=listed,shown=shown,total=jm_results["total"]))
+    elif jm_results["text"] and jm_results["exclude"]:
+        result_text.set(tr("JMComic results for “{text}”, hidden tags left out: {shown} of {total}",text=jm_results["text"],
+                           shown=shown,total=jm_results["total"]))
     elif jm_results["text"]:
         result_text.set(tr("JMComic results for “{text}”: {shown} of {total}",text=jm_results["text"],shown=shown,total=jm_results["total"]))
     else:
@@ -6235,6 +6512,9 @@ def update_result_actions(number):
             choices+=download_choices_for(key,tr("Download to library"))
     else:
         choices=download_choices_for(key,tr("Download and add"))
+        if state not in ("running","waiting"):
+            # Kept in the library without its file: it is read online from there, and downloaded when wanted.
+            choices.append((tr("Add to library"),lambda:add_to_library(number)))
     # What has its ZIP is read from the library; anything else can be read online without downloading it.
     if readable().get(key):
         choices.append((tr("Read"),lambda:read(key)))
@@ -6248,10 +6528,80 @@ def update_result_actions(number):
         if text==tr("Upload to cloud") and not cloud.writable:
             button.configure(state="disabled")
             continue
+        if text==tr("Add to library"):
+            button.configure(state="disabled" if number in adding or switch_pending else "normal")
+            continue
         button.configure(state="disabled" if text not in (tr("Show in library"),tr("Cancel this download"),tr("Test connection…"),
                                                            tr("Read"),tr("Read online"),tr("Comments"))
                          and (switch_pending or tasks.stopping) else "normal")
     result_state.set(task_text(key))
+
+# The JM numbers of the comics being added to the library without their files, while JMComic is asked.
+adding=set()
+
+def keep_in_library(key,details,picture=None):
+    """Write a comic of JMComic into the catalog without its file: its details, and picture, the bytes of JMComic's
+    cover, as its cover when it has none yet. What the library already holds of it stays."""
+    image=None
+    if picture:
+        try:
+            with Image.open(BytesIO(picture)) as opened:
+                opened.load()
+                image=opened.copy()
+        except (OSError,ValueError,Image.DecompressionBombError):
+            # The details are worth having without the picture.
+            image=None
+    with db:
+        save(key,fill_details(book(key),catalog_fields(details,details.get("pages"))))
+        if image is not None and not current_cover(db,library,key):
+            thumb(key,image)
+
+def add_to_library(number):
+    """Keep a comic of JMComic in the library without downloading it: its details as JMComic gives them, and its
+    cover. In the library it is listed without a file: it can be read online from there, and downloaded later."""
+    key="JM"+number
+    if number in adding or in_library(key):
+        return
+    found=jm_results["details"].get(number)
+    known=found if found and "error" not in found else None
+    # JMComic's details of one comic do not say when it was updated; the list it was chosen from did.
+    updated=result_of(key).get("updated","")
+    session=JM
+    def fetch():
+        # In a JM thread. The cover is the large one, as a check of the library's details takes it.
+        details=known or session.lookup(number)
+        try:
+            picture=session.cover(number,small=False)
+        except jm_source.JmError:
+            picture=None
+        return details,picture
+    adding.add(number)
+    say(tr("Adding {key} to the library…",key=key))
+    update_download_panel()
+    future=jm_call(fetch)
+    def finish():
+        if not future.done():
+            root.after(150,finish)
+            return
+        jm_futures.discard(future)
+        adding.discard(number)
+        try:
+            details,picture=future.result()
+            keep_in_library(key,{**details,"updated":details.get("updated") or updated},picture)
+        except jm_source.JmError as error:
+            say(tr("Could not add {key} to the library: {reason}",key=key,reason=jm_message(error)),"failed")
+        except (OSError,ValueError,sqlite3.Error) as error:
+            say(tr("Could not add {key} to the library: {reason}",key=key,reason=error),"failed")
+        else:
+            say(tr("Added {key} to the library without downloading it",key=key),"ok")
+        if search_mode.get()=="library":
+            refresh(announce=False)
+        else:
+            if tree.exists("jm:"+number):
+                tree.set("jm:"+number,"Status",result_status(key))
+            cards.changed()
+            update_download_panel()
+    root.after(150,finish)
 
 def show_result_detail(number):
     key="JM"+number
@@ -6305,6 +6655,19 @@ def show_multi_detail(keys):
                            state="disabled" if switch_pending or tasks.stopping else "normal")
     for button in (multi_export,multi_trash):
         button.configure(state="disabled" if import_running or switch_pending else "normal")
+    differing=sum(1 for key in keys if editions_differ(key))
+    if differing:
+        busy=import_running or switch_pending
+        multi_use_cloud.configure(text=tr("Replace local with cloud editions ({count})",count=differing),
+                                  state="normal" if cloud.store and not busy else "disabled")
+        multi_use_local.configure(text=tr("Replace cloud with local editions ({count})",count=differing),
+                                  state="normal" if cloud.writable and not busy else "disabled")
+        if not multi_use_cloud.winfo_manager():
+            multi_use_cloud.pack(fill="x",pady=2,after=multi_upload)
+            multi_use_local.pack(fill="x",pady=2,after=multi_use_cloud)
+    else:
+        multi_use_cloud.pack_forget()
+        multi_use_local.pack_forget()
 
 def has_edition(key):
     return db.execute("SELECT 1 FROM editions WHERE id=?",(key,)).fetchone() is not None
@@ -6856,11 +7219,13 @@ class AccountWindow:
             self.busy.discard("check")
             try:
                 outcome=future.result()
-            except jm_source.LoggedOut as error:
-                self.result=(jm_message(error),"stopped")
-            except Exception as error:
-                self.result=(tr("The check-in did not work: {reason}",reason=str(error) if isinstance(error,jm_source.CheckInFailed)
-                                else jm_message(error)),"failed")
+            except jm_source.CheckInFailed as error:
+                # The site said why, in its own words.
+                self.result=(tr("The check-in did not work: {reason}",reason=str(error)),"failed")
+            except Exception:
+                # A login the site no longer takes fails here as often as a network that is down, and logging in
+                # again is what usually helps.
+                self.result=(tr("The check-in did not work. Try logging in again or check the network."),"failed")
             else:
                 if outcome["state"]=="done":
                     self.result=(tr("Checked in: {coins} coins and {exp} experience",coins=outcome["coins"],exp=outcome["exp"])
@@ -7190,11 +7555,18 @@ def button_help(text):
         tr("Move to Recently Deleted"): tr("Take this out of the library. It can be put back from Library → Recently Deleted."),
         tr("Download to library"): tr("Download this comic from JMComic and keep it in the library."),
         tr("Download and add"): tr("Download this comic from JMComic and add it to the library."),
+        tr("Add to library"): tr("Keep this comic in your library without downloading it: its details and cover are saved. "
+                                 "Read it online from the library, or download it later."),
         tr("Import ZIP…"): tr("Choose this comic's ZIP on this computer; it is copied into the library."),
         tr("Read online"): tr("Read this comic from JMComic now, without downloading it. Nothing is added to the library."),
         tr("Read"): tr("Open the reader on this comic."),
         tr("Comments"): tr("Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any."),
         tr("Show in library"): tr("Go to this comic in your library."),
+        tr("Replace local with cloud editions"): tr("Download the cloud's editions that are not on this computer, then move "
+                                                    "the ones here that the cloud does not have to Recently Deleted."),
+        tr("Replace cloud with local editions"): tr("Upload the editions on this computer that the cloud does not have, then "
+                                                    "delete the cloud's editions that are not here from R2, for everyone who "
+                                                    "uses the bucket."),
         tr("Cancel this download"): tr("Stop this download. The pages it has fetched are removed."),
         tr("Cancel this check"): tr("Stop checking this comic's details."),
         tr("Try again"): tr("Start this again."),
@@ -7294,6 +7666,15 @@ def set_actions():
     selection_buttons[4].configure(text=tr("Remove local copies…") if local and remote else tr("Move to Recently Deleted"),
                                    command=(lambda:remove_local_copies(current())) if local and remote else delete_entry)
     cloud_delete.configure(state="normal" if remote and cloud.writable and not busy else "disabled")
+    # Editions that differ between this computer and the cloud: either side can be made like the other.
+    if selected and editions_differ(selected):
+        waiting=busy or tasks.pending(selected)
+        use_cloud_button.configure(state="normal" if cloud.store and not waiting else "disabled")
+        use_local_button.configure(state="normal" if cloud.writable and not waiting else "disabled")
+        if not mismatch_box.winfo_manager():
+            mismatch_box.pack(fill="x",after=cloud_delete)
+    else:
+        mismatch_box.pack_forget()
     if selected and not db.execute("SELECT 1 FROM books WHERE id=?",(selected,)).fetchone():
         for button in (selection_buttons[3], selection_buttons[4]):
             button.configure(state="disabled")
@@ -7554,6 +7935,15 @@ upload_button.pack(fill="x",pady=2)
 hint(upload_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else selection_reason())
 cloud_delete=ttk.Button(single_panel,text=tr("Delete cloud copy…"),command=lambda:remove_cloud_book(current()))
 cloud_delete.pack(fill="x",pady=2)
+# For a comic whose editions here and in the cloud differ: either side can be made like the other.
+mismatch_box=ttk.Frame(single_panel)
+WrapLabel(mismatch_box,PANEL_WRAP,text=tr("This computer and the cloud have different editions of this comic."),
+          justify="left").pack(anchor="w",pady=(6,2))
+use_cloud_button=ttk.Button(mismatch_box,text=tr("Replace local with cloud editions"),command=lambda:use_cloud_editions(selected_keys()))
+use_cloud_button.pack(fill="x",pady=2)
+use_local_button=ttk.Button(mismatch_box,text=tr("Replace cloud with local editions"),command=lambda:use_local_editions(selected_keys()))
+use_local_button.pack(fill="x",pady=2)
+hint(use_local_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else waiting_reason())
 review_button=ttk.Button(single_panel,command=review_ocr)
 # For a comic without a readable ZIP: Download to library and Import ZIP…; while it downloads, its progress.
 download_box=ttk.Frame(single_panel)
@@ -7571,6 +7961,14 @@ multi_download=ttk.Button(multi_panel,command=lambda:download_selected())
 multi_download.pack(fill="x",pady=2)
 multi_upload=ttk.Button(multi_panel,text=tr("Upload selected to cloud"),command=lambda:upload_selected(selected_keys()))
 multi_upload.pack(fill="x",pady=2)
+# Shown while some of the selected comics have different editions here and in the cloud.
+multi_use_cloud=ttk.Button(multi_panel,command=lambda:use_cloud_editions(selected_keys()))
+multi_use_local=ttk.Button(multi_panel,command=lambda:use_local_editions(selected_keys()))
+hint(multi_use_cloud,tr("Download the cloud's editions that are not on this computer, then move the ones here that the cloud "
+                        "does not have to Recently Deleted."),waiting_reason)
+hint(multi_use_local,tr("Upload the editions on this computer that the cloud does not have, then delete the cloud's editions "
+                        "that are not here from R2, for everyone who uses the bucket."),
+     lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else waiting_reason())
 multi_verify=ttk.Button(multi_panel,command=verify_selected)
 multi_verify.pack(fill="x",pady=2)
 multi_export=ttk.Button(multi_panel,text=tr("Export selected to Excel…"),command=lambda:export(selected_keys()))
@@ -7631,6 +8029,15 @@ info_menu.add_command(label=tr("Select all"),command=select_info)
 def info_context(event):
     info_text.focus_set()
     info_menu.entryconfigure(0,state="normal" if info_text.tag_ranges("sel") else "disabled")
+    # Over a tag of a library comic, the menu also hides the comics that have it.
+    if info_menu.index("end")>1:
+        info_menu.delete(2,"end")
+    name=next((each[4:] for each in info_text.tag_names(f"@{event.x},{event.y}") if each.startswith("tag:")),None)
+    if name and name!=NO_TAGS and search_mode.get()=="library":
+        start,end=info_text.tag_ranges("tag:"+name)[:2]
+        spelling=info_text.get(start,end)
+        info_menu.add_separator()
+        info_menu.add_command(label=tr("Hide comics tagged “{tag}”",tag=spelling),command=lambda:toggle_hidden(name,spelling))
     info["menu"]=menus.popup(info_menu,event.x_root,event.y_root)
     return "break"
 # Tk gives a read-only text the focus on a click on Windows only; without it the selection does not show
@@ -7672,7 +8079,12 @@ refresh_button=ttk.Button(result_bar,text=tr("Refresh"),command=lambda:browse_jm
 refresh_button.pack(side="left",padx=(4,10))
 hint(refresh_button,tr("Ask JMComic for this list again."),
      lambda:tr("Only JMComic's own lists are refreshed. To search again, press Enter in the search box."))
-ttk.Label(result_bar,textvariable=result_text).pack(side="left")
+result_label=ttk.Label(result_bar,textvariable=result_text)
+result_label.pack(side="left")
+# Which hidden tags a search left out, while the pointer rests on what it found.
+Tooltip(result_label,lambda:tr("JMComic left out the comics with these hidden tags: {tags}. Rankings and the newest uploads "
+                               "are not filtered.",tags="、".join(jm_results["exclude"]))
+        if search_mode.get()=="jm" and jm_results["text"] and jm_results["exclude"] else "")
 # Above the list in My favorites.
 favorite_bar=ttk.Frame(body)
 favorite_text=tk.StringVar()
@@ -8022,8 +8434,8 @@ hint(multi_verify,tr("Check the details and ZIPs of each selected comic, one aft
 hint(multi_export,why=busy_reason)
 hint(multi_trash,why=busy_reason)
 hint(search_button,why=search_reason)
-hint(tags_button,tr("Show only the comics that have the tags you choose."),
-     lambda:tr("Tags filter your library. JMComic results are not filtered."))
+hint(tags_button,tr("Show only the comics that have the tags you choose, or hide the comics with tags you do not want."),
+     lambda:tr("Tags filter your library. A search on JMComic also leaves out the comics with hidden tags."))
 hint(multi_button,tr("Tick several comics to act on them together: a click on a comic ticks or unticks it. Without it, hold {key} and click, "
                      "or hold Shift and click to select a range.",key="Command" if WINDOWING=="aqua" else "Ctrl"),
      lambda:tr("Results on JMComic are handled one at a time."))
@@ -8050,6 +8462,8 @@ explain(root)
 root.bind_class("Toplevel","<Map>",lambda event:explain(event.widget) if isinstance(event.widget,tk.Toplevel) else None,add="+")
 accept_drops(root)
 set_view()
+# Tags hidden in an earlier run show under the search box from the start.
+show_tag_row()
 query.trace_add("write",refresh); query.trace_add("write",update_search_button); refresh()
 update_login_button()
 if not (SELF_TEST or SELF_TEST_CHILD or SWITCH_CHILD):
@@ -8060,10 +8474,43 @@ if AFTER_UPDATE:
 if (read_settings(library).get("check_updates",True) and not (SELF_TEST or SELF_TEST_CHILD or SWITCH_CHILD)
         and not updates["ready"] and not updater.why_not_updatable()):
     root.after(4000,check_for_updates)
+# The main window's size while it is neither maximized nor minimized: the size it goes back to.
+window_size={"normal":None}
+def window_maximized():
+    return root.tk.getboolean(root.attributes("-zoomed")) if WINDOWING=="x11" else root.state()=="zoomed"
+def window_resized(event):
+    if event.widget is root and root.state()=="normal" and not window_maximized():
+        window_size["normal"]=(event.width,event.height)
+root.bind("<Configure>",window_resized,add="+")
+
+def remember_window():
+    """Save the main window's size in the library, and whether it is maximized, so that it opens so next time.
+    A maximized window keeps the size it goes back to."""
+    if SELF_TEST or SELF_TEST_CHILD:
+        return
+    try:
+        if root.state()=="withdrawn":
+            return
+        maximized=window_maximized()
+        if window_size["normal"]:
+            width,height=window_size["normal"]
+        elif maximized and last_window is not None:
+            # Maximized since it opened: it goes back to the size it had before.
+            width,height=last_window[:2]
+        else:
+            width,height=root.winfo_width(),root.winfo_height()
+        settings=read_settings(library)
+        settings[WINDOW_SETTING]={"width":width,"height":height,"maximized":maximized}
+        write_settings(library,settings)
+    except (OSError,tk.TclError):
+        # The window still closes; it opens at its usual size next time.
+        pass
+
 def request_close():
     if import_running:
         messagebox.showinfo(tr("Import in progress"),tr("Wait for the current import to finish before closing JMFolio."),parent=root)
         return
+    remember_window()
     finish_tasks(root.destroy)
 root.protocol("WM_DELETE_WINDOW",request_close)
 if WINDOWING == "aqua":
@@ -8415,6 +8862,8 @@ def run_self_test():
 
 if SWITCH_CHILD and not SELF_TEST_CHILD:
     root.deiconify()
+    if last_window is not None and last_window[2]:
+        maximize(root)
     root.update_idletasks()
 if POINTER is not None and not (SELF_TEST or SELF_TEST_CHILD):
     write_pointer(POINTER, library)
