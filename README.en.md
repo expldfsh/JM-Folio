@@ -55,7 +55,7 @@ Export an Excel catalog from the **Library** menu, then drop it into JMFolio on 
 
 ## Account and library
 
-- **Favorites and check-in.** Sign in to browse your JM favorites, read a book or download it. Click **JM account** to see your level, experience, coins and monthly check-in calendar. Select **Remember account and password** to have both fields filled in when you sign in again, even if your session expires. [Account and favorites guide](docs/user-guide.en.md#account)
+- **Favorites and check-in.** Sign in to browse your JM favorites, read a book or download it. Click **JM account** to see your level, experience, coins and monthly check-in calendar. Select both **Keep me logged in** and **Remember account and password** to let JMFolio try signing you back in once if your session has expired when you reopen the library. [Account and favorites guide](docs/user-guide.en.md#account)
 - **Reading and organizing.** Filter by tags or hide the tags you do not want to see, keep multiple editions and jump to a page or chapter. Open a book's comments and replies from its details or the reader. [Organize your library](docs/user-guide.en.md#organize) · [Read and view comments](docs/user-guide.en.md#read)
 - **Your own cloud library (optional).** If you manage your own cloud storage, connect a Cloudflare R2 bucket to share ZIPs across computers. A folder on your computer is enough for local reading. [Set up an R2 library](docs/user-guide.en.md#r2)
 

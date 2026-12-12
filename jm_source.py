@@ -569,7 +569,13 @@ class Source:
                 if not isinstance(data, dict) or not data.get("username"):
                     raise Unreachable("The site's answer holds no account.")
                 with self._lock:
+                    user_id = str(data.get("uid") or "")
+                    if user_id and self._auth.get("user_id") and user_id != self._auth["user_id"]:
+                        raise LoggedOut("the saved login belongs to another account")
                     self._keep_account_cookies(client, reply, data.get("s"))
+                    # Older saved logins can lack the account number needed by the check-in calendar.
+                    if user_id and not self._auth.get("user_id"):
+                        self._auth = {**self._auth, "user_id": user_id}
                     self.profile = describe_account(data)
                     return self.profile
         except JmError:

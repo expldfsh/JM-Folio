@@ -94,6 +94,127 @@ class CredentialsTests(IsolatedLoginTests):
         self.assertEqual(list(self.library.iterdir()), [])
 
 
+class StartupLoginTests(IsolatedLoginTests):
+    @classmethod
+    def setUpClass(cls):
+        source = Path(__file__).resolve().parents[1] / "folio.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        names = {"check_saved_login", "keep_session", "jm_message", "update_login_button"}
+        tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+        cls.handlers = compile(tree, str(source), "exec")
+
+    def setUp(self):
+        super().setUp()
+        self.saved = dict(username="reader", user_id="7", cookies={"AVS": "old"})
+        self.fresh = {**self.saved, "cookies": {"AVS": "new"}}
+        write_session(self.library, self.saved)
+        self.credentials = JMLoginCredentials(self.library)
+        self.session = jm_source.Source()
+        self.session.restore_session(self.saved)
+        self.session.account = Mock(side_effect=jm_source.LoggedOut())
+        self.pending = []
+        self.ui = dict(JM=self.session, jm_source=jm_source, library=self.library, JMLoginCredentials=JMLoginCredentials,
+                       read_session=read_session, write_session=write_session, root=Mock(), arrange_header=Mock(),
+                       login_button=Mock(), favorites_tab=Mock(), log_in=Mock(), search_mode=Mock(), say=Mock(),
+                       tr=lambda text, **args: text.format(**args), use_jm_session=self.activate,
+                       run_jm_probe=lambda work, done: self.pending.append((work, done)))
+        exec(self.handlers, self.ui)
+        login = patch.object(jm_source.Source, "login", autospec=True,
+                             side_effect=lambda candidate, user, password: candidate.restore_session(self.fresh))
+        self.login = login.start()
+        self.addCleanup(login.stop)
+
+    def activate(self, session):
+        self.ui["JM"] = session
+        self.ui["update_login_button"]()
+
+    def finish_request(self):
+        work, done = self.pending.pop(0)
+        try:
+            work()
+        except Exception as error:
+            done(error)
+        else:
+            done(None)
+
+    def test_remembered_password_alone_does_not_sign_in_after_logout(self):
+        self.credentials.save("reader", "demo")
+        write_session(self.library, None)
+        self.session.logout()
+        self.ui["check_saved_login"]()
+        self.assertFalse(self.pending)
+
+    def test_valid_session_saves_renewed_cookie_without_reading_password(self):
+        self.session.account.side_effect = lambda: self.session.restore_session(self.fresh)
+        with patch.object(JMLoginCredentials, "read") as read:
+            self.ui["check_saved_login"]()
+            self.finish_request()
+            read.assert_not_called()
+        self.assertEqual(read_session(self.library), self.fresh)
+        self.assertIs(self.ui["JM"], self.session)
+        self.assertFalse(self.pending)
+
+    def test_network_failure_keeps_the_session_without_submitting_a_password(self):
+        self.credentials.save("reader", "demo")
+        self.session.account.side_effect = jm_source.Unreachable()
+        self.ui["check_saved_login"]()
+        self.finish_request()
+        self.assertIs(self.ui["JM"], self.session)
+        self.assertEqual(read_session(self.library), self.saved)
+        self.assertFalse(self.pending)
+
+    def test_expiry_reauthenticates_once_and_saves_the_new_session(self):
+        self.credentials.save("reader", "demo")
+        self.ui["check_saved_login"]()
+        self.finish_request()
+        self.ui["favorites_tab"].configure.assert_called_once_with(state="disabled")
+        self.finish_request()
+        self.login.assert_called_once_with(self.ui["JM"], "reader", "demo")
+        self.assertIsNot(self.ui["JM"], self.session)
+        self.assertEqual(read_session(self.library), self.fresh)
+        self.ui["favorites_tab"].configure.assert_called_with(state="normal")
+        self.assertFalse(self.pending)
+
+    def test_missing_mismatched_or_unreadable_password_offers_the_original_account(self):
+        for user in (None, "other", "reader"):
+            with self.subTest(user=user):
+                self.ui["JM"] = self.session
+                if user:
+                    self.credentials.save(user, "demo")
+                if user == "reader":
+                    self.credentials.secret.key_file.unlink()
+                self.ui["check_saved_login"]()
+                self.finish_request()
+                self.assertFalse(self.pending)
+                self.assertIsNone(self.ui["JM"].user)
+                self.ui["login_button"].configure.call_args.kwargs["command"]()
+                self.ui["log_in"].assert_called_with(username="reader")
+        self.login.assert_not_called()
+
+    def test_rejected_password_does_not_loop_or_overwrite_the_saved_credentials(self):
+        self.credentials.save("reader", "demo")
+        self.login.side_effect = jm_source.LoginFailed()
+        self.ui["check_saved_login"]()
+        self.finish_request()
+        self.finish_request()
+        self.login.assert_called_once()
+        self.assertFalse(self.pending)
+        self.assertIsNone(self.ui["JM"].user)
+        self.assertEqual(self.credentials.read(), ("reader", "demo"))
+
+    def test_late_login_cannot_restore_a_session_after_logout(self):
+        self.credentials.save("reader", "demo")
+        self.ui["check_saved_login"]()
+        self.finish_request()
+        work, done = self.pending.pop()
+        work()
+        write_session(self.library, None)
+        self.activate(jm_source.Source())
+        done(None)
+        self.assertIsNone(self.ui["JM"].user)
+        self.assertIsNone(read_session(self.library))
+
+
 class LoginDialogTests(IsolatedLoginTests):
     @classmethod
     def setUpClass(cls):

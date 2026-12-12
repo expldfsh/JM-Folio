@@ -6697,7 +6697,9 @@ def download_selected():
 def update_login_button():
     """The login button says whether an account is logged in, and My favorites is a tab while one is. Without
     an account the tab goes, and Explore JMComic takes its place if it was on screen."""
-    login_button.configure(text=tr("JM account ({name})",name=JM.user) if JM.user else tr("Log in to JMComic…"))
+    login_button.configure(text=tr("JM account ({name})",name=JM.user) if JM.user else tr("Log in to JMComic…"),
+                           state="normal",command=log_in)
+    favorites_tab.configure(state="normal")
     root.after_idle(arrange_header)
     if JM.user:
         if not favorites_tab.winfo_manager():
@@ -6746,7 +6748,7 @@ def log_out():
     try_new_component()
     return True
 
-def log_in(then=None,*,again=False):
+def log_in(then=None,*,again=False,username=""):
     """Offer the remembered login. Only submitting the form starts a JM login and its pending action."""
     if JM.user and not again:
         if then is None:
@@ -6770,7 +6772,7 @@ def log_in(then=None,*,again=False):
         saved=credentials.read()
     except Exception:
         show_error(tr("Could not read the saved login."))
-    account=saved[0] if saved else ""
+    account=username or (saved[0] if saved else "")
     if again and JM.user:
         account=JM.user
     ttk.Label(frame,text=tr("Account")).grid(row=0,column=0,sticky="w",pady=4)
@@ -6883,32 +6885,106 @@ def log_in(then=None,*,again=False):
     except tk.TclError:
         pass
 
+def run_jm_probe(request, done):
+    """Run a startup request without holding up the window or keeping the app alive on exit."""
+    problem = None
+
+    def probe():
+        nonlocal problem
+        try:
+            request()
+        except Exception as error:
+            problem = error
+
+    worker = threading.Thread(target=probe, daemon=True)
+    worker.start()
+
+    def finish():
+        if worker.is_alive() or switch_pending or tasks.stopping:
+            root.after(100, finish)
+            return
+        done(problem)
+    root.after(100, finish)
+
+def check_saved_login():
+    """Check a kept session once. Only an explicit refusal warrants sending a remembered password."""
+    session = JM
+    if not session.user:
+        return
+    saved = session.session_data()
+    username = saved["username"]
+    login_button.configure(text=tr("Checking JM login…"), state="disabled")
+    favorites_tab.configure(state="disabled")
+    root.after_idle(arrange_header)
+
+    def current():
+        if JM is not session:
+            return False
+        if session.user != username or read_session(library) != saved:
+            update_login_button()
+            return False
+        return True
+
+    def prompt(message):
+        use_jm_session(jm_source.Source())
+        login_button.configure(text=tr("Log in again…"), command=lambda: log_in(username=username))
+        say(message, "stopped")
+
+    def checked(error):
+        if not current():
+            return
+        if not isinstance(error, jm_source.LoggedOut):
+            update_login_button()
+            if error is None:
+                keep_session(session)
+            else:
+                say(tr("Could not check your JM login. Your session was kept."), "stopped", notice=False)
+            return
+        try:
+            pair = JMLoginCredentials(library).read()
+        except (OSError, ValueError, ImportError):
+            prompt(tr("Could not read the saved login."))
+            return
+        if not pair or pair[0] != username:
+            prompt(tr("Your JM login expired. Log in again."))
+            return
+
+        # Use a fresh client, just as the login dialog does. Never retry a rejected password.
+        candidate = jm_source.Source()
+        login_button.configure(text=tr("Logging in…"))
+
+        def signed_in(problem):
+            if not current():
+                return
+            if problem is not None:
+                prompt(jm_message(problem))
+                return
+            data = candidate.session_data()
+            if data.get("username") != username or (saved["user_id"] and data.get("user_id") != saved["user_id"]):
+                prompt(tr("Your JM login expired. Log in again."))
+                return
+            try:
+                write_session(library, data)
+            except ValueError:
+                prompt(tr("JMComic did not return a reusable login."))
+                return
+            except OSError as error:
+                say(tr("Logged in for this session only. {reason}", reason=error), "stopped")
+            use_jm_session(candidate)
+
+        run_jm_probe(lambda: candidate.login(*pair), signed_in)
+
+    run_jm_probe(session.account, checked)
+
 connection = {"catalog": "", "pages": "", "time": "", "probed_session": None}
 
 def check_jm_connection(*, at_startup):
     """Check the reader's JM session off the UI thread. Resume any books requested meanwhile."""
     session = JM
     pending_jm_reads[session] = []
-    problem = None
 
-    def probe():
-        nonlocal problem
-        try:
-            session.test_catalog()
-        except Exception as error:
-            problem = error
-
-    # A slow connection must not keep the application running after the user closes it.
-    worker = threading.Thread(target=probe, daemon=True)
-    worker.start()
-
-    def finish():
-        if worker.is_alive():
-            root.after(100, finish)
-            return
+    def finish(problem):
         waiting = pending_jm_reads.pop(session)
-        if switch_pending or tasks.stopping:
-            return
         if session is JM:
             # Explore or a manual connection test may already have reached JM during the probe.
             reachable = problem is None or connection["probed_session"] is session
@@ -6924,7 +7000,7 @@ def check_jm_connection(*, at_startup):
         # An explicit retry can still open a specific comic if only the catalog endpoint is down.
         for number in waiting:
             read_jm_online(number)
-    root.after(100, finish)
+    run_jm_probe(session.test_catalog, finish)
 
 def test_connection():
     """Test the catalog service, and with one comic selected the pages of that comic, separately."""
@@ -7531,11 +7607,11 @@ def recolor_comments():
 theme.listeners.append(recolor_comments)
 
 def keep_session(session):
-    """Save renewed cookies only when this session was kept in this library."""
+    """Save renewed cookies or a recovered account number for the current kept session."""
     saved=read_session(library)
     data=session.session_data()
-    if (session is JM and saved and saved["username"]==data.get("username") and saved["user_id"]==data.get("user_id")
-            and data.get("cookies") and saved["cookies"]!=data["cookies"]):
+    if (session is JM and saved and saved["username"]==data.get("username")
+            and (not saved["user_id"] or saved["user_id"]==data.get("user_id")) and data.get("cookies") and saved!=data):
         try:
             write_session(library,data)
         except (OSError,ValueError):
@@ -8466,6 +8542,8 @@ set_view()
 show_tag_row()
 query.trace_add("write",refresh); query.trace_add("write",update_search_button); refresh()
 update_login_button()
+if not (SELF_TEST or SELF_TEST_CHILD):
+    check_saved_login()
 if not (SELF_TEST or SELF_TEST_CHILD or SWITCH_CHILD):
     check_jm_connection(at_startup=True)
 if AFTER_UPDATE:

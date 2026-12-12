@@ -289,6 +289,22 @@ class JmSourceTests(unittest.TestCase):
             source.logout()
             self.assertIsNone(source.profile)
 
+    def test_account_check_recovers_the_number_needed_for_check_in(self):
+        with self.account_requests(user_id="") as (source, client, request):
+            request.side_effect = [self.reply({"uid": 7, "username": "reader"}), self.reply({"daily_id": 72})]
+            source.account()
+            self.assertEqual(source.session_data()["user_id"], "7")
+            source.calendar()
+            self.assertEqual(request.call_args.kwargs["params"], {"user_id": "7"})
+
+    def test_another_accounts_response_cannot_replace_the_saved_cookie(self):
+        with self.account_requests() as (source, client, request):
+            request.return_value = self.reply({"uid": 8, "username": "another", "s": "wrong"})
+            with self.assertRaises(jm_source.LoggedOut):
+                source.account()
+            self.assertEqual(source.session_data()["cookies"], {"AVS": "test-session"})
+            self.assertIsNone(source.profile)
+
     def test_the_answer_to_a_login_describes_the_account(self):
         # A client without a session asks the site for one when it is made; the test asks the site nothing.
         config = jmcomic.JmModuleConfig
