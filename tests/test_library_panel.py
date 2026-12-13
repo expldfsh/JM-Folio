@@ -3,13 +3,19 @@ import ast
 from dataclasses import replace
 import json
 from pathlib import Path
+import sqlite3
+import tempfile
 import tkinter as tk
+from types import SimpleNamespace
 from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
 import dialogs
 import i18n
+import jm_source
+from library_files import restore, trash_comic, trash_file, trash_items
+from library_store import library_file, open_catalog
 import theme
 from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions
 
@@ -98,6 +104,103 @@ class LayoutTests(unittest.TestCase):
         for unavailable in (replace(cloud, verified=False), replace(cloud, writable=False)):
             self.assertFalse(any("delete" in row for row in unavailable.rows()))
             self.assertTrue(unavailable.cloud_block)
+
+
+class DeletionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.library = Path(tmp.name)
+        self.db = open_catalog(self.library, create=True)
+        self.addCleanup(self.db.close)
+        self.key = "JM123"
+        home = self.library / "Books" / self.key
+        home.mkdir()
+        self.zip = home / "copy.zip"
+        self.zip.write_bytes(b"test")
+        self.cover = home / "cover.jpg"
+        self.cover.write_bytes(b"cover")
+        with self.db:
+            self.db.execute("INSERT INTO books(id,cover) VALUES(?,?)", (self.key, "Books/JM123/cover.jpg"))
+            self.db.execute("INSERT INTO editions(id,hash,path,pages,position) VALUES(?,?,?,?,?)",
+                            (self.key, "a" * 64, "Books/JM123/copy.zip", '["1","2"]', 1))
+        cloud = SimpleNamespace(identifier="r2", verified=True, store=Mock(), writable=True, pending=False,
+                                books={self.key: {"editions": {"b" * 64: {}}, "etag": "old"}}, updated=Mock())
+        self.tasks = Mock(stopping=False)
+        self.tasks.cloud_job.return_value = {}
+        self.tasks.pending.return_value = False
+        root = Mock()
+        root.grab_current.return_value = None
+        self.choose = Mock()
+        self.ui = handlers({"delete_selection", "delete_entry", "selection_for", "readable_editions", "has_edition",
+                            "trash_one", "delete_cloud_editions"}, selected_keys=lambda: [self.key], root=root, cloud=cloud,
+                           current=lambda: self.key, readers={}, tasks=self.tasks, db=self.db, library=self.library,
+                           library_transfer=lambda key: None, library_file=library_file,
+                           book=lambda key: {}, ocr_reviews={}, tr=i18n.tr, Selection=Selection, trash_file=trash_file,
+                           trash_comic=trash_comic, choose_deletion=self.choose, confirm_cloud_deletion=Mock(return_value=True),
+                           import_running=False, switch_pending=False, messagebox=Mock(), refresh=Mock(), say=Mock(),
+                           jm_source=jm_source, sqlite3=sqlite3)
+
+    def test_remove_only_files_keeps_cover_and_restores_progress(self):
+        self.choose.return_value = {"files"}
+        self.assertEqual(self.ui["delete_selection"](), "break")
+        self.assertFalse(self.zip.exists())
+        self.assertTrue(self.cover.exists())
+        self.assertTrue(self.ui["selection_for"](self.key).listed)
+        self.tasks.cloud_job.assert_not_called()
+        item, = trash_items(self.library)
+        restore(self.db, self.library, item["path"])
+        self.assertTrue(self.zip.exists())
+        self.assertEqual(self.ui["selection_for"](self.key).position, 1)
+
+    def test_combined_deletion_retries_only_the_cloud_step(self):
+        self.choose.return_value = {"entry", "cloud"}
+        self.ui["delete_selection"]()
+        self.assertFalse(self.zip.exists())
+        self.assertFalse(self.ui["selection_for"](self.key).listed)
+        self.assertEqual(len(trash_items(self.library)), 1)
+        key, _, work, done, failed = self.tasks.cloud_job.call_args.args
+        failed(OSError("offline"))
+        self.assertIn("did not finish", self.ui["say"].call_args.args[0])
+        retry = self.tasks.cloud_job.return_value["confirm_retry"]
+        self.assertTrue(retry())
+        self.ui["confirm_cloud_deletion"].assert_called_once()
+        cloud = self.ui["cloud"]
+        cloud.store.remove.return_value = {"deleted": True}
+        done(work(cloud.store, self.library, Mock(), Mock()))
+        cloud.store.remove.assert_called_once_with(key, cloud.books[key])
+        cloud.updated.assert_called_once_with(key, {"deleted": True})
+        self.assertEqual(len(trash_items(self.library)), 1)
+
+    def test_cloud_only_deletion_keeps_local_zip_and_will_not_retry_after_remote_change(self):
+        self.choose.return_value = {"cloud"}
+        self.ui["delete_selection"]()
+        self.assertTrue(self.zip.exists())
+        self.ui["cloud"].books[self.key] = {"editions": {}, "etag": "other"}
+        self.assertFalse(self.tasks.cloud_job.return_value["confirm_retry"]())
+
+    def test_changed_selection_or_open_file_cannot_start_deletion(self):
+        self.choose.return_value = {"files", "cloud"}
+        self.ui["readers"][(self.key, "a" * 64)] = object()
+        self.ui["delete_selection"]()
+        self.ui["readers"].clear()
+
+        def changed(*args):
+            self.ui["cloud"].verified = False
+            return {"entry", "cloud"}
+
+        self.choose.side_effect = changed
+        self.ui["delete_selection"]()
+        self.assertTrue(self.zip.exists())
+        self.tasks.cloud_job.assert_not_called()
+
+    def test_local_failure_stops_permanent_deletion(self):
+        self.choose.return_value = {"files", "cloud"}
+        self.ui["trash_file"] = Mock(side_effect=OSError("disk full"))
+        self.ui["delete_selection"]()
+        self.tasks.problem.assert_called_once()
+        self.tasks.cloud_job.assert_not_called()
+        self.assertTrue(self.zip.exists())
 
 
 class PanelWidgetTests(unittest.TestCase):
