@@ -14,7 +14,7 @@
 
 JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可以导入电脑里的 ZIP，粘贴作品页截图补全资料，也可以到 JM 搜索、在线阅读或下载。漫画、阅读进度和记住的登录信息都放在你选的书库文件夹里。
 
-![JMFolio 主窗口，左边是书库封面，右边是选中作品的详情](docs/media/library-zh.png)
+![JMFolio 主窗口，左侧是六部漫画的封面，右侧是《加班后的她》的详情](docs/media/library-zh.png)
 
 <a id="start"></a>
 
@@ -27,14 +27,14 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 | `windows-x64-setup.exe` | `macos-arm64.dmg` | `macos-x86_64.dmg` | `linux-x64.tar.gz` |
 
 1. 打开 JMFolio，选一个存漫画的文件夹。
-2. 把漫画 ZIP 拖进窗口，在预览里勾选它，点「导入所选」。也可以点「导入文件…」，Intel Mac 请用这个入口。[试用一本示例漫画](docs/examples/JM9900000101.zip)
+2. 把漫画 ZIP 拖进窗口，在预览里勾选它，点「导入所选」。也可以点「导入文件…」，Intel Mac 请用这个入口。[试读《加班后的她》（6 页，日文）](docs/examples/JM9900000101.zip)
 3. 在「我的书库」选中作品，点「阅读」。下次会从读过的那一页继续。[各平台安装方法](docs/user-guide.md#install)
 
 <a id="examples"></a>
 
 ## 识别作品页截图
 
-手边只有一张作品页截图，也可以先把这本加到目录。复制截图，点「识别剪贴板截图」，JMFolio 会在本机读出 JM 号、标题和作者等信息。下面这张图识别出了 *Cape Light* 和作者 Lin，还从左边裁出了封面。
+手边只有一张作品页截图，也可以先把这本加到目录。复制截图，点「识别剪贴板截图」，JMFolio 会在本机读出 JM 号、标题和作者等信息。在这个例子里，JMFolio 识别出了《加班后的她》的英文标题 *After Hours* 和作者 Mori，还从左边裁出了封面。
 
 ![左侧是示例作品页，右侧是 JMFolio 实际识别出的书库详情](docs/media/ocr-zh.png)
 
@@ -64,7 +64,7 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 
 [查看账号和签到日历](docs/user-guide.md#account) · [校验和更新作品](docs/user-guide.md#organize) · [在软件里检查更新](docs/user-guide.md#help)
 
-截图和动图录自 JMFolio。示例 ZIP 可以离线阅读，截图和 Excel 也可以直接导入。示例中的作品、账号和 JM 号都是虚构的。在线演示使用模拟数据，试下载时请换成自己能在 JM 访问的作品。
+截图和动图录自 JMFolio。示例 ZIP 可以离线阅读，截图和 Excel 也可以直接导入。示例中的作品、作者署名、账号和 JM 号均为虚构，封面和内页由 AI 生成。在线演示使用模拟数据，试下载时请换成自己能在 JM 访问的作品。
 
 ## 开源致谢
 

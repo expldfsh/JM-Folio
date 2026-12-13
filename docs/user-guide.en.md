@@ -25,7 +25,7 @@ If your system asks about the app on first launch, make sure you downloaded your
 2. Drag a comic ZIP into the window, or click **Import files…**. Tick the ZIP in the preview and click **Import selected**. On an Intel Mac, use **Import files…**.
 3. Select the book in **My library** and click **Read**. Next time, that edition opens where you left it.
 
-To try a comic, open the [six-page sample ZIP](examples/JM9900000101.zip), click **Download raw file** on its GitHub page and import it into your library.
+To try a comic, open the [sample ZIP for After Hours (6 pages in Japanese)](examples/JM9900000101.zip), click **Download raw file** on its GitHub page and import it into your library.
 
 ![The first-launch folder picker showing the library location and available space](media/first-library-en.png)
 
@@ -47,13 +47,13 @@ You can drop several ZIPs, an Excel catalog and listing screenshots together. Th
 2. Open the entry for that number in **My library**. JMFolio reads the text on your device and fills in details such as the title and author. When it recognizes the layout, it also crops the cover.
 3. If the new text and an existing entry disagree, use **Review recognition** in the details panel to decide what to keep. To check both the details and the comic files online, choose **Update details… → Check for updates on JM**.
 
-![The sample listing beside the recognized title Cape Light, author Lin and six pages](media/ocr-en.png)
+![The sample listing beside the recognized title After Hours, author Mori and page count of six](media/ocr-en.png)
 
 Try it with the [sample listing](examples/listing.png). On Linux, pasting images requires `wl-clipboard` on Wayland or `xclip` on X11. Importing a saved screenshot also works.
 
 The tags on this screenshot need a second look. **Review recognition** shows the original text alongside the saved tag and a suggested reading. Edit and apply the suggestion, or keep the tag you already have.
 
-![Reviewing the cropped text, the saved Landscape tag and the suggested reading](media/review-en.png)
+![Reviewing the saved Romance tag alongside the suggested tags Romance and Office from the screenshot](media/review-en.png)
 
 <a id="excel"></a>
 

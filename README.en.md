@@ -13,7 +13,7 @@
 
 JMFolio is a desktop comic library organized by JM number. Import your ZIPs, fill in book details from a screenshot, or search JMComic to read online and download. Your books, reading progress and any login you choose to remember live in the library folder you select.
 
-![JMFolio's main window with book covers on the left and the selected title on the right](docs/media/library-en.png)
+![JMFolio showing six covers on the left and details for After Hours on the right](docs/media/library-en.png)
 
 <a id="start"></a>
 
@@ -26,14 +26,14 @@ On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the
 | `windows-x64-setup.exe` | `macos-arm64.dmg` | `macos-x86_64.dmg` | `linux-x64.tar.gz` |
 
 1. Open JMFolio and choose a folder for your library.
-2. Drop a comic ZIP into the window, tick it in the preview, then click **Import selected**. You can also click **Import files…**. Use that button on an Intel Mac. [Try a sample comic](docs/examples/JM9900000101.zip)
+2. Drop a comic ZIP into the window, tick it in the preview, then click **Import selected**. You can also click **Import files…**. Use that button on an Intel Mac. [Read After Hours (6 pages in Japanese)](docs/examples/JM9900000101.zip)
 3. Select the book in **My library** and click **Read**. Next time it opens on the page you left. [Installation instructions](docs/user-guide.en.md#install)
 
 <a id="examples"></a>
 
 ## Add a book from a screenshot
 
-Copy a listing screenshot and click **Recognize clipboard screenshot**. JMFolio reads the JM number, title and other details on your device. In the example it picked up the title *Cape Light*, the author Lin and the cover on the left.
+Copy a listing screenshot and click **Recognize clipboard screenshot**. JMFolio reads the JM number, title and other details on your device. Here it recognized the title *After Hours* and the author Mori, then cropped the cover from the left side of the screenshot.
 
 ![The sample listing beside the cover and details JMFolio read from it](docs/media/ocr-en.png)
 
@@ -63,7 +63,7 @@ Export an Excel catalog from the **Library** menu, then drop it into JMFolio on 
 
 [Account and check-in calendar](docs/user-guide.en.md#account) · [Verify and update books](docs/user-guide.en.md#organize) · [Check for app updates](docs/user-guide.en.md#help)
 
-All screenshots and animations show the running app. You can read the sample ZIP offline and import the screenshot or workbook. The books, account and JM numbers are fictional. The online demos use simulated responses. To try a real download, use a book you can access on JM.
+All screenshots and animations show the running app. You can read the sample ZIP offline and import the screenshot or workbook. The books, author names, account and JM numbers are fictional. The cover art and comic pages are AI-generated. The online demos use simulated responses. To try a real download, use a book you can access on JM.
 
 ## Acknowledgements
 
