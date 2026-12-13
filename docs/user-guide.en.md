@@ -64,7 +64,7 @@ Choose **Library → Export to Excel…** for your whole catalog. For a subset, 
 To bring your reading list to another computer, follow these steps.
 
 1. Drop the `.xlsx` into the new library. Review it and click **Import selected**. Missing covers are filled in by default. To use the workbook's covers throughout this batch, select **Replace existing covers with Excel covers**. Replaced covers go to Recently Deleted.
-2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For example, if one of three books already has a readable ZIP, only the other two need downloading. Follow their progress in the task list.
+2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For example, if one of three books already has a readable ZIP, only the other two need downloading. Click the progress area at the bottom to see both tasks.
 3. You can retrieve books on demand while the source still has them and your account can access them. To keep a personal translation, a specific ZIP, your notes or reading positions, [back up the entire library](#files).
 
 ![The exported worksheet, import preview, selected books and two completed downloads](media/excel-en.gif)
@@ -79,7 +79,11 @@ Try importing the [sample ZIP](examples/JM9900000101.zip) before the workbook. O
 
 Select a result to load its details and cover. **Read online** opens the reader. **Download and add** saves the complete book. To keep a book for later without downloading it, choose **Add to library**: its details and cover are saved, and from **My library** you can read it online or download it when you want. For a catalog entry that lacks a file, choose **Download to library** or **Import ZIP…**. Cover previews in Explore and My favorites are kept in memory.
 
-**Where is my download?** Click the task count at the bottom of the window or open **Library → Task list…**. The task shows when it is waiting for page one, downloading pages, packing the ZIP and adding it to the library. A canceled download reports how many partial pages were cleared. Only a complete, checked book is added. If the connection fails, pages are missing or the disk fills up, select the failed task to see the reason and retry. **Library → Download settings…** changes the number of images fetched at once, starting with the next book.
+**Where is my download?** The bottom of the window confirms when you queue a comic. Select it to see its place in the queue, the pages downloaded and the percentage. While waiting for page one or packing the ZIP, JMFolio shows the current step. You can switch tabs and still see the active download and how many tasks are waiting. In the online reader, the download button shows progress and lets you retry a failed download.
+
+**View or cancel tasks.** Click the progress area or open **Library → Task list…**. New downloads leave this window closed. Closing it lets downloads continue, and JMFolio remembers its size and position. Only a complete, checked book is added. A canceled task reports how many partial pages were cleared. If pages are missing, the connection fails or the disk fills up, the failure or pause stays visible at the bottom. Click it to see the reason, fix the problem and select **Try again**.
+
+**Library → Download settings…** changes the number of images fetched at once, starting with the next book.
 
 <a id="read"></a>
 
@@ -159,7 +163,7 @@ A folder on your computer is all you need for everyday use. Choose R2 if you wan
 
 Open **Library → Connect to database… → New R2 connection**. Choose your own connection name. Enter the S3 endpoint, bucket name, Access Key ID and Secret Access Key in their own fields. The default folder prefix is `JMFolio`. Use the same prefix on devices that share a library. Click **Save and connect**, then **Test connection…** to see whether access is read-only or read/write. **Connect / refresh** reloads the cloud catalog.
 
-When you reopen a library connected to R2, **Refresh R2 catalog** appears at the bottom of the window. Click the task count or **Task list…** in the connection window to see the connection name and number of records checked, or to cancel. Clicking **Connect / refresh** during a refresh opens the current task. If it fails, select the task to see the reason and retry.
+When you reopen a library connected to R2, **Refresh R2 catalog** appears at the bottom of the window. Click the progress area or **Task list…** in the connection window to see the connection name and number of records checked, or to cancel. Clicking **Connect / refresh** during a refresh opens the current task. If it fails, select the task to see the reason and retry.
 
 | What you enter | What it is for |
 | --- | --- |
