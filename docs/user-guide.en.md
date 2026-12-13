@@ -45,7 +45,7 @@ You can drop several ZIPs, an Excel catalog and listing screenshots together. Th
 
 1. Copy a screenshot of a listing that includes the title, JM number and the details you want. Click **Recognize clipboard screenshot** or press Ctrl+V in the main window (Command+V on Mac). You can also drop a saved PNG, JPEG or WebP into the import preview.
 2. Open the entry for that number in **My library**. JMFolio reads the text on your device and fills in details such as the title and author. When it recognizes the layout, it also crops the cover.
-3. If the new text and an existing entry disagree, use **Review recognition** in the details panel to decide what to keep. To compare with the information on JMComic, use **Verify and update details**. That check goes online.
+3. If the new text and an existing entry disagree, use **Review recognition** in the details panel to decide what to keep. To check both the details and the comic files online, choose **Update details… → Check for updates on JM**.
 
 ![The sample listing beside the recognized title Cape Light, author Lin and six pages](media/ocr-en.png)
 
@@ -85,6 +85,10 @@ Select a result to load its details and cover. **Read online** opens the reader.
 
 ## Read a comic and view its comments
 
+Select one book in **My library**. The orange button at the top opens the book, resumes at the saved page or starts **Read online**. If you have several local editions, choose one using its page count and saved position.
+
+Double-click a book or press Enter in any of the three views to open a local ZIP. If you have only a catalog entry or cloud copy, the ZIP is missing or the download is pending, JMFolio asks whether to read online. Press Enter to continue or Esc to cancel. Clicking **Read online** skips the question. Use **Download to library** or **Save to this device** to keep a local copy. The reading button changes when the local download finishes.
+
 - **Turn or jump to a page.** Type a number in the page box and press Enter. The first and last page buttons, or Home and End, jump to either end. Click the sides of a page in single-page mode or use the wheel and Page Up / Page Down in continuous mode. Books with chapters also have a chapter picker and a page box for the current chapter.
 - **Zoom and resume.** Use Ctrl with plus or minus (Command on Mac). **Fit to window** restores the fit, F11 opens full screen and Esc leaves it. Local editions remember their reading positions individually. JM online reading preloads a few pages. Save that book in the same session to continue from the page you reached.
 - **Comments.** Use **Comments** from the details panel or reader toolbar. Public comments can be read without signing in. Scroll to load more, read replies below their parent comment, and click a spoiler to reveal it. You can copy text, refresh or retry a failed page. Comments are read-only.
@@ -115,9 +119,10 @@ Select a result to load its details and cover. **Read online** opens the reader.
 Choose list, cards or large icons under **View**. Sort by time added, update date, last read, JM number, title or author. In list view you can drag the column dividers. Click **Tags** or a tag in the details panel to filter. With several tags selected, a book must match all of them. To hide the books with a tag you do not want to see, tick **Hide** beside it in the **Tags** window, or right-click the tag in the details and choose to hide it. Hidden tags are listed under the search box; click a tag's × to show its books again. They are saved in the library, so they stay hidden after a restart. A keyword search in **Explore JMComic** leaves them out too: JMFolio adds JMComic's own `-tag` exclusion to the search, which may also drop books whose title contains the word. Rankings, newest uploads and **My favorites** are not filtered, and a tag with a space in it is not sent. **Multi-select**, Ctrl / Command and Shift let you act on several books.
 
 - **Files and covers.** In **Manage files…**, rename editions, change the cover, replace a ZIP, or move a misplaced edition or screenshot to the right JM number. The reading position follows the edition.
-- **Edit a title or write a note.** Select a book and click **Edit details…**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
-- **Check a book or the entire library.** **Verify and update details** checks a book's details and files against JM. **Check library for updates** includes books hidden by the current filter. Follow the results in the task list. An updated ZIP is checked before it replaces the old one, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
-- **Restore a file or free up space.** In **Library → Recently Deleted…**, select the books or files to restore. **Delete permanently…** removes the selected copies from disk after confirmation. Shared cloud editions have a separate deletion action.
+- **Edit a title or write a note.** Select a book and choose **Update details… → Edit manually**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
+- **Check a book or the entire library.** **Update details… → Check for updates on JM** checks the book's details and files online and automatically updates matching ZIPs. **Check library for updates** includes books hidden by the current filter. Follow the results in the task list. An updated ZIP is checked before it replaces the old one, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
+- **Remove a book.** Select one book and choose **Delete…** or press Delete. **Remove local files only** moves the ZIPs to Recently Deleted and keeps the catalog entry and cover. **Remove from this library** moves the entry, local reading progress and files together. Choose one local action. If you keep the cloud copy, the book still appears in your library.
+- **Restore a file or free up space.** In **Library → Recently Deleted…**, select the books or files to restore. **Delete permanently…** removes the selected copies from disk after confirmation.
 - **Appearance and shortcuts.** Change the language or light/dark appearance at the bottom right. Changing language or interface zoom reopens the window. Changing the appearance takes effect immediately. The main window opens at the size it had when you last closed it, maximized if it was. Hover over a disabled button to see what it needs.
 
 <a id="files"></a>
@@ -176,9 +181,13 @@ If an older version remembered a passphrase in the system keyring, select the co
 
 ![The storage column showing three books kept locally, in both locations and in the cloud](media/cloud-status-en.png)
 
-**Different editions** means both this device and the cloud have the book, but not the same editions. The details on the right mark each edition **Local only**, **Cloud only** or **Local and cloud**. Then choose which side wins. **Replace local with cloud editions** first downloads the cloud editions this device lacks, then moves the local editions the cloud lacks to Recently Deleted. **Replace cloud with local editions** first uploads the local editions the cloud lacks, then deletes the cloud editions this device lacks from R2. That affects everyone who uses the bucket and cannot be undone. Both buttons appear in the details only when the editions differ. With several books selected, the multi-select panel shows how many of them differ and handles them together. For **Cloud unverified**, refresh and test the connection. If the library looks empty, compare the endpoint, bucket and prefix on both devices. If you can read but cannot upload, check the access key's write permissions.
+**Different editions** means this computer and the cloud have different versions of the same book. Choose **Resolve editions…** to see how many versions will be transferred or removed. **Use cloud editions** downloads missing editions and moves extra local ZIPs to Recently Deleted. **Use local editions** uploads missing editions and permanently deletes extra cloud ZIPs for everyone using the bucket. When several books are selected, the two replacement actions are still available directly.
 
-**Disconnect** allows you to reconnect later. **Delete local credential file** shows the file it will delete from this device. The bucket and other copies of the credential stay available. **Delete cloud copy…** removes the selected book's cloud editions from the shared bucket for everyone. To revoke a shared key, manage its R2 token in Cloudflare.
+For **Cloud unverified**, refresh the catalog. If the connection fails, compare the endpoint, bucket and prefix on both devices. A read-only connection allows reading and saving files locally. Uploads and cloud deletion require write access.
+
+**Permanently delete cloud copies.** Under **Delete…**, select cloud deletion alone or together with one local action. The final confirmation permanently removes all cloud editions of the book for everyone sharing the bucket. Recently Deleted cannot restore those copies. When only one action is available, the confirmation opens directly. Combined actions run locally first. If the cloud step fails, retry just that step in the task list.
+
+**Disconnect** allows you to reconnect later. **Delete local credential file** shows the file it will delete from this device. The bucket and other copies of the credential stay available. To revoke a shared key, manage its R2 token in Cloudflare.
 
 <a id="help"></a>
 
