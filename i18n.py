@@ -122,6 +122,9 @@ ZH = {
     "Choose what to delete": "请选择要删除的内容",
     "Confirm deletion": "确认删除",
     "Permanently delete cloud copies?": "永久删除云端副本？",
+    "Permanently delete the cloud copy of {name}? Everyone using this cloud library will "
+    "lose access to it. This cannot be undone.":
+        "确定永久删除 {name} 的云端副本？所有使用此云书库的人都将失去这个版本，无法恢复。",
     "Permanently delete all {count} cloud editions of {name}? Everyone using this cloud library will "
     "lose access to them. This cannot be undone.":
         "确定永久删除 {name} 的全部 {count} 个云端版本？所有使用此云书库的人都将失去这些版本，无法恢复。",
@@ -138,10 +141,12 @@ ZH = {
     "Which editions of {key} should be kept?": "{key} 的本地和云端版本不同，请选择以哪一端为准。",
     "Use cloud editions": "以云端为准",
     "Use local editions": "以本地为准",
-    "Download {download}. Move {remove} local versions to Recently Deleted.":
-        "下载 {download} 个版本，将本地多出的 {remove} 个版本移到最近删除。",
-    "Upload {upload}. Permanently delete {remove} cloud versions for everyone.":
-        "上传 {upload} 个版本，永久删除云端多出的 {remove} 个版本，影响所有使用此云书库的人。",
+    "1 edition": "1 个版本",
+    "{count} editions": "{count} 个版本",
+    "Download {editions}.": "下载 {editions}。",
+    "Move {editions} to Recently Deleted.": "将本地多出的 {editions} 移到最近删除。",
+    "Upload {editions}.": "上传 {editions}。",
+    "Permanently delete {editions} from the cloud for everyone.": "永久删除云端多出的 {editions}，影响所有使用此云书库的人。",
     "Saved locally; cloud upload failed: {reason}": "已保存到本地，上传云端失败：{reason}",
     "A personal cloud edition is damaged. Upload the original ZIP to repair it.": "云端的个人版本损坏，请重新上传原 ZIP 修复。",
     "Access Key ID": "访问密钥 ID",

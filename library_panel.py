@@ -190,6 +190,25 @@ class LibraryPanel(ttk.Frame):
             self.notice.grid(row=row, columnspan=2, sticky="w", pady=self.gap)
 
 
+def edition_choices(selection):
+    """Only describe changes to editions that are absent on the other side."""
+    def editions(count):
+        return tr("1 edition") if count == 1 else tr("{count} editions", count=count)
+
+    local = len(selection.local - selection.remote)
+    cloud = len(selection.remote - selection.local)
+    keep_cloud, keep_local = [], []
+    if cloud:
+        keep_cloud.append(tr("Download {editions}.", editions=editions(cloud)))
+        keep_local.append(tr("Permanently delete {editions} from the cloud for everyone.", editions=editions(cloud)))
+    if local:
+        keep_cloud.append(tr("Move {editions} to Recently Deleted.", editions=editions(local)))
+        keep_local.insert(0, tr("Upload {editions}.", editions=editions(local)))
+    yield "cloud", tr("Use cloud editions"), " ".join(keep_cloud)
+    if selection.can_write:
+        yield "local", tr("Use local editions"), " ".join(keep_local)
+
+
 def choose_editions(parent, selection):
     """Explain the direction and size of a replacement before the existing final confirmation."""
     dialog = dialogs.Window(parent)
@@ -206,15 +225,7 @@ def choose_editions(parent, selection):
         result.append(direction)
         dialog.destroy()
 
-    local = len(selection.local - selection.remote)
-    cloud = len(selection.remote - selection.local)
-    options = [("cloud", tr("Use cloud editions"),
-                tr("Download {download}. Move {remove} local versions to Recently Deleted.", download=cloud, remove=local))]
-    if selection.can_write:
-        options.append(("local", tr("Use local editions"),
-                        tr("Upload {upload}. Permanently delete {remove} cloud versions for everyone.",
-                           upload=local, remove=cloud)))
-    for direction, label, text in options:
+    for direction, label, text in edition_choices(selection):
         ttk.Button(body, text=label, command=lambda value=direction: choose(value)).pack(
             fill="x", pady=(theme.px(12), theme.px(4)))
         dialogs.WrapLabel(body, 410, text=text, justify="left").pack(anchor="w")
@@ -231,11 +242,13 @@ def choose_editions(parent, selection):
 
 
 def confirm_cloud_deletion(parent, name, count):
-    return dialogs.confirm_action(
-        parent, tr("Permanently delete cloud copies?"),
-        tr("Permanently delete all {count} cloud editions of {name}? Everyone using this cloud library will "
-           "lose access to them. This cannot be undone.", name=name, count=count),
-        tr("Delete permanently"))
+    if count == 1:
+        prompt = tr("Permanently delete the cloud copy of {name}? Everyone using this cloud library will "
+                    "lose access to it. This cannot be undone.", name=name)
+    else:
+        prompt = tr("Permanently delete all {count} cloud editions of {name}? Everyone using this cloud library will "
+                    "lose access to them. This cannot be undone.", name=name, count=count)
+    return dialogs.confirm_action(parent, tr("Permanently delete cloud copies?"), prompt, tr("Delete permanently"))
 
 
 def choose_deletion(parent, selection, name):

@@ -17,7 +17,7 @@ import jm_source
 from library_files import restore, trash_comic, trash_file, trash_items
 from library_store import library_file, open_catalog
 import theme
-from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions
+from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
 
 
 CATALOG = Selection("JM123", True, frozenset(), frozenset())
@@ -89,6 +89,16 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(replace(CATALOG, transfer="running").rows(pending=True),
                          [("read",), ("transfer",), ("comments", "update")])
         self.assertEqual(replace(CATALOG, transfer="done").rows(), CATALOG.rows())
+
+    def test_one_sided_difference_only_describes_actual_changes(self):
+        extra = replace(CATALOG, local=frozenset({"a", "b"}), remote=frozenset({"a"}),
+                        connection="r2", verified=True, writable=True)
+        cloud, local = edition_choices(extra)
+        self.assertEqual(cloud[2], "Move 1 edition to Recently Deleted.")
+        self.assertEqual(local[2], "Upload 1 edition.")
+        cloud, local = edition_choices(replace(extra, remote=extra.local, local=extra.remote))
+        self.assertEqual(cloud[2], "Download 1 edition.")
+        self.assertEqual(local[2], "Permanently delete 1 edition from the cloud for everyone.")
 
     def test_cloud_actions_depend_on_confirmation_and_permissions(self):
         local = replace(CATALOG, local=frozenset({"a"}), connection="r2", verified=True, writable=True)

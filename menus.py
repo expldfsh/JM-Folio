@@ -68,12 +68,12 @@ class Popup:
                 parts.append(caption)
             label = tk.Label(caption, text=str(menu.entrycget(index, "label")), anchor="w",
                              font="TkHeadingFont" if descriptions else font, background=back,
-                             foreground=theme.color("text" if enabled else "disabledfg"), padx=0,
-                             pady=theme.px(2) if descriptions else 5)
+                             foreground=text if enabled else theme.color("disabledfg"),
+                             padx=0 if descriptions or marks else 12, pady=theme.px(2) if descriptions else 5)
             if descriptions:
                 label.pack(anchor="w")
             else:
-                label.pack(side="left", padx=(0 if marks else 12, 12))
+                label.pack(side="left", fill="x", expand=True, padx=(0, 12))
             parts.append(label)
             if descriptions:
                 width = theme.px(300)
