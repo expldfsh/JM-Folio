@@ -268,8 +268,9 @@ class SelectedTags(ttk.Frame):
         super().__init__(parent)
         self.remove = remove
         self.hidden = hidden
-        self.placeholder = (tr("Check Hide on the right to hide books with that tag.") if hidden else
-                            tr("Click a tag name or its left box to include it."))
+        self.placeholder = ""
+        self.order = ()
+        self.impact = {}
         self.buttons = {}
         self.labels = {}
         self.font = tkfont.nametofont("TkDefaultFont")
@@ -291,12 +292,20 @@ class SelectedTags(ttk.Frame):
             widget.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-1, "units"))
             widget.bind("<Button-5>", lambda _: self.canvas.yview_scroll(1, "units"))
 
-    def update_tags(self, selected):
-        added = selected.keys() - self.buttons.keys()
-        removed = self.buttons.keys() - selected.keys()
-        if not added and not removed:
+    def update_tags(self, selected, placeholder, hidden_counts):
+        # A saved exclusion can be years old. Surface tags that account for
+        # missing matches first, newest first within each group. Only the
+        # summary changes order, never the table under the pointer.
+        order = tuple(reversed(selected))
+        impact = {}
+        if hidden_counts:
+            impact = {key: tr(" · {count} hidden", count=n) for key, n in hidden_counts.items() if n}
+            order = tuple(sorted(order, key=lambda key: key not in impact))
+        if order == self.order and placeholder == self.placeholder and impact == self.impact:
             return
-        for key in removed:
+        self.order, self.placeholder, self.impact = order, placeholder, impact
+        added = selected.keys() - self.buttons.keys()
+        for key in self.buttons.keys() - selected.keys():
             self.buttons.pop(key).destroy()
             del self.labels[key]
         for key, spelling in selected.items():
@@ -326,7 +335,8 @@ class SelectedTags(ttk.Frame):
         c.delete("all")
         self.bar.place_forget()
         self.more.place_forget()
-        total = sum(self.font.measure(label) + self.extra + gap for label in self.labels.values())
+        total = sum(self.font.measure(label + self.impact.get(key, "")) + self.extra + gap
+                    for key, label in self.labels.items())
         overflow = len(self.buttons) > 1 and total > width + gap
         if not overflow:
             self.expanded = False
@@ -338,10 +348,11 @@ class SelectedTags(ttk.Frame):
         if self.expanded:
             self.bar.place(relx=1, y=self.line, anchor="ne", height=2 * self.line)
         x = y = 0
-        # The most recent choice must be visible even when the strip is collapsed.
-        for i, (key, button) in enumerate(reversed(self.buttons.items())):
-            label = clip(self.labels[key], self.font, width - self.extra)
-            button.configure(text=label + " ×")
+        for i, key in enumerate(self.order):
+            button = self.buttons[key]
+            suffix = self.impact.get(key, "")
+            label = clip(self.labels[key], self.font, width - self.extra - self.font.measure(suffix))
+            button.configure(text=label + suffix + " ×")
             w = min(width, button.winfo_reqwidth())
             if x and x + w > width:
                 if not self.expanded:
@@ -378,14 +389,20 @@ class TagGroup(ttk.Frame):
         self.chips = SelectedTags(self, remove, hidden)
         self.chips.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(px(4), 0))
 
-    def update_tags(self, tags):
+    def update_tags(self, tags, hidden_only, hidden_counts=None):
         self.title.configure(text=tr("Hidden ({count})", count=len(tags)) if self.hidden else
                              tr("Included ({count})", count=len(tags)))
         if tags:
             self.clear.grid(row=0, column=2, sticky="e")
         else:
             self.clear.grid_remove()
-        self.chips.update_tags(tags)
+        if hidden_only:
+            placeholder = (tr("No hidden tags.") if self.hidden else
+                           tr("Turn off Hidden only to include a tag."))
+        else:
+            placeholder = (tr("Check Hide on the right to hide books with that tag.") if self.hidden else
+                           tr("Click a tag name or its left box to include it."))
+        self.chips.update_tags(tags, placeholder, hidden_counts)
 
     def min_width(self):
         return sum(w.winfo_reqwidth() for w in (self.title, self.note, self.clear)) + px(42)
@@ -551,9 +568,9 @@ class TagPanel:
         empty = (tr("No tags match this search.") if self.find.get() else
                  tr("No hidden tags.") if self.hidden_only else tr("No tags to show."))
         self.table.set_rows(keys, empty, reset, self.hidden_only, self.by_name)
-        self.summary.configure(text=tr("Showing {matches} · Hidden by tags {excluded}",
+        self.summary.configure(text=tr("Showing {matches} · {excluded} hidden by tags",
                                        matches=self.matches(), excluded=self.excluded) if self.excluded else
                                tr("Matching books {matches}", matches=self.matches()))
-        self.included.update_tags(options.included)
-        self.hidden.update_tags(options.hidden)
+        self.included.update_tags(options.included, self.hidden_only)
+        self.hidden.update_tags(options.hidden, self.hidden_only, options.hidden_counts)
         self.window.title(tr("Hidden tags") if self.hidden_only else tr("Filter by tags"))

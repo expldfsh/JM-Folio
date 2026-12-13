@@ -164,7 +164,7 @@ class TagWidgetTests(unittest.TestCase):
         self.assertTrue(panel.hidden.chips.buttons["old"].winfo_ismapped())
         self.assertTrue(panel.included.chips.buttons["tag 003"].winfo_ismapped())
         self.assertEqual(panel.hidden.title.cget("text"), i18n.tr("Hidden ({count})", count=1))
-        self.assertEqual(panel.summary.cget("text"), i18n.tr("Showing {matches} · Hidden by tags {excluded}",
+        self.assertEqual(panel.summary.cget("text"), i18n.tr("Showing {matches} · {excluded} hidden by tags",
                                                             matches=7, excluded=4))
         before = list(panel.table.keys)
         panel.hidden.chips.buttons["old"].invoke()
@@ -198,6 +198,25 @@ class TagWidgetTests(unittest.TestCase):
         self.assertEqual(read_settings(self.library)["hidden_tags"], [])
         self.assertEqual(self.options.included, {"tag 001": "Tag 001"})
         self.assertEqual(panel.find.get(), "002")
+
+    def test_older_exclusion_hiding_current_matches_is_visible_even_when_chips_overflow(self):
+        panel = self.panel
+        keys = list(self.table.keys)
+        self.options.hidden.update({k: k for k in keys[:50]})
+        panel.fill()
+        self.root.update()
+        self.assertFalse(panel.hidden.chips.buttons[keys[0]].winfo_ismapped())
+        self.options.hidden_counts[keys[0]] = 1
+        panel.fill(excluded=1)
+        self.root.update()
+        old = panel.hidden.chips.buttons[keys[0]]
+        self.assertTrue(old.winfo_ismapped())
+        self.assertIn(i18n.tr(" · {count} hidden", count=1), old.cget("text"))
+        self.options.hidden_counts[keys[0]] = 5
+        panel.fill(excluded=5)
+        self.assertIn(i18n.tr(" · {count} hidden", count=5), old.cget("text"))
+        self.assertFalse(panel.hidden.chips.expanded)
+        self.assertEqual(self.table.keys, keys)
 
     def test_sorting_hidden_tags_does_not_reorder_the_full_list(self):
         panel, table = self.panel, self.table
