@@ -226,7 +226,7 @@ def extras(root):
     style.configure("TProgressbar", background=color("bar"))
     style.map("TButton", bordercolor=[("alternate", color("text"))])
     style.configure("Read.TButton", foreground=color("read_fg"), focuscolor=color("read_fg"),
-                    font=root.read_font, padding=(px(6), px(8)))
+                    font=root.read_font)
     fill = [("disabled", color("lighter")), ("pressed", color("read_pressed")),
             ("active", color("read_hover")), ("!disabled", color("read_bg"))]
     style.map("Read.TButton", background=fill, lightcolor=fill, darkcolor=fill, bordercolor=fill,

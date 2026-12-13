@@ -6478,6 +6478,10 @@ def offer(frame,buttons,choices,across=False):
 
 def show_panel(panel):
     """The buttons of one library comic, of several, or of a JM result, above the details."""
+    # An empty grid keeps its previous requested height. Collapse the embedded window as well.
+    panels.grid_propagate(panel is not None)
+    if panel is None:
+        panels.configure(width=1, height=1)
     for each in (single_panel,multi_panel,result_panel):
         if each is not panel:
             each.grid_remove()

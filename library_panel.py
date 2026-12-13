@@ -54,29 +54,33 @@ class Selection:
     def mismatch(self):
         return bool(self.verified and self.local and self.remote and self.local != self.remote)
 
-    def rows(self):
+    def rows(self, pending=False):
         """Full rows and pairs of actions in reading order. No placeholders for absent features."""
         rows = [("read",)]
+        cloud_delete_only = not self.listed and self.remote and self.can_write and not pending
         if not self.local:
             if self.transfer in ("waiting", "running", "cancelling", "failed"):
                 rows.append(("transfer",))
-                if self.transfer == "failed":
+                if self.transfer == "failed" and not cloud_delete_only and not pending:
                     rows.append(("import",))
-            elif self.remote:
-                rows.append(("save", "import") if self.verified else ("import",))
-            else:
-                rows.append(("download", "import"))
-        elif self.mismatch:
+            elif not pending:
+                if cloud_delete_only:
+                    rows.append(("save",))
+                elif self.remote:
+                    rows.append(("save", "import") if self.verified else ("import",))
+                else:
+                    rows.append(("download", "import"))
+        elif self.mismatch and not pending:
             rows.append(("compare",))
-        elif self.can_write and not self.remote:
+        elif self.can_write and not self.remote and not pending:
             rows.append(("upload",))
         if self.reviews:
             rows.append(("review",))
         rows.append(("comments", "update"))
-        if self.listed:
+        if self.listed and not pending:
             rows.append(("manage", "delete"))
-        elif self.remote and self.can_write:
-            rows.append(("delete",))
+        elif cloud_delete_only:
+            rows.append(("import", "delete"))
         return rows
 
     @property
@@ -117,7 +121,11 @@ class LibraryPanel(ttk.Frame):
         for name, label in labels.items():
             style = {"read": "Read.TButton", "delete": "Delete.TButton"}.get(name, "TButton")
             command = self.show_updates if name == "update" else commands[name]
-            self.buttons[name] = ttk.Button(self, text=label, command=command, style=style, width=1)
+            self.buttons[name] = ttk.Button(self, text=label, command=command, style=style, width=1,
+                                            padding=(min(theme.px(4), 5), 5))
+        # Clam's border and default padding stay in pixels when Tk scales the font.
+        regular = self.buttons["comments"].winfo_reqheight()
+        self.read_extra = max(0, round((1.2 * regular - self.buttons["read"].winfo_reqheight()) / 2))
         self.menu = tk.Menu(self, tearoff=False)
         self.menu.add_command(label=tr("Edit manually"), command=commands["edit"])
         self.menu.add_command(label=tr("Check for updates on JM"), command=commands["verify"])
@@ -141,7 +149,7 @@ class LibraryPanel(ttk.Frame):
         buttons["read"].configure(text=selection.read_label)
         if selection.reviews:
             buttons["review"].configure(text=tr("Review recognition ({count})", count=selection.reviews))
-        rows = selection.rows()
+        rows = selection.rows(pending)
         self.choices = choices
         if ("transfer",) in rows:
             self.status.configure(text=progress, foreground=theme.color("error" if selection.transfer == "failed" else "muted"))
@@ -149,9 +157,8 @@ class LibraryPanel(ttk.Frame):
                 button.configure(text=label, state="disabled" if busy else "normal")
         notice = selection.cloud_block if not selection.listed else ""
         self.notice.configure(text=notice)
-        for name, button in buttons.items():
-            blocked = busy or (pending and name in ("save", "upload", "compare", "import", "manage", "delete"))
-            button.configure(state="disabled" if blocked else "normal")
+        for button in buttons.values():
+            button.configure(state="disabled" if busy else "normal")
         # Progress ticks only replace text. Keep keyboard focus and geometry between ticks.
         layout = rows, len(choices), bool(notice)
         if layout == self.layout:
@@ -177,7 +184,7 @@ class LibraryPanel(ttk.Frame):
                 padx = ((0, self.gap) if column == 0 else (self.gap, 0)) if pair else 0
                 pady = (0, 3 * self.gap) if name == "read" else self.gap
                 buttons[name].grid(row=row, column=column, columnspan=1 if pair else 2, sticky="nsew",
-                                   padx=padx, pady=pady)
+                                   padx=padx, pady=pady, ipady=self.read_extra if name == "read" else 0)
             row += 1
         if notice:
             self.notice.grid(row=row, columnspan=2, sticky="w", pady=self.gap)

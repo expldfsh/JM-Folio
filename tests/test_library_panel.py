@@ -80,7 +80,8 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(replace(saved, local=frozenset({"a", "b"})).read_label, "Read")
         self.assertEqual(CATALOG.read_label, "Read online")
         self.assertIn(("review",), replace(saved, reviews=1).rows())
-        self.assertIn(("transfer",), replace(CATALOG, transfer="running").rows())
+        self.assertEqual(replace(CATALOG, transfer="running").rows(pending=True),
+                         [("read",), ("transfer",), ("comments", "update")])
         self.assertEqual(replace(CATALOG, transfer="done").rows(), CATALOG.rows())
 
     def test_cloud_actions_depend_on_confirmation_and_permissions(self):
@@ -92,10 +93,10 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(matched.rows(), replace(local, connection="", verified=False).rows())
         self.assertIn(("compare",), replace(matched, remote=frozenset({"b"})).rows())
         cloud = replace(matched, local=frozenset(), listed=False)
-        self.assertIn(("save", "import"), cloud.rows())
-        self.assertIn(("delete",), cloud.rows())
+        self.assertIn(("save",), cloud.rows())
+        self.assertIn(("import", "delete"), cloud.rows())
         for unavailable in (replace(cloud, verified=False), replace(cloud, writable=False)):
-            self.assertNotIn(("delete",), unavailable.rows())
+            self.assertFalse(any("delete" in row for row in unavailable.rows()))
             self.assertTrue(unavailable.cloud_block)
 
 
