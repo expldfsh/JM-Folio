@@ -380,6 +380,15 @@ ZH = {
     "Status": "状态",
     "Ready": "可阅读",
     "No file": "缺文件",
+    "Transfers": "传输中或排队中",
+    "All locations": "全部存储位置",
+    "All statuses": "全部状态",
+    "No comics match the current filters.": "没有符合当前筛选条件的作品。",
+    "Clear storage and status filters": "清除存储位置和状态筛选",
+    "Filter by where the files are stored. The numbers show how many comics match.":
+        "按漫画文件的存储位置筛选。选项旁的数字是符合条件的作品数。",
+    "Filter by reading availability, pending transfers or failed downloads.":
+        "按可阅读、缺文件、传输中或排队中、下载失败等状态筛选。",
     "Library “{name}” · {count} comics": "书库「{name}」· {count} 部作品",
     "Library “{name}” · {shown} of {total} comics": "书库「{name}」· {shown} 部作品（共 {total} 部）",
     "Tags": "标签",

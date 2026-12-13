@@ -1751,6 +1751,12 @@ hidden_tags={tag_key(spelling):" ".join(spelling.split()) for spelling in read_s
              if isinstance(spelling,str) and tag_key(spelling)}
 # For the tag panel, {key: comics}: how many comics that would be listed each hidden tag keeps out.
 hidden_counts={}
+# The two quick filters apply to all library views for this session. Keep the candidates before
+# either filter so each menu can count the alternatives even when a filter is already selected.
+location_filter=tk.StringVar()
+status_filter=tk.StringVar()
+filter_rows={}
+
 def current():
     """The library comic when exactly one is selected."""
     sel=tree.selection()
@@ -1765,7 +1771,8 @@ def refresh(*_,announce=True,notice=True):
         return
     old=selected_keys(); tree.delete(*tree.get_children())
     q=query.get().strip().casefold()
-    sort_data.clear(); tag_counts.clear(); hidden_counts.clear()
+    sort_data.clear(); tag_counts.clear(); hidden_counts.clear(); filter_rows.clear()
+    where,which=location_filter.get(),status_filter.get()
     total=0
     local_rows = {row[0]: row[1:] for row in db.execute(
             "SELECT b.id,b.meta,b.rowid,b.added,max(e.read_at),b.cover FROM books b "
@@ -1778,13 +1785,19 @@ def refresh(*_,announce=True,notice=True):
         tags=split_tags(data.get("Tags")) or {NO_TAGS:""}
         if any(name not in tags for name in tag_filter): continue
         hiding=[name for name in tags if name in hidden_tags]
+        location=cloud_location(key)
+        caption,group=row_status(key)
+        if not hiding:
+            filter_rows[key]=(location,group)
+        if (where and location!=where) or (which and group!=which):
+            continue
         if hiding:
             for name in hiding:
                 hidden_counts[name]=hidden_counts.get(name,0)+1
             continue
         for name,spelling in tags.items():
             tag_counts.setdefault(name,[spelling,0])[1]+=1
-        tree.insert("","end",iid=key,values=(key,data.get("Clean title") or key,data.get("Author",""),row_status(key),cloud_location(key)))
+        tree.insert("","end",iid=key,values=(key,data.get("Clean title") or key,data.get("Author",""),caption,location))
         # The cards show the cover and the tags too. "updated" is the comic's own date, not the library's.
         sort_data[key]={"added":added,"updated":comic_day(data),"read":read_at,"rowid":rowid,"cover":cover,
                         "tags":"、".join(spelling for spelling in tags.values() if spelling)}
@@ -1830,6 +1843,10 @@ def show_empty_state():
             message=tr("JMComic sent nothing for this list. Click Refresh to ask again.")
         else:
             message=tr("Type a JM number or keywords, then press Enter or click Search JMComic.")
+    elif location_filter.get() or status_filter.get():
+        message=tr("No comics match the current filters.")
+        jm_hint.configure(text=tr("Clear storage and status filters"),command=clear_column_filters)
+        jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif tag_filter:
         message=(tr("Nothing in your library matches “{text}” and has all the chosen tags.",text=text) if text else
                  tr("No comic in your library has all the chosen tags."))
@@ -2786,12 +2803,14 @@ class Tasks:
     def remove(self,chosen):
         """Take the rows of the tasks in chosen that are over off the list, the failed ones too. The library is
         not touched. A task that waits or runs stays: it has to be canceled first."""
+        removed=set()
         for task in chosen:
             if task["state"] in RESULTS and task["id"] in self.rows:
                 del self.rows[task["id"]]
+                removed.add(task["key"])
                 if self.newest.get((task["kind"],task["key"])) is task:
                     del self.newest[(task["kind"],task["key"])]
-        show_tasks()
+        show_tasks(removed)
 
     def clear_finished(self):
         """Take the rows of finished and canceled tasks off the list. Failed ones stay until they are removed
@@ -3580,18 +3599,20 @@ def cloud_task_status(key):
     return ""
 
 def row_status(key):
-    """The status column of a library comic."""
+    """The status caption and its stable filter category, independent of percentages and queue positions."""
     cloud_status=cloud_task_status(key)
     if cloud_status:
-        return cloud_status
+        return cloud_status,tr("Transfers")
     state=tasks.state(key)
     if state in ("running","waiting","cancelling"):
-        return task_feedback.reader_caption(tasks.of(key),False)[0]
+        return task_feedback.reader_caption(tasks.of(key),False)[0],tr("Transfers")
     if readable().get(key) or cloud.books.get(key, {}).get("editions") and cloud.verified:
-        return tr("Ready")
-    return tr("Download failed") if state=="failed" else tr("No file")
+        caption=tr("Ready")
+    else:
+        caption=tr("Download failed") if state=="failed" else tr("No file")
+    return caption,caption
 
-def show_tasks():
+def show_tasks(removed=()):
     """Bring what shows tasks up to date: the count in the footer, the rows of their comics, the selected
     comic's details and the task list."""
     counts=task_counts()
@@ -3603,12 +3624,20 @@ def show_tasks():
         cloud.show_progress()
     task_summary.set(summary, tasks.rows, tasks.paused)
     library_check_button.configure(state="disabled" if library_check_reason() else "normal")
-    for task in tasks.rows.values():
-        key=task["key"]
-        if key is None:
-            continue
-        if search_mode.get()=="library" and tree.exists(key):
-            tree.set(key,"Status",row_status(key))
+    # A retry or a cleared failure can bring a filtered-out row back. Progress ticks within
+    # one category only update the caption, without rebuilding the whole catalog.
+    keys={task["key"] for task in tasks.rows.values()}.union(removed)
+    for key in keys-{None}:
+        if search_mode.get()=="library" and key in filter_rows:
+            caption,group=row_status(key)
+            location,previous=filter_rows[key]
+            if previous!=group:
+                filter_rows[key]=(location,group)
+                if status_filter.get() in (previous,group) or sort_column=="Status":
+                    refresh(announce=False)
+                    break
+            if tree.exists(key):
+                tree.set(key,"Status",caption)
         elif online_tab() and tree.exists("jm:"+key[2:]):
             tree.set("jm:"+key[2:],"Status",result_status(key))
     update_download_panel()
@@ -5322,11 +5351,11 @@ def open_reader(volume):
     viewport.focus_set()
 
 # Column headings by column id.
-COLUMN_LABELS={"JM":"JM number","Title":"Title","Author":"Author","Status":"Status","Location":tr("Storage location")}
+COLUMN_LABELS={"JM":"JM number","Title":"Title","Author":"Author","Status":"Status","Location":"Storage location"}
 # Orders offered next to the search box. The three dates are not columns: when the comic was added to the
 # library and last read come from the catalog, and "Date updated" is the comic's own date, the day its listing
 # was updated or else the day it was listed (see comic_day). Comics without the date stay at the end.
-SORTS={"added":"Date added","updated":"Date updated","read":"Last read","JM":"JM number","Title":"Title","Author":"Author"}
+SORTS={"added":"Date added","updated":"Date updated","read":"Last read",**COLUMN_LABELS}
 TIME_SORTS=("added","updated","read")
 # The orders JMComic offers for a search, in the same box while its tab is shown. The site does the sorting,
 # so choosing one searches again. The choice lasts for this run.
@@ -5449,7 +5478,7 @@ def card_picture(row,box):
 
 thumbnails=Thumbnails(root,lambda:cards.changed())
 saved_sort=read_settings(library)
-sort_column=saved_sort.get("sort") if saved_sort.get("sort") in {*SORTS,*COLUMN_LABELS} else "added"
+sort_column=saved_sort.get("sort") if saved_sort.get("sort") in SORTS else "added"
 sort_descending=bool(saved_sort.get("descending",sort_column in TIME_SORTS))
 
 def sort_catalog(column=None):
@@ -5480,7 +5509,7 @@ def sort_catalog(column=None):
     arrow=" ▼" if sort_descending else " ▲"
     for name in COLUMN_LABELS:
         tree.heading(name,text=tr(COLUMN_LABELS[name])+(arrow if name==sort_column else ""))
-    sort_choice.set(tr(SORTS.get(sort_column) or COLUMN_LABELS[sort_column])+arrow)
+    sort_choice.set(tr(SORTS[sort_column])+arrow)
 
 def switch_library():
     """Keep this session until the next JMFolio window reports a usable catalog."""
@@ -5689,9 +5718,12 @@ def set_search_mode():
     tree.configure(selectmode="browse" if online else "extended")
     multi_button.configure(state="disabled" if online else "normal")
     show_checkboxes()
-    # Tags filter the library only; the chosen ones wait for the library tab.
+    # Keep the library filters while looking at search results or favorites.
     if online:
         tag_panel.close()
+        column_controls.pack_forget()
+    else:
+        column_controls.pack(side="left")
     show_tag_row()
     # Above the list: Explore's lists, with its search button beside the box, or the row of the favorites.
     for bar,shown in ((result_bar,jm),(favorite_bar,favorites)):
@@ -5700,7 +5732,7 @@ def set_search_mode():
         else:
             bar.pack_forget()
     if jm:
-        search_button.pack(side="right",padx=(6,0),before=search_box)
+        search_button.pack(side="left",padx=(6,0),before=tags_button)
     else:
         search_button.pack_forget()
     if not online:
@@ -5763,17 +5795,59 @@ def clear_tags():
     show_tag_row()
     refresh()
 
+def apply_column_filters():
+    show_tag_row()
+    refresh(notice=False)
+    if not tree.selection():
+        list_area().yview_moveto(0)
+
+def clear_column_filters(*variables):
+    for variable in variables or (location_filter,status_filter):
+        variable.set("")
+    apply_column_filters()
+
+def column_counts(variable):
+    """How many books each choice would show, including the other filter and the search and tag rules."""
+    if variable is location_filter:
+        chosen=status_filter.get()
+        counts=Counter(where for where,group in filter_rows.values() if not chosen or group==chosen)
+    else:
+        chosen=location_filter.get()
+        counts=Counter(group for where,group in filter_rows.values() if not chosen or where==chosen)
+    # Keep a way to identify the checked choice when the last matching book has just moved.
+    if variable.get():
+        counts.setdefault(variable.get(),0)
+    return counts
+
+def show_column_filter(button,variable):
+    counts=column_counts(variable)
+    all_label=tr("All locations") if variable is location_filter else tr("All statuses")
+    filter_menu.delete(0,"end")
+    # Tk replaces an empty radio value with its label, so clearing is a command.
+    filter_menu.add_command(label=all_label,accelerator=str(sum(counts.values())),
+                            command=lambda:clear_column_filters(variable))
+    if counts:
+        filter_menu.add_separator()
+    for label,count in sorted(counts.items()):
+        filter_menu.add_radiobutton(label=label,variable=variable,value=label,accelerator=str(count),
+                                    command=apply_column_filters)
+    return menus.popup(filter_menu,button.winfo_rootx(),button.winfo_rooty()+button.winfo_height())
+
 def show_tag_row():
-    """The chosen tags in a row under the search box, each a button that takes it out. The row and the
-    Tags button belong to the library tab."""
+    """Show removable filters and hidden tags under the library search box."""
     for chip in tag_row.winfo_children():
         chip.destroy()
     in_library_tab=search_mode.get()=="library"
     tags_button.configure(text=tr("Tags ({count})",count=len(tag_filter)) if tag_filter else tr("Tags"),
                           state="normal" if in_library_tab else "disabled")
-    if not (tag_filter or hidden_tags) or not in_library_tab:
+    if not (location_filter.get() or status_filter.get() or tag_filter or hidden_tags) or not in_library_tab:
         tag_row.pack_forget()
         return
+    for column,variable in (("Location",location_filter),("Status",status_filter)):
+        if variable.get():
+            ttk.Label(tag_row,text=tr(COLUMN_LABELS[column]))
+            ttk.Button(tag_row,text=variable.get()+" ×",style="Chip.TButton",
+                       command=lambda variable=variable:clear_column_filters(variable))
     if tag_filter:
         ttk.Label(tag_row,text=tr("Tags:"))
         for name,spelling in tag_filter.items():
@@ -5956,6 +6030,11 @@ def go_to_library(key=None):
     """Back to the whole library, with key selected when it is given."""
     search_mode.set("library")
     query.set("")
+    # "Show in library" should reveal this book without dropping unrelated filters or hidden tags.
+    if key in filter_rows:
+        for variable,value in zip((location_filter,status_filter),filter_rows[key]):
+            if variable.get()!=value:
+                variable.set("")
     set_search_mode()
     if key and tree.exists(key):
         tree.selection_set(key)
@@ -6550,8 +6629,8 @@ def update_download_panel():
         selection = selection_for(key)
         if set(availability.get("hashes", {}).get(key, ())) != selection.local:
             forget_readable()
-            tree.set(key, "Status", row_status(key))
-            tree.set(key, "Location", cloud_location(key))
+            refresh(announce=False)
+            return
         task, progress, choices = None, "", ()
         if not selection.local and selection.transfer in ("running", "waiting", "cancelling", "failed"):
             task = library_transfer(key)
@@ -8011,22 +8090,37 @@ for value,label in (("library",tr("My library")),("jm",tr("Explore JMComic")),("
 # Shown while an account is logged in (see update_login_button).
 favorites_tab=tab_buttons[-1]
 search_row=ttk.Frame(search); search_row.pack(fill="x",pady=(0,4))
-# What is on the right is packed first so the search box takes only the remaining width.
+# Keep view and sort together. On narrow windows they can move below the search field.
+order_controls=ttk.Frame(search_row)
+order_controls.pack(side="right",anchor="e")
 multi_select=tk.BooleanVar(value=False)
-multi_button=ttk.Checkbutton(search_row,text=tr("Multi-select"),variable=multi_select,command=show_checkboxes)
+multi_button=ttk.Checkbutton(order_controls,text=tr("Multi-select"),variable=multi_select,command=show_checkboxes)
 multi_button.pack(side="right",padx=(12,0))
 sort_choice=tk.StringVar()
-sort_box=ttk.Combobox(search_row,textvariable=sort_choice,values=[tr(label) for label in SORTS.values()],state="readonly",width=14)
+sort_font=tkfont.nametofont("TkTextFont")
+sort_width=max(14,-(-sort_font.measure(tr("Storage location")+" ▼")//max(sort_font.measure("0"),1)))
+sort_box=ttk.Combobox(order_controls,textvariable=sort_choice,values=[tr(label) for label in SORTS.values()],state="readonly",width=sort_width)
 sort_box.pack(side="right")
-ttk.Label(search_row,text=tr("Sort:")).pack(side="right",padx=(12,4))
+ttk.Label(order_controls,text=tr("Sort:")).pack(side="right",padx=(12,4))
 view_choice=tk.StringVar(value=tr(VIEW_LABELS[view_mode]))
-view_box=ttk.Combobox(search_row,textvariable=view_choice,values=[tr(label) for label in VIEW_LABELS.values()],state="readonly",width=8)
+view_box=ttk.Combobox(order_controls,textvariable=view_choice,values=[tr(label) for label in VIEW_LABELS.values()],state="readonly",width=8)
 view_box.pack(side="right")
-ttk.Label(search_row,text=tr("View:")).pack(side="right",padx=(12,4))
+ttk.Label(order_controls,text=tr("View:")).pack(side="right",padx=(12,4))
 view_box.bind("<<ComboboxSelected>>",choose_view)
-# Opens the library's tags; the ones chosen show in a row of their own under the search box.
-tags_button=ttk.Button(search_row,text=tr("Tags"),command=lambda:tag_panel.show())
-tags_button.pack(side="right",padx=(12,0))
+filter_controls=ttk.Frame(search_row)
+filter_controls.pack(side="right")
+tags_button=ttk.Button(filter_controls,text=tr("Tags"),command=lambda:tag_panel.show(),width=0)
+tags_button.pack(side="left",padx=(12,0))
+column_controls=ttk.Frame(filter_controls)
+column_controls.pack(side="left")
+filter_menu=tk.Menu(column_controls,tearoff=False)
+def filter_button(label,variable):
+    button=ttk.Button(column_controls,text=label+" ▾",width=0,command=lambda:show_column_filter(button,variable))
+    button.pack(side="left",padx=(6,0))
+    button.bind("<Down>",lambda _:button.invoke())
+    return button
+location_button=filter_button(tr("Storage location"),location_filter)
+status_button=filter_button(tr("Status"),status_filter)
 style.configure("Chip.TButton",padding=(6,1),width=0)
 tag_row=ttk.Frame(search,height=1)
 tag_row.bind("<Configure>",flow_tags)
@@ -8051,11 +8145,18 @@ def choose_sort(_=None):
     sort_catalog(next((column for column,label in SORTS.items() if tr(label)==chosen),sort_column))
 sort_box.bind("<<ComboboxSelected>>",choose_sort)
 # Next to the box in the JMComic tab only.
-search_button=ttk.Button(search_row,text=tr("Search JMComic"),command=run_jm_search)
+search_button=ttk.Button(filter_controls,text=tr("Search JMComic"),command=run_jm_search)
 # The box is what this row is for: taller than a plain entry, with room above and below what is typed.
 style.configure("Search.TEntry",padding=(theme.px(8),theme.px(8)))
 search_box=ttk.Entry(search_row,textvariable=query,style="Search.TEntry")
 search_box.pack(side="left",fill="x",expand=True)
+def arrange_search(_=None):
+    narrow=search_row.winfo_width()<order_controls.winfo_reqwidth()+filter_controls.winfo_reqwidth()+theme.px(180)
+    side="bottom" if narrow else "right"
+    if order_controls.pack_info()["side"]!=side:
+        order_controls.pack_configure(side=side,pady=(4,0) if narrow else 0)
+for controls in (search_row,filter_controls,order_controls):
+    controls.bind("<Configure>",arrange_search)
 dialogs.set_placeholder(search_box,query,tr("Title, author, tag or JM number · filters as you type"))
 search_box.bind("<Return>",run_jm_search)
 root.bind(f"<{MOD}-v>", paste_screenshot)
@@ -8590,6 +8691,8 @@ hint(multi_trash,why=busy_reason)
 hint(search_button,why=search_reason)
 hint(tags_button,tr("Show only the comics that have the tags you choose, or hide the comics with tags you do not want."),
      lambda:tr("Tags filter your library. A search on JMComic also leaves out the comics with hidden tags."))
+hint(location_button,tr("Filter by where the files are stored. The numbers show how many comics match."))
+hint(status_button,tr("Filter by reading availability, pending transfers or failed downloads."))
 hint(multi_button,tr("Tick several comics to act on them together: a click on a comic ticks or unticks it. Without it, hold {key} and click, "
                      "or hold Shift and click to select a range.",key="Command" if WINDOWING=="aqua" else "Ctrl"),
      lambda:tr("Results on JMComic are handled one at a time."))
