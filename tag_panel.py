@@ -31,6 +31,7 @@ class TagTable(ttk.Frame):
         self.bold.configure(weight="bold")
         self.height = max(px(34), self.bold.metrics("linespace") + px(10))
         self.keys = []
+        self.hidden_only = False
         self.current = self.hover = self.pressed = None
         self.columnconfigure(1, weight=1)
         self.rowconfigure(1, weight=1)
@@ -58,6 +59,7 @@ class TagTable(ttk.Frame):
         self.bar.grid(row=1, column=4, sticky="ns")
         c.configure(yscrollcommand=self.scrolled)
         self.tip = RowTip(c, self.help)
+        self.headings[1].bind("<Configure>", self.draw)
         c.bind("<Configure>", self.layout)
         c.bind("<Motion>", self.motion)
         c.bind("<Leave>", self.leave, add="+")
@@ -77,7 +79,24 @@ class TagTable(ttk.Frame):
             c.bind(key, lambda _: self.activate(self.current))
         c.bind("<Shift-space>", lambda _: self.activate(self.current, hide=True))
 
-    def set_rows(self, keys, empty_text, reset=False):
+    def set_headings(self, hidden_only, by_name):
+        include, tag, count, _ = self.headings
+        if self.hidden_only != hidden_only:
+            self.hidden_only = hidden_only
+            if hidden_only:
+                include.grid_remove()
+                tag.grid_configure(column=0, columnspan=2)
+            else:
+                include.grid()
+                tag.grid_configure(column=1, columnspan=1)
+        title = tr("Hidden tags") if hidden_only else tr("Tag")
+        tag.configure(text=title + (" ▲" if by_name else ""))
+        # Counts update in place. Don't claim a descending order after it has changed.
+        descending = not by_name and all(b == NONE or self.options.count(a) >= self.options.count(b)
+                                         for a, b in zip(self.keys, self.keys[1:]))
+        count.configure(text=tr("Comics") + (" ▼" if descending else ""))
+
+    def set_rows(self, keys, empty_text, reset, hidden_only, by_name):
         self.empty_text = empty_text
         if reset or not keys:
             self.current = keys[0] if keys else None
@@ -90,6 +109,7 @@ class TagTable(ttk.Frame):
             self.layout()
             if reset:
                 self.canvas.yview_moveto(0)
+        self.set_headings(hidden_only, by_name)
         self.draw()
 
     def layout(self, _=None):
@@ -218,7 +238,8 @@ class TagTable(ttk.Frame):
             return
         first = max(0, int(c.canvasy(0) // h))
         last = min(len(self.keys), int(c.canvasy(c.winfo_height()) // h) + 1)
-        left, count_x, right = (label.winfo_x() for label in self.headings[1:])
+        left = 0 if self.hidden_only else self.headings[0].winfo_width()
+        count_x, right = (label.winfo_x() for label in self.headings[2:])
         focused = str(c.tk.call("focus")) == str(c)
         for index in range(first, last):
             key = self.keys[index]
@@ -229,7 +250,7 @@ class TagTable(ttk.Frame):
                 c.create_rectangle(0, top, width, top + h, outline="", fill=color("lighter"))
             if focused and self.current == key:
                 c.create_rectangle(1, top + 1, width - 1, top + h - 1, outline=color("focus"))
-            if not hidden:
+            if not hidden and not self.hidden_only:
                 self.checkbox(left // 2, y, "accent" if selected else None)
             if key != NONE:
                 self.checkbox((right + width) // 2, y, "error" if hidden else None)
@@ -344,7 +365,7 @@ class TagPanel:
 
     def show(self, *, hidden_only=False):
         if self.open():
-            if hidden_only and not self.hidden_only:
+            if hidden_only != self.hidden_only:
                 self.switch()
             self.window.lift()
             self.entry.focus_set()
@@ -427,6 +448,7 @@ class TagPanel:
         if self.open():
             self.remember()
             self.window.destroy()
+            self.views.clear()
         self.window = None
         self.options.names.clear()
 
@@ -447,12 +469,17 @@ class TagPanel:
         self.fill(reset=True)
 
     def switch(self):
-        # Each view keeps its own search and scroll position. Filtering hidden tags
-        # must also work when the search in All tags would exclude every one.
+        # Keep separate orders so sorting a few exclusions never moves the row
+        # that was under the pointer in the full list.
         c = self.table.canvas
-        self.views[self.hidden_only] = self.find.get(), c.canvasy(0), self.table.current
+        self.views[self.hidden_only] = (self.find.get(), c.canvasy(0), self.table.current,
+                                        self.by_name, self.options.names)
         self.hidden_only = not self.hidden_only
-        text, top, current = self.views.get(self.hidden_only, ("", 0, None))
+        if self.hidden_only in self.views:
+            text, top, current, self.by_name, self.options.names = self.views.pop(self.hidden_only)
+        else:
+            text, top, current = "", 0, None
+            self.options.names = self.options.names.copy()
         self.find.set(text)
         if current in self.table.keys:
             self.table.current = current
@@ -473,13 +500,7 @@ class TagPanel:
         keys = options.matching(self.find.get(), self.hidden_only, tag_label(NONE))
         empty = (tr("No tags match this search.") if self.find.get() else
                  tr("No hidden tags.") if self.hidden_only else tr("No tags to show."))
-        self.table.set_rows(keys, empty, reset)
-        title = tr("Hidden tags") if self.hidden_only else tr("Tag")
-        self.table.headings[1].configure(text=title + (" ▲" if self.by_name else ""))
-        # If the counts changed out of order, clicking the count header sorts them again.
-        descending = not self.by_name and all(b == NONE or options.count(a) >= options.count(b)
-                                               for a, b in zip(keys, keys[1:]))
-        self.table.headings[2].configure(text=tr("Comics") + (" ▼" if descending else ""))
+        self.table.set_rows(keys, empty, reset, self.hidden_only, self.by_name)
         self.summary.configure(text=tr("Selected tags {count} · Matching books {matches}",
                                        count=len(options.included), matches=self.matches()))
         self.chips.update_tags(options.included, self.hidden_only)

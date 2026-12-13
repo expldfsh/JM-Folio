@@ -135,6 +135,24 @@ class TagWidgetTests(unittest.TestCase):
         self.assertEqual((t.keys, c.canvasy(0), c.winfo_rooty()), (keys, top, origin))
         self.assertEqual(t.current, key)
 
+    def test_sorting_hidden_tags_does_not_reorder_the_full_list(self):
+        panel, table = self.panel, self.table
+        self.options.hidden.update({"tag 002": "Tag 002", "tag 006": "Tag 006"})
+        self.options.hidden_counts["tag 006"] = 99
+        panel.fill()
+        original = list(table.keys)
+        panel.switch()
+        self.root.update()
+        self.assertFalse(table.headings[0].winfo_ismapped())
+        table.headings[2].event_generate("<Button-1>")
+        self.assertEqual(table.keys, ["tag 006", "tag 002"])
+        panel.switch()
+        self.root.update()
+        self.assertTrue(table.headings[0].winfo_ismapped())
+        self.assertEqual(table.keys, original)
+        panel.switch()
+        self.assertEqual(table.keys, ["tag 006", "tag 002"])
+
     def test_chip_overflow_and_long_label_leave_room_to_remove_tags(self):
         panel, chips = self.panel, self.panel.chips
         self.options.included["long"] = "A very long name " * 20
