@@ -11,6 +11,19 @@ LIGHT, DARK = theme.PALETTES["light"], theme.PALETTES["dark"]
 
 
 class PaletteTests(unittest.TestCase):
+    def test_read_action_keeps_text_legible_in_every_interactive_state(self):
+        def luminance(color):
+            def linear(value):
+                value /= 255
+                return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+            return sum(weight * linear(channel) for weight, channel in
+                       zip((0.2126, 0.7152, 0.0722), bytes.fromhex(color[1:])))
+
+        for palette in (LIGHT, DARK):
+            for role in ("read_bg", "read_hover", "read_pressed"):
+                low, high = sorted(map(luminance, (palette[role], palette["read_fg"])))
+                self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+
     def test_both_palettes_have_every_role(self):
         self.assertEqual(sorted(LIGHT), sorted(DARK))
         for role in theme.BACK + theme.FORE:
@@ -101,6 +114,16 @@ class StyleTests(unittest.TestCase):
         self.assertNotIn(LIGHT["frame"], str(self.styles()))
         theme.apply(self.root, "light")
         self.assertEqual(self.styles(), before)
+
+    def test_primary_and_delete_actions_follow_live_theme_changes(self):
+        for name in ("light", "dark", "light"):
+            theme.apply(self.root, name)
+            self.assertEqual(self.root.read_font.actual("weight"), "bold")
+            for state, color in (((), "read_bg"), (("active",), "read_hover"),
+                                 (("active", "pressed"), "read_pressed")):
+                self.assertEqual(self.style.lookup("Read.TButton", "background", state), theme.color(color))
+                self.assertEqual(self.style.lookup("Read.TButton", "foreground", state), theme.color("read_fg"))
+            self.assertEqual(self.style.lookup("Delete.TButton", "foreground", ("active",)), theme.color("error"))
 
     def test_widgets_that_exist_change_and_other_colors_stay(self):
         window = tk.Toplevel(self.root)

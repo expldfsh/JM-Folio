@@ -13,7 +13,7 @@ asked to match.
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 
 # Roles of colors that fill areas, then roles of colors for text and marks. Within each group every role
 # has a color of its own in a palette, so a color leads back to its role.
@@ -39,6 +39,7 @@ PALETTES = {
         # border; the place of a cover that is missing or on its way; a menu JMFolio draws, and its border.
         "bar": "#dcdad5", "card": "#ffffff", "card_border": "#d5d2cb", "card_selected": "#dbe6f0", "card_selected_border": "#4a6984",
         "placeholder": "#e6e3dd", "menu": "#ffffff", "menu_border": "#9e9a91",
+        "read_bg": "#a54824", "read_hover": "#b3502a", "read_pressed": "#8e3d20", "read_fg": "#ffffff",
     },
     "dark": {
         "frame": "#25272b", "window": "#1a1b1e", "lighter": "#34373c", "dark": "#1f2124", "darker": "#141517",
@@ -49,6 +50,7 @@ PALETTES = {
         "reader_choice": "#dfe3e1", "success": "#56d364", "warning": "#e3b341",
         "bar": "#3f77b0", "card": "#202226", "card_border": "#3a3d43", "card_selected": "#2a3f55", "card_selected_border": "#5b8fc4",
         "placeholder": "#2e3136", "menu": "#2b2e33", "menu_border": "#4b4f56",
+        "read_bg": "#db976e", "read_hover": "#e7a77e", "read_pressed": "#cb855d", "read_fg": "#241811",
     },
 }
 CHOICES = ("system", "light", "dark")
@@ -62,7 +64,8 @@ TTK_OPTIONS = ("foreground", "background", "placeholderforeground")
 STYLES = (".", "TFrame", "TLabel", "TButton", "Toolbutton", "TCheckbutton", "TRadiobutton", "TEntry", "TCombobox",
           "ComboboxPopdownFrame", "TMenubutton", "TNotebook", "TNotebook.Tab", "Treeview", "Heading", "Treeview.Separator",
           "TScrollbar", "TProgressbar", "TLabelframe", "TSpinbox", "TScale", "TSeparator", "TPanedwindow",
-          "Tab.TRadiobutton", "Empty.TLabel", "Info.Vertical.TScrollbar", "Chip.TButton", "Reader.TFrame", "Reader.TLabel",
+          "Tab.TRadiobutton", "Empty.TLabel", "Info.Vertical.TScrollbar", "Chip.TButton", "Read.TButton", "Delete.TButton",
+          "Reader.TFrame", "Reader.TLabel",
           "ReaderHint.TLabel", "Reader.TRadiobutton", "Reader.TButton", "Bar.TLabel", "Menu.TFrame", "MenuItem.TLabel")
 
 name = "light"
@@ -218,17 +221,25 @@ def windows(root):
 
 
 def extras(root):
-    """What does not follow from a color's role: the filled part of a progress bar, and the ring around the
-    button that Return presses, which clam draws in the color of text."""
+    """Colors specific to a control, including the library's primary action."""
     style = ttk.Style(root)
     style.configure("TProgressbar", background=color("bar"))
     style.map("TButton", bordercolor=[("alternate", color("text"))])
+    style.configure("Read.TButton", foreground=color("read_fg"), focuscolor=color("read_fg"),
+                    font=root.read_font, padding=(px(6), px(8)))
+    fill = [("disabled", color("lighter")), ("pressed", color("read_pressed")),
+            ("active", color("read_hover")), ("!disabled", color("read_bg"))]
+    style.map("Read.TButton", background=fill, lightcolor=fill, darkcolor=fill, bordercolor=fill,
+              foreground=[("disabled", color("disabledfg")), ("!disabled", color("read_fg"))])
+    style.map("Delete.TButton", foreground=[("disabled", color("disabledfg")), ("active", color("error"))])
 
 
 def start(root):
     """Use the clam theme, whose colors are the light palette, and color what Tk draws itself."""
     style = ttk.Style(root)
     style.theme_use("clam")
+    root.read_font = tkfont.nametofont("TkDefaultFont", root=root).copy()
+    root.read_font.configure(weight="bold")
     # Clam leaves these to the elements' own defaults, the same colors; said here, they change with the rest.
     style.configure(".", fieldbackground=color("window"), insertcolor=color("text"), arrowcolor=color("text"))
     extras(root)
