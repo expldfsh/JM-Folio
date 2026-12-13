@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import i18n
 
-SOURCES = ("folio.py", "library_panel.py", "dialogs.py", "continuous_reader.py", "library_store.py", "library_files.py", "listing_ocr.py",
+SOURCES = ("folio.py", "library_panel.py", "task_feedback.py", "dialogs.py", "continuous_reader.py", "library_store.py", "library_files.py", "listing_ocr.py",
            "updater.py", "r2_ui.py", "r2_library.py", "r2_verify.py")
 # Texts the code passes to tr() through a variable.
 DYNAMIC = ("Read", "Edit details…", "Verify and update details", "Manage files…", "Move to Recently Deleted",

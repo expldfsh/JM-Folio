@@ -3,6 +3,7 @@ from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter, OrderedDict
 import base64
+import errno
 import datetime, webbrowser
 import hashlib, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, traceback, zipfile, zlib
 from app_paths import (FROZEN, LINUX_WINDOW_CLASS, RELEASES_URL, VERSION, default_library, install_linux_launcher,
@@ -42,6 +43,7 @@ import r2_ui
 from r2_verify import verify_cloud
 import menus
 import theme
+import task_feedback
 import updater
 from tags import NONE as NO_TAGS, split_tags, tag_key, tag_spans
 
@@ -2704,7 +2706,6 @@ class Tasks:
         self.stopping=False
         # Why waiting tasks do not start: the site cannot be reached or the disk is full. A retry continues.
         self.paused=""
-        self.summary={"added":[],"failed":[],"cancelled":[]}
         self.ticking=False
         self.library_checks=None
 
@@ -3043,9 +3044,12 @@ class Tasks:
                     pages,digest=result["prepared"]
                     data={**result["details"],"updated":result["details"].get("updated") or task["updated"]}
                     try:
+                        def upload_progress(sent, total):
+                            task["report"]={"step":"upload","bytes":sent,"total":total}
+                        upload_progress(0,0)
                         result["cloud"]=remote.publish(key,result["zip"],digest,key+".zip",
                             fill_details(public_meta,catalog_fields(data,len(pages))),cloud_cover(result["zip"],pages),check,
-                            manifest=data["manifest"])
+                            manifest=data["manifest"],progress=upload_progress)
                     except jm_source.Cancelled:
                         raise
                     except Exception as error:
@@ -3087,13 +3091,10 @@ class Tasks:
                 task["local_saved"] = result["prepared"][1]
                 raise ValueError(tr("Saved locally; cloud upload failed: {reason}",reason=result["cloud_error"]))
             task["state"]="done"
-            self.summary["added"].append(key)
         except jm_source.Cancelled:
             task["state"]="cancelled"
-            self.summary["cancelled"].append(key)
         except Exception as error:
             task.update(state="failed",error=error)
-            self.summary["failed"].append(key)
             if isinstance(error,(jm_source.Unreachable,OSError)) or getattr(error,"no_response",False):
                 # The next comics would fail the same way: wait until the user retries.
                 self.paused=failure_reason(error)
@@ -3109,8 +3110,6 @@ class Tasks:
         # Between two comics: a JM component that arrived meanwhile takes over from here.
         try_new_component()
         self.start_next()
-        if not self.busy() or self.paused:
-            self.report()
         show_tasks()
 
     def run_verify(self,task):
@@ -3317,20 +3316,6 @@ class Tasks:
         self.start_next()
         show_tasks()
 
-    def report(self):
-        added,failed,cancelled=(self.summary[name] for name in ("added","failed","cancelled"))
-        if not added and not failed and not cancelled:
-            return
-        text=tr("Downloads finished: {added} added, {failed} failed, {cancelled} canceled",added=len(added),failed=len(failed),
-                cancelled=len(cancelled))
-        if self.paused:
-            text=tr("Tasks paused: {error} · Retry in the task list continues them",error=self.paused)
-        if failed:
-            text+=" · "+tr("Failed: {keys}",keys=", ".join(failed[:8])+("…" if len(failed)>8 else ""))
-        # Red when a download failed or the rest cannot start, yellow when some were canceled and none failed.
-        say(text,"failed" if failed or self.paused else "stopped" if cancelled else "ok",notice=False)
-        self.summary={"added":[],"failed":[],"cancelled":[]}
-
     def cancel(self,task):
         if task["kind"]=="connection":
             cloud.cancel_task(task)
@@ -3339,9 +3324,7 @@ class Tasks:
             task["state"]="cancelled"
             if task["kind"]=="cloud" and task["failed"]:
                 task["failed"](jm_source.Cancelled())
-            if task["kind"]=="download":
-                self.summary["cancelled"].append(task["key"])
-            elif self.library_checks is not None and self.library_checks.get(task["key"]) is task:
+            if self.library_checks is not None and self.library_checks.get(task["key"]) is task:
                 self.library_progress()
         elif task["state"]=="running":
             task["state"]="cancelling"
@@ -3351,8 +3334,6 @@ class Tasks:
             if task["kind"]!="cloud" and self.running[task["kind"]] is task:
                 self.running[task["kind"]]=None
             self.start_next()
-        if not self.busy():
-            self.report()
         show_tasks()
 
     def cancel_waiting(self):
@@ -3360,8 +3341,6 @@ class Tasks:
             task["state"]="cancelled"
             if task["kind"]=="cloud" and task["failed"]:
                 task["failed"](jm_source.Cancelled())
-            if task["kind"]=="download":
-                self.summary["cancelled"].append(task["key"])
         self.paused=""
         show_tasks()
 
@@ -3400,6 +3379,8 @@ RESULTS={"done":("Succeeded","success"),"cancelled":("Canceled","warning"),"fail
 
 def failure_reason(error):
     """Why a download failed, in a few words, by what jm_source says about the error."""
+    if isinstance(error,OSError) and (error.errno == errno.ENOSPC or getattr(error,"winerror",None) == 112):
+        return tr("Not enough disk space. Free up space and retry.")
     if isinstance(error,jm_source.NotFound):
         return (tr("The comic does not exist, or this account cannot see it") if JM.user else
                 tr("The comic does not exist, or only logged-in accounts can see it"))
@@ -3518,6 +3499,10 @@ def download_status(task,report=None):
         return tr("Reading the comic's details…")
     if report["step"]=="packing":
         return tr("Packing the pages…")
+    if report["step"]=="upload":
+        return tr("Uploading to cloud…")
+    if report["step"]=="chapter":
+        return tr("Reading the page list…")
     if not report["pages"]:
         return tr("Waiting for page 1 ({seconds} s)",seconds=int(time.monotonic()-task["since"]))
     if report["total"]:
@@ -3620,7 +3605,7 @@ def show_tasks():
     if cloud.pending:
         summary+=" · "+cloud.task["operation"]
         cloud.show_progress()
-    task_summary.set(summary)
+    task_summary.set(summary, tasks.rows.values(), tasks.paused)
     library_check_button.configure(state="disabled" if library_check_reason() else "normal")
     for task in tasks.rows.values():
         key=task["key"]
@@ -3695,7 +3680,7 @@ class TaskList:
         WrapLabel(self.banner,420,textvariable=self.paused,foreground=theme.color("error"),justify="left").pack(side="left")
         self.running=tk.StringVar(master=window)
         ttk.Label(self.progress,textvariable=self.running).pack(side="left")
-        self.bar=ttk.Progressbar(self.progress,mode="determinate")
+        self.bar=task_feedback.ProgressBar(self.progress)
         self.bar.pack(side="left",fill="x",expand=True,padx=(10,0))
         self.counts=tk.StringVar(master=window)
         ttk.Label(summary,textvariable=self.counts).pack(side="left")
@@ -3814,12 +3799,10 @@ class TaskList:
             ("running","{count} running"),("waiting","{count} waiting"),("failed","{count} failed"),
             ("done","{count} finished"),("cancelled","{count} canceled")) if counts[state]))
         running=next((t for t in tasks.running.values() if t and t["state"]=="running" and
-                      t.get("report") and (t["kind"]=="cloud" or t["report"]["step"] in ("details","chapter","pages","packing"))),None)
-        if running is not None and running["state"]=="running":
-            report=running["report"]
-            self.running.set(f"{running['key']} · {task_status(running)}")
-            amount,total = report if running["kind"]=="cloud" else (report.get("pages",0),report.get("total",0))
-            self.bar.configure(maximum=max(total,1),value=amount)
+                      t.get("report") and (t["kind"]=="cloud" or t["report"]["step"] in ("details","chapter","pages","packing","upload"))),None)
+        self.bar.show(running)
+        if running is not None:
+            self.running.set(f"{running['key']} · {task_feedback.with_percent(running,task_status(running))}")
             if not self.progress.winfo_manager():
                 self.progress.pack(side="bottom",fill="x",before=self.frame)
         else:
@@ -8242,12 +8225,15 @@ style.configure("Empty.TLabel",background=theme.color("window"),foreground=theme
 empty_label=WrapLabel(body,440,style="Empty.TLabel",anchor="center",justify="center",padding=12)
 jm_hint=ttk.Button(body)
 # Placed before the list, so a short window shrinks the list and keeps the footer.
-footer=ttk.Frame(root,padding=(6,10)); footer.pack(side="bottom",fill="x",before=body)
-# The footer keeps the latest status after the centered notice disappears.
-# It is packed after what is on the right (see below), so that a long status is cut short, not they.
+footer=ttk.Frame(root,padding=(6,6)); footer.pack(side="bottom",fill="x",before=body)
+# Clip long status text to the space left by the settings. Keep room for two lines of feedback at every zoom.
+status_area=ttk.Frame(footer, width=theme.px(220), height=tkfont.nametofont("TkDefaultFont").metrics("linespace")*2+theme.px(14))
+status_area.pack(side="left",fill="both",expand=True)
+status_area.pack_propagate(False)
 status_font=tkfont.nametofont("TkDefaultFont").copy()
 status_font.configure(size=round(status_font.cget("size")*1.5))
-status_label=ttk.Label(footer,textvariable=status,padding=8,font=status_font)
+status_label=ttk.Label(status_area,textvariable=status,padding=8,font=status_font)
+status_label.pack(fill="both",expand=True)
 status_notice=WrapLabel(root,360,font=status_font,anchor="center",justify="center",takefocus=False,
                         background=theme.color("tooltip"),relief="solid",borderwidth=1,padding=(theme.px(20),theme.px(10)))
 status_notice_timer=None
@@ -8275,10 +8261,8 @@ def show_status(*_):
     status_notice_timer=root.after(2000,hide_status_notice)
 
 status.trace_add("write",show_status)
-# How many tasks run, wait or failed; a click opens the task list.
-task_summary=tk.StringVar()
-task_label=ttk.Label(footer,textvariable=task_summary,foreground=theme.color("accent"),cursor="hand2",font=status_font)
-task_label.bind("<Button-1>",lambda _:task_list.show(cloud.task if cloud.pending else None,front=True))
+# Reserve the same space while idle. Register this side first so long settings cannot hide progress.
+task_summary=task_feedback.TaskStrip(status_area,lambda task:task_list.show(task,front=True),task_status,task_operation)
 # Updates come from the signed list on the releases page (see updater.py). A newer version downloads
 # in the background and installs when JMFolio restarts; copies that cannot update themselves open the page.
 updates={"found":None,"ready":updater.pending(),"error":"","progress":None,"busy":False,"checked":False,"window":None}
@@ -8459,8 +8443,6 @@ def follow_system(event):
     if event.widget is root and theme_setting=="system":
         theme.apply(root,theme.resolve("system",root))
 root.bind("<FocusIn>",follow_system,add="+")
-status_label.pack(side="left")
-task_label.pack(side="left",padx=(0,8))
 # Why a button cannot be used right now, for its hint.
 def busy_reason():
     if import_running:
@@ -8534,7 +8516,6 @@ for button,words in zip(tab_buttons,(tr("Your own comics. Typing in the box filt
     hint(button,words)
 hint(language_box,tr("The language of the interface. The window opens again in it."),busy_reason)
 hint(theme_box,tr("Light or dark colors, or whichever the system uses."))
-hint(task_label,tr("Open the task list."))
 def status_hint():
     """All of the status when its line is too short for it, and where the library is."""
     whole=status.get() if status_font.measure(status.get())>status_label.winfo_width()-16 else ""

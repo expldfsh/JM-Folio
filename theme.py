@@ -39,6 +39,7 @@ PALETTES = {
         # border; the place of a cover that is missing or on its way; a menu JMFolio draws, and its border.
         "bar": "#dcdad5", "card": "#ffffff", "card_border": "#d5d2cb", "card_selected": "#dbe6f0", "card_selected_border": "#4a6984",
         "placeholder": "#e6e3dd", "menu": "#ffffff", "menu_border": "#9e9a91",
+        "transfer": "#10558b", "track": "#afc6dc",
         "read_bg": "#a54824", "read_hover": "#b3502a", "read_pressed": "#8e3d20", "read_fg": "#ffffff",
     },
     "dark": {
@@ -50,6 +51,7 @@ PALETTES = {
         "reader_choice": "#dfe3e1", "success": "#56d364", "warning": "#e3b341",
         "bar": "#3f77b0", "card": "#202226", "card_border": "#3a3d43", "card_selected": "#2a3f55", "card_selected_border": "#5b8fc4",
         "placeholder": "#2e3136", "menu": "#2b2e33", "menu_border": "#4b4f56",
+        "transfer": "#90cdff", "track": "#223d58",
         "read_bg": "#db976e", "read_hover": "#e7a77e", "read_pressed": "#cb855d", "read_fg": "#241811",
     },
 }
@@ -224,6 +226,9 @@ def extras(root):
     """Colors specific to a control, including the library's primary action."""
     style = ttk.Style(root)
     style.configure("TProgressbar", background=color("bar"))
+    style.configure("Transfer.Horizontal.TProgressbar", background=color("transfer"), troughcolor=color("track"),
+                    bordercolor=color("track"), lightcolor=color("transfer"), darkcolor=color("transfer"),
+                    thickness=px(7))
     style.map("TButton", bordercolor=[("alternate", color("text"))])
     style.configure("Read.TButton", foreground=color("read_fg"), focuscolor=color("read_fg"),
                     font=root.read_font)
