@@ -1915,7 +1915,7 @@ def detail(*_):
                                      "WHERE b.id=? GROUP BY b.id",(key,)).fetchone() or (None,None,None)
     # The comic's own dates first, as its listing gives them: "Date updated" sorts by these. Then the library's.
     dates=[tr("{field}: {new}",field=field_name(field),new=m[field]) for field in ("Listed","Updated") if m.get(field)]
-    if added: dates.append(tr("Added on {date}",date=local_date(added)))
+    if added: dates.append(tr("Added on {date}",date=local_date(added,seconds=True)))
     if updated: dates.append(tr("Details last changed on {date}",date=local_date(updated)))
     if read_at: dates.append(tr("Last read on {date}",date=local_date(read_at)))
     versions = cloud.books.get(key, {}).get("editions", {})
@@ -1925,9 +1925,10 @@ def detail(*_):
     edition_lines.extend(f"{edition_label(p,h)} · {tr('Local only')}" for h,p,_,_ in readable_editions(key) if h not in versions)
     details.set("\n\n".join(part for part in (text,"\n".join(edition_lines),"\n".join(dates)) if part))
     show_info(key,details.get(),cover,load_cover,links=links)
-def local_date(stamp):
-    """A stored UTC time as a date in the computer's time zone."""
-    return datetime.datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d")
+def local_date(stamp, *, seconds=False):
+    """Show the local calendar day, including the time only for a book's addition."""
+    local=datetime.datetime.fromisoformat(stamp).astimezone()
+    return local.strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d")
 def edit():
     key=current()
     if not key: return
