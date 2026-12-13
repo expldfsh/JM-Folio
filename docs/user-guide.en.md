@@ -126,7 +126,15 @@ Combine these filters with search terms and tags. Switching views keeps your cho
 
 In all three views, sort by date added, date updated, last read, JM number, title, author, status or storage location. Select the same sort again to reverse it. In list view you can also click column headings to sort and drag the dividers to resize columns. The **Added on** line in book details shows local time down to the second. Other dates still show just the calendar day.
 
-Click **Tags** or a tag in the details panel to filter. With several tags selected, a book must match all of them. To hide the books with a tag you do not want to see, tick **Hide** beside it in the **Tags** window, or right-click the tag in the details and choose to hide it. Hidden tags are listed under the search box. Click a tag's × to show its books again. They are saved in the library, so they stay hidden after a restart. A keyword search in **Explore JMComic** also excludes hidden tags. JMFolio adds JMComic's own `-tag` exclusion to the search, which may also drop books whose title contains the word. Rankings, newest uploads and **My favorites** are not filtered, and a tag with a space in it is not sent. **Multi-select**, Ctrl / Command and Shift let you act on several books.
+Click **Tags** to open **Filter by tags**, or click a tag in a book’s details. The library updates immediately. The top of the window shows your choices and the number of matching books. The search box in this window only narrows the list of tags.
+
+- **Include** a tag by clicking its name or the box on the left. Select both **Chinese** and **Full color** to see books with both tags. Click × to remove one choice. **Clear filter** removes all included tags and keeps hidden tags hidden. Included tags reset when you restart.
+- **Hide** a tag by checking the box on the right, or right-click it in the details panel and choose to hide it. This removes the tag from your selection and hides books with that tag across restarts. Click **Hidden** to review the list and uncheck **Hide** to restore a tag. You can also click × beside a hidden tag under the main library search box.
+- **Sort and navigate.** Counts update in place, even when they drop to zero. Click **Comics** to sort by the latest counts or **Tag** to sort by name. **All tags** and **Hidden** each keep their own search, order and scroll position. In the list, use the arrow keys to move, Space or Enter to toggle inclusion, Shift + Space to toggle hiding and Esc to close the window.
+
+For keyword searches in **Explore JMComic**, JMFolio adds JMComic’s `-tag` exclusion for each hidden tag. This can also exclude books whose title contains the word. JMFolio skips tags containing spaces or starting with a plus or minus sign. Rankings, newest uploads and **My favorites** are unaffected.
+
+Use **Multi-select**, Ctrl / Command or Shift to select several books.
 
 - **Files and covers.** In **Manage files…**, rename editions, change the cover, replace a ZIP, or move a misplaced edition or screenshot to the right JM number. The reading position follows the edition.
 - **Edit a title or write a note.** Select a book and choose **Update details… → Edit manually**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
