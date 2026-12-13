@@ -164,10 +164,19 @@ class CatalogTests(unittest.TestCase):
                        detail=Mock(), show_empty_state=Mock(), tag_panel=Mock())
         app["refresh"](announce=False)
         self.assertEqual(app["column_counts"](location), {"Local only": 1, "Cloud only": 2, "Catalog only": 1})
+        app["tag_panel"].fill.assert_called_with(excluded=1)
+        query.get.return_value = "JM3"
+        app["hidden_tags"]["a"] = "A"
+        app["refresh"](announce=False)
+        self.assertEqual(app["hidden_counts"], {"a": 1, "hidden": 1})
+        app["tag_panel"].fill.assert_called_with(excluded=1)
+        del app["hidden_tags"]["a"]
+        query.get.return_value = ""
         location.get.return_value = "Cloud only"
         app["tag_filter"]["a"] = "A"
         app["refresh"](announce=False)
         self.assertEqual(tree.get_children(), ("JM5",))
+        app["tag_panel"].fill.assert_called_with(excluded=0)
         self.assertEqual(app["column_counts"](status), {"Ready": 1})
         self.assertEqual(app["tag_counts"], {"a": ["A", 1]})
         status.get.return_value = "Ready"
@@ -180,6 +189,19 @@ class CatalogTests(unittest.TestCase):
         location.get.return_value = status.get.return_value = ""
         app["refresh"](announce=False)
         self.assertEqual(app["column_counts"](location), {"Local · cloud unverified": 1, "Cloud unverified": 2})
+
+    def test_empty_library_explains_a_hidden_match_before_offering_to_clear_other_filters(self):
+        app = handlers({"show_empty_state"}, tree=Mock(), search_mode=Mock(), query=Mock(),
+                       location_filter=Mock(), status_filter=Mock(), tag_filter={"a": "A"},
+                       hidden_tags={"hidden": "Hidden"}, hidden_counts={"hidden": 1},
+                       empty_label=Mock(), jm_hint=Mock(), tag_panel=Mock(), list_area=Mock(), tr=i18n.tr)
+        app["tree"].get_children.return_value = ()
+        app["search_mode"].get.return_value = "library"
+        app["location_filter"].get.return_value = "Catalog only"
+        app["show_empty_state"]()
+        self.assertIn("Hidden", app["empty_label"].configure.call_args.kwargs["text"])
+        app["jm_hint"].configure.call_args.kwargs["command"]()
+        app["tag_panel"].show.assert_called_once_with(hidden_only=True)
 
 
 class DeletionTests(unittest.TestCase):

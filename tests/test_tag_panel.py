@@ -16,7 +16,7 @@ import theme
 def tag_handlers(library, options):
     path = Path(__file__).resolve().parents[1] / "folio.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    names = {"toggle_tag", "toggle_hidden", "clear_tags", "search_exclusions"}
+    names = {"toggle_tag", "toggle_hidden", "set_hidden_tags", "clear_tags", "search_exclusions"}
     tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     ui = dict(library=library, tag_filter=options.included, hidden_tags=options.hidden, tag_counts=options.counts,
               NO_TAGS=NONE, HIDDEN_SETTING="hidden_tags", read_settings=read_settings, write_settings=write_settings,

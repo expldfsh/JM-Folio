@@ -356,6 +356,7 @@ class TagPanel:
         self.root, self.library, self.options = root, library, options
         self.matches, self.select, self.hide, self.clear = matches, select, hide, clear
         self.natural, self.hint = natural, hint
+        self.excluded = 0
         self.window = None
         self.by_name = False
         theme.listeners.append(self.recolor)
@@ -490,7 +491,9 @@ class TagPanel:
         self.by_name = by_name
         self.fill(reorder=True, reset=True)
 
-    def fill(self, *, reorder=False, reset=False):
+    def fill(self, *, reorder=False, reset=False, excluded=None):
+        if excluded is not None:
+            self.excluded = excluded
         if not self.open():
             return
         options = self.options

@@ -1774,7 +1774,7 @@ def refresh(*_,announce=True,notice=True):
     q=query.get().strip().casefold()
     sort_data.clear(); tag_counts.clear(); hidden_counts.clear(); filter_rows.clear()
     wanted_location,wanted_status=location_filter.get(),status_filter.get()
-    total=0
+    total=excluded=0
     local_rows = {row[0]: row[1:] for row in db.execute(
             "SELECT b.id,b.meta,b.rowid,b.added,max(e.read_at),b.cover FROM books b "
             "LEFT JOIN editions e ON b.id=e.id GROUP BY b.id ORDER BY b.id")}
@@ -1793,6 +1793,8 @@ def refresh(*_,announce=True,notice=True):
         if (wanted_location and location!=wanted_location) or (wanted_status and group!=wanted_status):
             continue
         if hiding:
+            # A book can match several hidden tags, but it only leaves the list once.
+            excluded+=1
             for name in hiding:
                 hidden_counts[name]=hidden_counts.get(name,0)+1
             continue
@@ -1813,7 +1815,7 @@ def refresh(*_,announce=True,notice=True):
                    tr("Library “{name}” · {shown} of {total} comics",name=library.name,shown=shown,total=total),notice=notice)
     detail()
     show_empty_state()
-    tag_panel.fill()
+    tag_panel.fill(excluded=excluded)
 def list_area():
     """The widget that shows the list now: the table, or the canvas of the cards."""
     return tree if view_mode=="list" else cards.canvas
@@ -1844,6 +1846,15 @@ def show_empty_state():
             message=tr("JMComic sent nothing for this list. Click Refresh to ask again.")
         else:
             message=tr("Type a JM number or keywords, then press Enter or click Search JMComic.")
+    elif hidden_counts:
+        # These books already passed the other filters. Clearing those would not reveal them.
+        if len(hidden_counts)==1:
+            name=hidden_tags[next(iter(hidden_counts))]
+            message=tr("All matching books are hidden by “{tag}”.",tag=name if len(name)<=30 else name[:29]+"…")
+        else:
+            message=tr("Every comic that would be listed here has a hidden tag.")
+        jm_hint.configure(text=tr("Hidden tags…"),command=lambda:tag_panel.show(hidden_only=True))
+        jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif location_filter.get() or status_filter.get():
         message=tr("No comics match the current filters.")
         jm_hint.configure(text=tr("Clear storage and status filters"),command=clear_column_filters)
@@ -1852,11 +1863,6 @@ def show_empty_state():
         message=(tr("Nothing in your library matches “{text}” and has all the chosen tags.",text=text) if text else
                  tr("No comic in your library has all the chosen tags."))
         jm_hint.configure(text=tr("Clear tags"),command=clear_tags)
-        jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
-    elif hidden_counts:
-        # Comics are there, but every one that would be listed has a hidden tag.
-        message=tr("Every comic that would be listed here has a hidden tag.")
-        jm_hint.configure(text=tr("Hidden tags…"),command=lambda:tag_panel.show(hidden_only=True))
         jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif text:
         message=tr("Nothing in your library matches “{text}”.",text=text)
@@ -5763,7 +5769,6 @@ def toggle_tag(name,spelling=""):
     refresh(notice=False)
 
 def toggle_hidden(name,spelling=""):
-    """Save the new exclusion list before changing the on-screen filters."""
     if name==NO_TAGS:
         return
     changed=hidden_tags.copy()
@@ -5771,6 +5776,10 @@ def toggle_hidden(name,spelling=""):
         del changed[name]
     else:
         changed[name]=spelling or tag_filter.get(name) or tag_counts.get(name,[name])[0]
+    set_hidden_tags(changed)
+
+def set_hidden_tags(changed):
+    """Save the whole change once, before updating either group on screen."""
     try:
         write_settings(library,{**read_settings(library),HIDDEN_SETTING:list(changed.values())})
     except OSError as error:
@@ -5778,7 +5787,8 @@ def toggle_hidden(name,spelling=""):
         return
     hidden_tags.clear()
     hidden_tags.update(changed)
-    tag_filter.pop(name,None)
+    for name in tag_filter.keys() & hidden_tags.keys():
+        del tag_filter[name]
     show_tag_row()
     refresh(notice=False)
 
