@@ -672,6 +672,7 @@ ZH = {
     # The task list
     "Task list…": "任务列表…",
     "Task list": "任务列表",
+    "{count} items could not be restored. See the task list.": "{count} 项未能还原，请查看任务列表。",
     "Task": "操作",
     "Comic or file": "作品或文件",
     "No tasks yet.": "还没有任务。",

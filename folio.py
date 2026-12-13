@@ -2063,8 +2063,6 @@ def delete_entries(keys):
     refresh()
     say(tr("Moved {count} comics to Recently Deleted", count=len(moved))
         + (" · " + tr("{count} could not be moved", count=len(failed)) if failed else ""), "failed" if failed else "ok")
-    if failed:
-        task_list.show(failed[0])
 
 
 def delete_selection(event=None):
@@ -2145,8 +2143,8 @@ def recently_deleted():
         fill()
         refresh()
         if failed:
-            task_list.show(failed[0])
-        if restored:
+            say(tr("{count} items could not be restored. See the task list.",count=len(failed)),"failed")
+        elif restored:
             if tree.exists(restored[0]):
                 tree.selection_set(restored[0])
                 tree.see(restored[0])
@@ -2178,8 +2176,6 @@ def recently_deleted():
             tr("Deleted {name} permanently", name=describe(deleted[0])) if len(deleted) == 1 else
             tr("Deleted {count} items permanently", count=len(deleted)) if deleted else "",
             tr("{count} could not be deleted", count=len(failed)) if failed else "") if part), "failed" if failed else "ok")
-        if failed:
-            task_list.show(failed[0])
 
     def show():
         chosen = table.selection()
@@ -2731,7 +2727,7 @@ class Tasks:
         self.rows[task["id"]]=task
         show_tasks()
         if show:
-            task_list.show(task)
+            say(tr("{problem}: {reason}",problem=problem,reason=error),"failed")
         return task
 
     def retry(self,task):
@@ -3372,7 +3368,7 @@ def cloud_busy_reason():
     return tr("Library tasks are running or waiting. See the task list.") if tasks.busy() else ""
 
 cloud=r2_ui.Cloud(root, library, lambda: refresh(announce=False), cloud_busy_reason, lambda: import_bucket_archives(),
-                  tasks.track_connection, lambda task: task_list.show(task,front=True))
+                  tasks.track_connection, lambda task: task_list.show(task))
 # How a task ended, by its state: the word that starts its status wherever it is shown, and the role of the
 # color the word and the task's row in the task list have.
 RESULTS={"done":("Succeeded","success"),"cancelled":("Canceled","warning"),"failed":("Failed","error")}
@@ -3639,12 +3635,11 @@ class TaskList:
             self.detail.tag_configure(role,foreground=theme.color(role),font=self.result_font)
 
     def build(self):
-        # In the middle of the screen, as every window of JMFolio (see dialogs.Window).
         window=self.window=dialogs.Window(root)
         window.title(tr("Task list"))
-        window.minsize(theme.px(600),theme.px(340))
         window.transient(root)
-        window.geometry(f"{theme.px(760)}x{theme.px(470)}")
+        dialogs.fit_saved_window(window, root, read_settings(library).get("task_window"),
+                                 (theme.px(760),theme.px(470)), (theme.px(600),theme.px(340)))
         window.protocol("WM_DELETE_WINDOW",self.close)
         # Packed from the bottom first, so a short window shrinks the list and keeps the buttons.
         actions=ttk.Frame(window,padding=(12,0,12,12)); actions.pack(side="bottom",fill="x")
@@ -3713,39 +3708,44 @@ class TaskList:
         self.shown_detail=None
         self.colors()
 
+    def remember(self):
+        """Save on close and before a library switch, not on every mouse movement."""
+        if not self.open():
+            return
+        try:
+            window=self.window
+            if not window.winfo_viewable() or window.state()!="normal":
+                return
+            if WINDOWING=="x11" and window.tk.getboolean(window.attributes("-zoomed")):
+                return
+            bounds=dict(x=window.winfo_x(),y=window.winfo_y(),width=window.winfo_width(),height=window.winfo_height())
+            settings=read_settings(library)
+            if settings.get("task_window")!=bounds:
+                write_settings(library,{**settings,"task_window":bounds})
+        except (OSError,tk.TclError):
+            pass
+
     def close(self):
         if self.open():
+            self.remember()
             self.window.destroy()
         self.window=None
 
-    def show(self,task=None,front=False):
-        """Open the list, or bring it up to date when it is open. For a new task or a failure it opens with
-        that row selected and leaves the keyboard where it was; front=True is for the user asking for it."""
-        try:
-            focused=root.focus_get()
-        except (KeyError,tk.TclError):
-            # tkinter does not know the window of an open drop-down list.
-            focused=None
+    def show(self,task=None):
+        """Only an explicit request opens or raises the window. Task updates call refresh()."""
         if not self.open():
             self.build()
         self.window.deiconify()
         self.window.lift()
-        if front and task is not None and task["state"] not in self.UNFINISHED:
+        if task is not None and task["state"] not in self.UNFINISHED:
             self.only_open.set(False)
         self.refresh()
-        row=self.row(task) if task is not None else None
-        if row is not None and self.table.exists(row):
-            # Automatic notifications preserve multi-selection. An explicitly requested task is selected.
-            if front or len(self.table.selection())<2:
-                self.table.selection_set(row)
+        if task is not None and self.table.exists(self.row(task)):
+            row=self.row(task)
+            self.table.selection_set(row)
+            self.table.focus(row)
             self.table.see(row)
-        if front:
-            self.window.focus_set()
-        elif focused is not None and focused.winfo_exists() and focused.winfo_toplevel() is not self.window:
-            # A window that opens takes the keyboard. This is not stolen from another program: without the
-            # focus in JMFolio there is nothing to give back.
-            focused.focus_set()
-            self.window.after(80,lambda:focused.focus_set() if focused.winfo_exists() else None)
+        self.table.focus_set()
 
     @staticmethod
     def row(task):
@@ -7895,7 +7895,7 @@ library_menu=tk.Menu(menubar,tearoff=False)
 library_menu.add_command(label=tr("Switch library…"),command=switch_library)
 library_menu.add_command(label=tr("Export to Excel…"),command=export)
 library_menu.add_command(label=tr("Recently Deleted…"),command=recently_deleted)
-library_menu.add_command(label=tr("Task list…"),command=lambda:task_list.show(front=True))
+library_menu.add_command(label=tr("Task list…"),command=task_list.show)
 library_menu.add_command(label=tr("Download settings…"),command=download_settings)
 library_menu.add_separator()
 library_menu.add_command(label=tr("Connect to database…"),command=cloud.show)
@@ -8290,7 +8290,7 @@ jm_hint=ttk.Button(body)
 footer=ttk.Frame(root,padding=(6,6)); footer.pack(side="bottom",fill="x",before=body)
 # Clip long status text to the space left by the settings. Keep room for two lines of feedback at every zoom.
 status_area=ttk.Frame(footer, width=theme.px(220), height=tkfont.nametofont("TkDefaultFont").metrics("linespace")*2+theme.px(14))
-status_area.pack(side="left",fill="both",expand=True)
+status_area.pack(side="left",fill="both",expand=True,padx=(0,theme.px(8)))
 status_area.pack_propagate(False)
 status_font=tkfont.nametofont("TkDefaultFont").copy()
 status_font.configure(size=round(status_font.cget("size")*1.5))
@@ -8324,7 +8324,7 @@ def show_status(*_):
 
 status.trace_add("write",show_status)
 # Reserve the same space while idle. Register this side first so long settings cannot hide progress.
-task_summary=task_feedback.TaskStrip(status_area,lambda task:task_list.show(task,front=True),task_status,task_operation)
+task_summary=task_feedback.TaskStrip(status_area,task_list.show,task_status,task_operation)
 # Updates come from the signed list on the releases page (see updater.py). A newer version downloads
 # in the background and installs when JMFolio restarts; copies that cannot update themselves open the page.
 updates={"found":None,"ready":updater.pending(),"error":"","progress":None,"busy":False,"checked":False,"window":None}
@@ -8477,18 +8477,38 @@ def open_updates():
 
 update_button=ttk.Button(footer,text=tr("Check for updates"),command=open_updates)
 update_button.pack(side="right",padx=8,pady=4)
-ttk.Label(footer,text=tr("Version {version}",version=VERSION)).pack(side="right")
+version_label=ttk.Label(footer,text=tr("Version {version}",version=VERSION))
+version_label.pack(side="right")
 # The language is saved in the library; the window reopens to show it.
 language_choice=tk.StringVar(value=LANGUAGES[i18n.language])
 language_box=ttk.Combobox(footer,textvariable=language_choice,values=list(LANGUAGES.values()),state="readonly",width=8)
 language_box.pack(side="right",padx=(0,10))
-ttk.Label(footer,text=tr("Language:")).pack(side="right",padx=(0,4))
+language_label=ttk.Label(footer,text=tr("Language:"))
+language_label.pack(side="right",padx=(0,4))
 language_box.bind("<<ComboboxSelected>>",change_language)
 # The appearance is saved in the library too, and changes at once: light, dark, or whichever the system uses.
 theme_choice=tk.StringVar(value=tr(THEMES[theme_setting]))
 theme_box=ttk.Combobox(footer,textvariable=theme_choice,values=[tr(label) for label in THEMES.values()],state="readonly",width=12)
 theme_box.pack(side="right",padx=(0,10))
-ttk.Label(footer,text=tr("Appearance:")).pack(side="right",padx=(0,4))
+theme_label=ttk.Label(footer,text=tr("Appearance:"))
+theme_label.pack(side="right",padx=(0,4))
+
+def arrange_footer(event):
+    # Keep all controls accessible. Wrap only on resize, never in response to a task.
+    controls=sum(w.winfo_reqwidth() for w in (update_button,language_box,theme_box))+36
+    labels=sum(w.winfo_reqwidth() for w in (theme_label,language_label,version_label))+8
+    room=event.width-controls-theme.px(275)-12
+    for label,control,gap in ((version_label,update_button,0),(language_label,language_box,4),(theme_label,theme_box,4)):
+        if room<labels and label.winfo_manager():
+            label.pack_forget()
+        elif room>=labels and not label.winfo_manager():
+            label.pack(side="right",after=control,padx=(0,gap))
+    side="top" if room<0 else "left"
+    if status_area.pack_info()["side"]!=side:
+        status_area.pack_configure(side=side)
+
+footer.bind("<Configure>",arrange_footer,add="+")
+
 def change_theme(_=None):
     """Use the chosen appearance now and save it in the library."""
     global theme_setting
@@ -8616,6 +8636,7 @@ def remember_window():
     A maximized window keeps the size it goes back to."""
     if SELF_TEST or SELF_TEST_CHILD:
         return
+    task_list.remember()
     try:
         if root.state()=="withdrawn":
             return

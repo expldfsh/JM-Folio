@@ -162,6 +162,34 @@ def screen_middle(window, width, height, near=None):
     return max(left, left + (right - left - outer_width) // 2), max(top, top + (bottom - top - outer_height) // 2)
 
 
+def fit_saved_window(window, near, saved, default, minimum):
+    """Restore normal bounds, even if a monitor moved or the zoom changed."""
+    try:
+        x, y, width, height = (int(saved[k]) for k in ("x", "y", "width", "height"))
+        if width <= 0 or height <= 0 or any(abs(v) > 1000000 for v in (x, y, width, height)):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
+        width, height = default
+        x, y = screen_middle(window, width, height, near)
+    cx, cy = x + width // 2, y + height // 2
+    left, top, right, bottom = screen_at(window, cx, cy)
+    if not (left <= cx < right and top <= cy < bottom):
+        # The old screen is gone. Bring the list to the monitor with the library.
+        left, top, right, bottom = screen_at(window, near.winfo_x() + near.winfo_width() // 2,
+                                             near.winfo_y() + near.winfo_height() // 2)
+        x, y = screen_middle(window, width, height, near)
+    border = max(0, near.winfo_rootx() - near.winfo_x())
+    title = max(0, near.winfo_rooty() - near.winfo_y())
+    available = max(1, right - left - 2 * border), max(1, bottom - top - title - border)
+    window.minsize(min(minimum[0], available[0]), min(minimum[1], available[1]))
+    width = min(max(width, minimum[0]), available[0])
+    height = min(max(height, minimum[1]), available[1])
+    x = max(left, min(x, left + available[0] - width))
+    y = max(top, min(y, top + available[1] - height))
+    # A leading + also for negative coordinates keeps the origin on the left-hand monitor.
+    window.geometry(f"{width}x{height}+{x}+{y}")
+
+
 # The main window, by which center_system_dialogs finds the screen for the system's dialogs.
 _system_dialogs = {"root": None}
 
