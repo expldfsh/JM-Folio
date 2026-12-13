@@ -1,4 +1,4 @@
-"""Live library tag filters. Only explicit searches and sorts change the order of the tag list."""
+"""Live library tag filters. Tag rows stay in place until an explicit sort."""
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
@@ -79,8 +79,11 @@ class TagTable(ttk.Frame):
 
     def set_rows(self, keys, empty_text, reset=False):
         self.empty_text = empty_text
-        if reset or self.current not in keys:
+        if reset or not keys:
             self.current = keys[0] if keys else None
+        elif self.current not in keys:
+            index = self.keys.index(self.current) if self.keys else 0
+            self.current = keys[min(index, len(keys) - 1)]
         if reset or keys != self.keys:
             self.leave()
             self.keys = keys
@@ -107,8 +110,11 @@ class TagTable(ttk.Frame):
         return self.scroll(round(-event.delta * self.height * (1 if mac else 3 / 120)))
 
     def touchpad(self, event):
-        _, dy = self.tk.splitlist(self.tk.call("tk::PreciseScrollDeltas", event.delta))
-        return self.scroll(round(-float(dy) * float(self.tk.call("tk", "scaling")) * 0.75))
+        try:
+            _, dy = self.tk.splitlist(self.tk.call("tk::PreciseScrollDeltas", event.delta))
+            return self.scroll(round(-float(dy) * float(self.tk.call("tk", "scaling")) * 0.75))
+        except (tk.TclError, ValueError):
+            return "break"
 
     def cell(self, event):
         index = int(self.canvas.canvasy(event.y) // self.height)
@@ -199,7 +205,7 @@ class TagTable(ttk.Frame):
         self.canvas.create_rectangle(x - r, y - r, x + r, y + r, outline=color(role or "muted"),
                                      fill=color(role) if role else "")
         if role:
-            self.canvas.create_line(x - .6*r, y, x - .15*r, y + .45*r, x + .65*r, y - .5*r,
+            self.canvas.create_line(x - .6 * r, y, x - .15 * r, y + .45 * r, x + .65 * r, y - .5 * r,
                                     fill=color("window"), width=px(2), joinstyle="round")
 
     def draw(self, _=None):
@@ -213,7 +219,7 @@ class TagTable(ttk.Frame):
         first = max(0, int(c.canvasy(0) // h))
         last = min(len(self.keys), int(c.canvasy(c.winfo_height()) // h) + 1)
         left, count_x, right = (label.winfo_x() for label in self.headings[1:])
-        focused = c.focus_get() is c
+        focused = str(c.tk.call("focus")) == str(c)
         for index in range(first, last):
             key = self.keys[index]
             top, y = index * h, index * h + h // 2
@@ -241,8 +247,11 @@ class SelectedTags(ttk.Frame):
         super().__init__(parent)
         self.remove = remove
         self.buttons = {}
+        self.labels = {}
+        self.font = tkfont.nametofont("TkDefaultFont")
         self.expanded = False
-        self.more = ttk.Button(self, command=self.expand, style="Chip.TButton")
+        self.more = ttk.Button(self, text=" ×", command=self.expand, style="Chip.TButton")
+        self.extra = self.more.winfo_reqwidth()
         self.line = self.more.winfo_reqheight() + px(4)
         self.canvas = tk.Canvas(self, width=1, height=self.line, background=color("frame"),
                                 highlightthickness=0, borderwidth=0, yscrollincrement=self.line)
@@ -250,17 +259,29 @@ class SelectedTags(ttk.Frame):
         self.canvas.configure(yscrollcommand=self.bar.set)
         self.canvas.pack(fill="both", expand=True)
         self.bind("<Configure>", self.layout)
+        self.bind_wheel(self.canvas)
 
-    def update_tags(self, selected):
+    def bind_wheel(self, widget):
+        widget.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        if tk.TkVersion < 9 and self.tk.call("tk", "windowingsystem") == "x11":
+            widget.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-1, "units"))
+            widget.bind("<Button-5>", lambda _: self.canvas.yview_scroll(1, "units"))
+
+    def update_tags(self, selected, hidden_only):
+        self.placeholder = (tr("Uncheck Hide on the right to show those books again.") if hidden_only else
+                            tr("Click a tag name or its left box to include it."))
         for key in self.buttons.keys() - selected.keys():
             self.buttons.pop(key).destroy()
+            del self.labels[key]
         for key, spelling in selected.items():
             if key not in self.buttons:
                 label = tag_label(key, spelling)
                 button = ttk.Button(self.canvas, text=label + " ×", style="Chip.TButton",
                                     command=lambda key=key: self.remove(key))
                 dialogs.Tooltip(button, tr("Remove “{tag}” from this filter", tag=label))
+                self.bind_wheel(button)
                 self.buttons[key] = button
+                self.labels[key] = label
         self.layout()
 
     def expand(self):
@@ -275,17 +296,21 @@ class SelectedTags(ttk.Frame):
         c.delete("all")
         self.bar.place_forget()
         self.more.place_forget()
-        overflow = sum(b.winfo_reqwidth() + gap for b in self.buttons.values()) > width + gap
+        total = sum(self.font.measure(label) + self.extra + gap for label in self.labels.values())
+        overflow = len(self.buttons) > 1 and total > width + gap
         if not overflow:
             self.expanded = False
         if overflow:
             self.more.configure(text=tr("Collapse") if self.expanded else tr("{count} more", count=len(self.buttons)))
             self.more.place(relx=1, y=0, anchor="ne")
+            self.more.lift()
             width -= self.more.winfo_reqwidth() + gap
         if self.expanded:
-            self.bar.place(relx=1, y=self.line, anchor="ne", height=2*self.line)
+            self.bar.place(relx=1, y=self.line, anchor="ne", height=2 * self.line)
         x = y = 0
-        for i, button in enumerate(self.buttons.values()):
+        for i, (key, button) in enumerate(self.buttons.items()):
+            label = clip(self.labels[key], self.font, width - self.extra)
+            button.configure(text=label + " ×")
             w = min(width, button.winfo_reqwidth())
             if x and x + w > width:
                 if not self.expanded:
@@ -295,9 +320,9 @@ class SelectedTags(ttk.Frame):
             c.create_window(x, y, anchor="nw", window=button, width=w)
             x += w + gap
         if not self.buttons:
-            c.create_text(0, self.line // 2, anchor="w", text=tr("Click a tag name or its left box to include it."),
+            c.create_text(0, self.line // 2, anchor="w", text=self.placeholder,
                           fill=color("muted"), font="TkDefaultFont")
-        height = 3*self.line if self.expanded else self.line
+        height = 3 * self.line if self.expanded else self.line
         c.configure(height=height, scrollregion=(0, 0, width, max(height, y + self.line)))
         if not self.expanded:
             c.yview_moveto(0)
@@ -327,8 +352,8 @@ class TagPanel:
         self.options.names.clear()
         self.hidden_only = hidden_only
         self.views = {}
-        self.switching = False
         window = self.window = dialogs.Window(self.root)
+        window.withdraw()
         window.title(tr("Filter by tags"))
         window.transient(self.root)
         window.protocol("WM_DELETE_WINDOW", self.close)
@@ -349,8 +374,8 @@ class TagPanel:
         guide = ttk.Frame(frame)
         guide.pack(fill="x")
         for i, (title, role, help_text) in enumerate((
-                (tr("Include"), "accent", tr("Show books with all selected tags.")),
-                (tr("Hide"), "error", tr("Hide books with this tag, even after restarting.")))):
+                (tr("Include"), "accent", tr("Match all selected tags until you restart.")),
+                (tr("Hide"), "error", tr("Hide from the library and JM keyword searches. Stays on.")))):
             ttk.Label(guide, text=title, foreground=color(role), font="TkHeadingFont").grid(
                 row=i, column=0, sticky="w", padx=(0, px(10)), pady=px(2))
             ttk.Label(guide, text=help_text).grid(row=i, column=1, sticky="w")
@@ -372,9 +397,14 @@ class TagPanel:
         self.entry.bind("<Down>", lambda _: self.table.canvas.focus_set())
         self.find.trace_add("write", self.search)
         self.fill(reorder=True, reset=True)
+        # Measure the translated controls before showing the window. The expanded
+        # tag strip must leave at least two rows even at the smallest zoom.
+        window.update_idletasks()
         min_width = max(px(380), guide.winfo_reqwidth() + px(32), actions.winfo_reqwidth() + px(46))
+        min_height = frame.winfo_reqheight() + 2 * (self.chips.line + self.table.height)
         dialogs.fit_saved_window(window, self.root, read_settings(self.library).get("tag_window"),
-                                 (px(490), px(590)), (min_width, px(400)))
+                                 (px(490), px(590)), (min_width, max(px(400), min_height)))
+        window.deiconify()
         self.entry.focus_set()
 
     def remember(self):
@@ -414,7 +444,7 @@ class TagPanel:
             self.clear_search.pack(side="right", before=self.entry, padx=(px(5), 0))
         else:
             self.clear_search.pack_forget()
-        self.fill(reorder=not self.switching, reset=True)
+        self.fill(reset=True)
 
     def switch(self):
         # Each view keeps its own search and scroll position. Filtering hidden tags
@@ -423,11 +453,7 @@ class TagPanel:
         self.views[self.hidden_only] = self.find.get(), c.canvasy(0), self.table.current
         self.hidden_only = not self.hidden_only
         text, top, current = self.views.get(self.hidden_only, ("", 0, None))
-        self.switching = True
-        try:
-            self.find.set(text)
-        finally:
-            self.switching = False
+        self.find.set(text)
         if current in self.table.keys:
             self.table.current = current
         c.yview_moveto(top / max(1, len(self.table.keys) * self.table.height))
@@ -448,11 +474,15 @@ class TagPanel:
         empty = (tr("No tags match this search.") if self.find.get() else
                  tr("No hidden tags.") if self.hidden_only else tr("No tags to show."))
         self.table.set_rows(keys, empty, reset)
-        self.table.headings[1].configure(text=tr("Tag") + (" ▲" if self.by_name else ""))
-        self.table.headings[2].configure(text=tr("Comics") + ("" if self.by_name else " ▼"))
+        title = tr("Hidden tags") if self.hidden_only else tr("Tag")
+        self.table.headings[1].configure(text=title + (" ▲" if self.by_name else ""))
+        # If the counts changed out of order, clicking the count header sorts them again.
+        descending = not self.by_name and all(b == NONE or options.count(a) >= options.count(b)
+                                               for a, b in zip(keys, keys[1:]))
+        self.table.headings[2].configure(text=tr("Comics") + (" ▼" if descending else ""))
         self.summary.configure(text=tr("Selected tags {count} · Matching books {matches}",
                                        count=len(options.included), matches=self.matches()))
-        self.chips.update_tags(options.included)
+        self.chips.update_tags(options.included, self.hidden_only)
         self.clear_button.configure(state="normal" if options.included else "disabled")
         self.hidden_button.configure(text=tr("All tags") if self.hidden_only else
                                      tr("Hidden ({count})", count=len(options.hidden)))
