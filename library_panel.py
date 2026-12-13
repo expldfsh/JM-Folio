@@ -80,6 +80,17 @@ class Selection:
         return rows
 
     @property
+    def delete_options(self):
+        options = []
+        if self.local and self.listed:
+            options.append("files")
+        if self.listed:
+            options.append("entry")
+        if self.remote and self.can_write:
+            options.append("cloud")
+        return tuple(options)
+
+    @property
     def cloud_block(self):
         if not self.remote:
             return ""
@@ -210,3 +221,90 @@ def choose_editions(parent, selection):
     cancel.focus_set()
     dialog.wait_window()
     return result[0] if result else None
+
+
+def confirm_cloud_deletion(parent, name, count):
+    return dialogs.confirm_action(
+        parent, tr("Permanently delete cloud copies?"),
+        tr("Permanently delete all {count} cloud editions of {name}? Everyone using this cloud library will "
+           "lose access to them. This cannot be undone.", name=name, count=count),
+        tr("Delete permanently"))
+
+
+def choose_deletion(parent, selection, name):
+    """Choose one local scope and optionally R2. Return only fully confirmed actions."""
+    options = selection.delete_options
+    if not options:
+        return frozenset()
+    title = tr("Delete comic")
+    labels = {"files": tr("Remove local files only"), "entry": tr("Remove from this library"),
+              "cloud": tr("Permanently delete cloud copies")}
+    descriptions = {
+        "files": tr("Move local ZIPs to Recently Deleted. Keep the catalog entry and cover."),
+        "entry": tr("Move the catalog entry, local reading progress and files to Recently Deleted."),
+        "cloud": selection.cloud_block or tr("This affects everyone using this cloud library and cannot be undone."),
+    }
+    remains = tr("Cloud copies will be kept, so the comic will still appear in the library.")
+    if len(options) == 1:
+        only = options[0]
+        if only != "cloud":
+            lines = [name, descriptions[only]]
+            if selection.remote and selection.verified:
+                lines.append(remains)
+            if selection.cloud_block:
+                lines.append(selection.cloud_block)
+            if not dialogs.confirm_action(parent, title, "\n\n".join(lines), tr("Move to Recently Deleted")):
+                return frozenset()
+        chosen = frozenset(options)
+    else:
+        dialog = dialogs.Window(parent)
+        dialog.title(title)
+        dialog.transient(parent)
+        dialog.resizable(False, False)
+        body = ttk.Frame(dialog, padding=theme.px(16))
+        body.pack(fill="both", expand=True)
+        dialogs.WrapLabel(body, 420, text=name, font="TkHeadingFont", justify="left").pack(anchor="w")
+        ttk.Label(body, text=tr("Choose what to delete")).pack(anchor="w", pady=(theme.px(8), 0))
+        values = {scope: tk.BooleanVar(dialog) for scope in labels}
+        chosen = frozenset()
+
+        def checked(scope):
+            if scope in ("files", "entry") and values[scope].get():
+                values["files" if scope == "entry" else "entry"].set(False)
+            confirm.configure(state="normal" if any(values[k].get() for k in options) else "disabled")
+            if selection.verified and selection.remote and values["entry"].get() and not values["cloud"].get():
+                warning.pack(anchor="w", before=buttons, pady=(theme.px(10), 0))
+            else:
+                warning.pack_forget()
+
+        def accept():
+            nonlocal chosen
+            chosen = frozenset(k for k in options if values[k].get())
+            dialog.destroy()
+
+        for scope in labels:
+            if scope not in options and not (scope == "cloud" and selection.cloud_block):
+                continue
+            check = ttk.Checkbutton(body, text=labels[scope], variable=values[scope], command=lambda k=scope: checked(k))
+            check.pack(anchor="w", pady=(theme.px(12), theme.px(2)))
+            if scope not in options:
+                check.state(["disabled"])
+                dialogs.Hint(check, "", selection.cloud_block)
+            dialogs.WrapLabel(body, 396, text=descriptions[scope], justify="left",
+                              foreground=theme.color("error" if scope == "cloud" and scope in options else "muted")
+                              ).pack(anchor="w", padx=(theme.px(24), 0))
+        warning = dialogs.WrapLabel(body, 420, text=remains, justify="left", foreground=theme.color("warning"))
+        buttons = ttk.Frame(body)
+        buttons.pack(anchor="e", pady=(theme.px(16), 0))
+        cancel = ttk.Button(buttons, text=tr("Cancel"), command=dialog.destroy)
+        cancel.pack(side="left", padx=(0, theme.px(8)))
+        confirm = ttk.Button(buttons, text=tr("Confirm deletion"), command=accept, style="Delete.TButton", state="disabled")
+        confirm.pack(side="left")
+        dialogs.Hint(confirm, "", tr("Choose what to delete"))
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        dialog.grab_set()
+        cancel.focus_set()
+        dialog.wait_window()
+    if "cloud" in chosen and not confirm_cloud_deletion(parent, name, len(selection.remote)):
+        return frozenset()
+    return chosen

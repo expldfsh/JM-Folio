@@ -6,12 +6,12 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import dialogs
 import i18n
 import theme
-from library_panel import LibraryPanel, Selection
+from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions
 
 
 CATALOG = Selection("JM123", True, frozenset(), frozenset())
@@ -164,3 +164,66 @@ class PanelWidgetTests(unittest.TestCase):
         self.assertIsNone(self.root.grab_current())
         actions["verify"].assert_called_once_with()
         actions["edit"].assert_not_called()
+
+    def test_only_entry_skips_picker_and_explains_remaining_cloud_copy(self):
+        with patch.object(dialogs, "confirm_action", return_value=True) as confirm:
+            self.assertEqual(choose_deletion(self.root, CATALOG, "Book"), {"entry"})
+            confirm.assert_called_once()
+            self.assertNotIn("cloud", confirm.call_args.args[2])
+            remote = replace(CATALOG, remote=frozenset({"one"}), connection="r2", verified=True)
+            self.assertEqual(choose_deletion(self.root, remote, "Book"), {"entry"})
+            self.assertIn("still appear", confirm.call_args.args[2])
+            self.assertIn("read-only", confirm.call_args.args[2])
+            cloud = replace(remote, listed=False)
+            confirm.reset_mock()
+            self.assertFalse(choose_deletion(self.root, cloud, "Book"))
+            confirm.assert_not_called()
+            self.assertEqual(choose_deletion(self.root, replace(cloud, writable=True), "Book"), {"cloud"})
+            self.assertIn("cannot be undone", confirm.call_args.args[2])
+
+    def test_deletion_scopes_start_empty_and_cloud_confirmation_can_cancel_everything(self):
+        both = replace(CATALOG, local=frozenset({"a"}), remote=frozenset({"b"}), connection="r2",
+                       verified=True, writable=True)
+        states = []
+
+        def select():
+            dialog = self.root.grab_current()
+            frame, = dialog.winfo_children()
+            checks = [c for c in frame.winfo_children() if isinstance(c, ttk.Checkbutton)]
+            buttons = next(c for c in frame.winfo_children() if isinstance(c, ttk.Frame))
+            confirm = buttons.winfo_children()[-1]
+            warning = next(c for c in frame.winfo_children() if isinstance(c, dialogs.WrapLabel)
+                           and "still appear" in c.cget("text"))
+            def inspect():
+                states.append(([c.instate(["selected"]) for c in checks], confirm.instate(["disabled"]),
+                               bool(warning.winfo_manager())))
+            inspect()
+            checks[0].invoke()
+            checks[1].invoke()
+            inspect()
+            checks[2].invoke()
+            inspect()
+            confirm.invoke()
+
+        with patch.object(dialogs, "confirm_action", return_value=False) as confirm:
+            self.root.after(40, select)
+            timeout = self.root.after(2000, lambda: self.root.grab_current().destroy())
+            self.assertFalse(choose_deletion(self.root, both, "Book"))
+            self.root.after_cancel(timeout)
+            confirm.assert_called_once()
+        self.assertEqual(states, [([False, False, False], True, False), ([False, True, False], False, True),
+                                  ([False, True, True], False, False)])
+
+    def test_read_only_version_choice_never_offers_writing_to_cloud(self):
+        different = replace(CATALOG, local=frozenset({"a"}), remote=frozenset({"b","c"}), connection="r2",
+                            verified=True, writable=False)
+        labels = []
+        def dismiss():
+            dialog = self.root.grab_current()
+            labels.extend(c.cget("text") for c in dialog.winfo_children()[0].winfo_children())
+            dialog.destroy()
+        self.root.after(40, dismiss)
+        self.assertIsNone(choose_editions(self.root, different))
+        self.assertIn("Use cloud editions", labels)
+        self.assertNotIn("Use local editions", labels)
+        self.assertTrue(any("Download 2" in text and "Move 1" in text for text in labels))

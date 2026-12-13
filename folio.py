@@ -36,7 +36,7 @@ from library_files import (SCREENSHOT, TRASH, chapters_of, clear_deleted, comic_
 from listing_ocr import clean_title, comparable, verify_listing_metadata
 import components
 import library_sync
-from library_panel import Selection
+from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, confirm_cloud_deletion
 import r2_library
 import r2_ui
 from r2_verify import verify_cloud
@@ -1865,8 +1865,8 @@ def detail(*_):
         set_actions()
         show_multi_detail(keys)
         return
-    show_panel(single_panel)
     key=current()
+    show_panel(single_panel if key else None)
     set_actions()
     if not key:
         details.set(tr("Select a comic to see its details"))
@@ -1943,38 +1943,80 @@ def edit():
     window.bind("<Escape>",lambda _:window.destroy())
 
 def delete_entry(event=None):
+    """The Delete key and the single-comic button have exactly the same scope."""
     key = current()
-    if not key or import_running or switch_pending or root.grab_current() is not None:
+    if not key or import_running or switch_pending or tasks.stopping or root.grab_current() is not None:
         return "break"
-    if not db.execute("SELECT 1 FROM books WHERE id=?", (key,)).fetchone():
-        return "break"
-    if any(entry == key for entry, _ in readers):
-        messagebox.showinfo(tr("Comic is open"), tr("Close its reader window before moving it to Recently Deleted."),
-                            parent=root)
+    selection = selection_for(key)
+    if not selection.delete_options:
+        if selection.cloud_block:
+            messagebox.showinfo(tr("Delete comic"), selection.cloud_block, parent=root)
         return "break"
     if tasks.pending(key):
         messagebox.showinfo(tr("Task in progress"),
                             tr("{key} still has a task running or waiting. Cancel it in the task list first.", key=key),
                             parent=root)
         return "break"
-    title = book(key).get("Clean title") or key
-    label = key if title == key else f"{key} · {title}"
-    if not messagebox.askyesno(
-        tr("Move to Recently Deleted"),
-        tr("Move {name} to Recently Deleted?\n\nYou can restore it later from Library → Recently Deleted.", name=label),
-        parent=root,
-        default="no",
-    ):
+    title = book(key).get("Clean title")
+    name = f"{title} · {key}" if title else key
+    doc = cloud.books.get(key)
+    chosen = choose_deletion(root, selection, name)
+    if not chosen:
         return "break"
-    try:
-        trash_one(key)
-    except (OSError, ValueError, sqlite3.Error) as error:
-        tasks.problem(tr("Move to Recently Deleted"), label, tr("Could not move to Recently Deleted"), error,
-                      retry=lambda: trash_one(key), key=key)
+    # The dialog runs Tk's event loop. A transfer or a refresh may have changed what was confirmed.
+    if (current() != key or import_running or switch_pending or tasks.stopping or tasks.pending(key)
+            or selection_for(key) != selection or cloud.books.get(key) != doc):
+        messagebox.showinfo(tr("Delete comic"), tr("The selection changed. Check the comic and try again."), parent=root)
         return "break"
-    refresh()
-    say(tr("Moved {name} to Recently Deleted", name=label), "ok")
+    local = "entry" in chosen or "files" in chosen
+    if local and any(entry == key for entry, _ in readers):
+        messagebox.showinfo(tr("Comic is open"), tr("Close its reader window before moving it to Recently Deleted."),
+                            parent=root)
+        return "break"
+    if local:
+        try:
+            if "entry" in chosen:
+                trash_one(key)
+            else:
+                for digest in sorted(selection.local):
+                    trash_file(db, library, key, fingerprint=digest)
+        except (OSError, ValueError, sqlite3.Error) as error:
+            # Some ZIPs might be in Recently Deleted already. Do not attempt a permanent operation.
+            refresh(announce=False)
+            tasks.problem(tr("Move to Recently Deleted"), name, tr("Could not move to Recently Deleted"), error, key=key)
+            return "break"
+        refresh(announce=False)
+        if "cloud" not in chosen:
+            say(tr("Moved {name} to Recently Deleted", name=name) if "entry" in chosen else
+                tr("Moved the local ZIPs of {key} to Recently Deleted.", key=key), "ok")
+    if "cloud" in chosen:
+        delete_cloud_editions(key, name, doc, local)
     return "break"
+
+
+def delete_cloud_editions(key, name, doc, local_removed):
+    """Only the R2 step is queued or retried. The confirmed document guards against concurrent edits."""
+    def work(store, folder, check, progress):
+        check()
+        return store.remove(key, doc)
+
+    def done(new):
+        cloud.updated(key, new)
+        say(tr("Deleted the cloud copies of {key}.", key=key), "ok")
+
+    def failed(error):
+        if local_removed:
+            say(tr("Local items moved to Recently Deleted. Cloud deletion did not finish. Check the task list."),
+                "failed" if not isinstance(error, jm_source.Cancelled) else "stopped")
+
+    def retry():
+        if not cloud.verified or not cloud.writable or cloud.pending or cloud.books.get(key) != doc:
+            say(tr("The cloud copy changed on another device. Refresh and try again."), "stopped")
+            return False
+        return confirm_cloud_deletion(root, name, len(doc["editions"]))
+
+    task = tasks.cloud_job(key, tr("Delete cloud copy…"), work, done, failed)
+    task["confirm_retry"] = retry
 
 
 def trash_one(key):
@@ -2698,6 +2740,12 @@ class Tasks:
         if task["kind"]=="connection":
             cloud.connect(task["identifier"],test=task["test"],task=task)
         elif task["kind"]=="cloud":
+            if task.get("confirm_retry"):
+                if task["target"] != cloud.identifier or self.pending(task["key"]):
+                    say(tr("Check the connection and finish this comic’s other tasks before retrying."), "stopped")
+                    return
+                if not task["confirm_retry"]():
+                    return
             task["state"]="waiting"
             self.start_next()
             show_tasks()
@@ -3899,11 +3947,17 @@ def import_zip_for(key):
 
 def library_transfer(key):
     """An R2 save is a download too. Opening a temporary cloud reader is not."""
-    cloud_task = tasks.of(key, "cloud")
-    if cloud_task and cloud_task.get("save_to_device") and cloud_task["target"] == cloud.identifier:
-        if cloud_task["state"] in ("waiting", "running", "cancelling", "failed"):
-            return cloud_task
-    return tasks.of(key)
+    active = tasks.running["cloud"]
+    latest = tasks.of(key, "cloud")
+    download = tasks.of(key)
+    candidates = [task for task in (active, latest) if task and task["key"] == key
+                  and task.get("save_to_device") and task["target"] == cloud.identifier]
+    if download:
+        candidates.append(download)
+    for task in candidates:
+        if task["state"] in ("waiting", "running", "cancelling"):
+            return task
+    return max(candidates, key=lambda task: task["id"], default=None)
 
 
 def selection_for(key, editions=None):
@@ -3913,7 +3967,7 @@ def selection_for(key, editions=None):
         key=key, listed=bool(db.execute("SELECT 1 FROM books WHERE id=?", (key,)).fetchone()),
         local=frozenset(row[0] for row in editions), position=editions[0][3] if editions else 0,
         remote=frozenset(cloud.books.get(key, {}).get("editions", {})) if cloud.identifier else frozenset(),
-        connection=cloud.identifier, verified=bool(cloud.identifier and cloud.verified and cloud.store),
+        connection=cloud.identifier, verified=bool(cloud.identifier and cloud.verified and cloud.store and not cloud.pending),
         writable=cloud.writable, missing=not editions and has_edition(key),
         transfer=transfer["state"] if transfer else "", reviews=len(ocr_reviews.get(key, (None, {}))[1]))
 
@@ -4433,36 +4487,23 @@ def receive_cloud(key, doc, *, reading=False, edition=None):
 
 
 
-def remove_local_copies(key):
-    editions = readable_editions(key)
-    if not editions or tasks.pending(key):
+def resolve_editions():
+    key = current()
+    if not key or tasks.pending(key):
         return
-    if any((key, h) in readers for h, _, _, _ in editions):
-        messagebox.showinfo(tr("Comic is open"),tr("Close its reader window before moving it to Recently Deleted."),parent=root)
+    selection = selection_for(key)
+    if not selection.mismatch:
         return
-    if not messagebox.askyesno(tr("Remove local copies…"), tr("Move the local ZIPs of {key} to Recently Deleted? The cloud editions are kept.",key=key),
-                               parent=root,default="no"):
+    choice = choose_editions(root, selection)
+    if not choice:
         return
-    for h, _, _, _ in editions:
-        try:
-            trash_file(db,library,key,fingerprint=h)
-        except (ValueError,OSError,sqlite3.Error) as error:
-            messagebox.showerror(tr("Remove local copies…"),str(error),parent=root)
-            break
-    refresh(announce=False)
-
-
-def remove_cloud_book(key):
-    doc = cloud.books.get(key)
-    if not doc or not cloud.writable:
+    if current() != key or selection_for(key) != selection or tasks.pending(key):
+        say(tr("The selection changed. Check the comic and try again."), "stopped")
         return
-    if not messagebox.askyesno(tr("Delete cloud copy…"), tr("Delete all cloud editions of {key} from R2 for everyone using this bucket? Local ZIPs are kept.", key=key),
-                               parent=root, default="no"):
-        return
-    def work(store, folder, check, progress):
-        check()
-        return store.remove(key, doc)
-    tasks.cloud_job(key, tr("Delete cloud copy…"), work, lambda new: cloud.updated(key, new))
+    if choice == "cloud":
+        use_cloud_editions([key])
+    elif choice == "local" and selection.can_write:
+        use_local_editions([key])
 
 
 # When this computer and the cloud have different editions of a comic, one side can be made the same as the other.
@@ -6497,36 +6538,36 @@ def download_choices_for(key,first):
     return task_choices(task)
 
 def update_download_panel():
-    """The download actions of the selected comic: in its details, or in a JM result's."""
-    key=current()
-    state=tasks.state(key) if key else None
-    if key is None or (readable().get(key) and state not in ("running","waiting")):
-        download_box.pack_forget()
-    else:
-        choices=download_choices_for(key,tr("Download to library"))
-        if state not in ("running","waiting"):
-            choices.append((tr("Import ZIP…"),lambda:import_zip_for(key)))
-        # Without the ZIP it can still be read, a page at a time from JMComic.
-        if cloud.books.get(key,{}).get("editions"):
-            choices = [(tr("Save to this device"),lambda:receive_cloud(key,cloud.books[key]))]
-        doing=task_text(key)
-        download_text.set(doing or (tr("This comic's file is no longer in the library folder.") if has_edition(key) else
-                                    tr("This comic is not saved on this computer yet.")))
-        # That the file is not there is said in red; what a download is doing, in the usual color.
-        download_label.configure(foreground="" if doing else theme.color("error"))
-        offer(download_actions,download_choices,choices)
-        for button,(text,_) in zip(download_choices,choices):
-            if text==tr("Import ZIP…"):
-                button.configure(state="disabled" if import_running or switch_pending else "normal")
-            elif text in (tr("Cancel this download"),tr("Test connection…"),tr("Read online")):
-                button.configure(state="normal")
-            else:
-                button.configure(state="disabled" if switch_pending or tasks.stopping else "normal")
-        if not download_box.winfo_manager():
-            download_box.pack(fill="x",pady=(8,0),after=review_button if review_button.winfo_manager() else selection_buttons[-1])
-    selection=tree.selection()
-    if len(selection)==1 and selection[0].startswith("jm:"):
-        update_result_actions(selection[0][3:])
+    """Re-evaluate the single selection on task ticks, including saves from R2."""
+    key = current()
+    if key:
+        selection = selection_for(key)
+        if set(availability.get("hashes", {}).get(key, ())) != selection.local:
+            forget_readable()
+            tree.set(key, "Status", row_status(key))
+            tree.set(key, "Location", cloud_location(key))
+        progress, choices = "", ()
+        if not selection.local and selection.transfer in ("running", "waiting", "cancelling", "failed"):
+            task = library_transfer(key)
+            progress, choices = task_status(task), task_choices(task)
+        single_panel.show(selection, busy=import_running or switch_pending or tasks.stopping,
+                          pending=tasks.pending(key), progress=progress, choices=choices)
+    selected = tree.selection()
+    if len(selected) == 1 and selected[0].startswith("jm:"):
+        update_result_actions(selected[0][3:])
+
+
+def download_one():
+    key = current()
+    if key and not tasks.pending(key):
+        tasks.download([key], None if selection_for(key).can_write else "local")
+
+
+def save_one():
+    key = current()
+    if key and not tasks.pending(key) and selection_for(key).verified and cloud.books.get(key, {}).get("editions"):
+        receive_cloud(key, cloud.books[key])
+
 
 def update_result_actions(number):
     key="JM"+number
@@ -7652,6 +7693,9 @@ def button_help(text):
         tr("Search JMComic"): tr("Search JMComic for what is in the box. A whole JM number looks up that one comic."),
         tr("Edit details…"): tr("Change this comic's title, author, tags and other details yourself."),
         tr("Verify and update details"): tr("Check this comic's details and local ZIPs against JMComic. Its saved screenshot can supply missing details."),
+        tr("Update details…"): tr("Edit manually or check for updated details and ZIPs on JM."),
+        tr("Delete…"): tr("Choose what to remove from this device or the cloud."),
+        tr("Resolve editions…"): tr("Compare editions and choose which side to keep."),
         tr("Manage files…"): tr("This comic's ZIPs, cover and screenshots: rename, move, replace or remove them."),
         tr("Move to Recently Deleted"): tr("Take this out of the library. It can be put back from Library → Recently Deleted."),
         tr("Download to library"): tr("Download this comic from JMComic and keep it in the library."),
@@ -7758,44 +7802,6 @@ def set_actions():
     for button in import_buttons:
         button.configure(state="disabled" if busy else "normal")
     library_check_button.configure(state="disabled" if library_check_reason() else "normal")
-    selected=current()
-    for button in selection_buttons:
-        button.configure(state="normal" if selected and not busy else "disabled")
-    local = bool(selected and readable().get(selected))
-    remote = bool(cloud.books.get(selected,{}).get("editions"))
-    upload_button.configure(state="normal" if local and cloud.writable and not busy else "disabled")
-    selection_buttons[4].configure(text=tr("Remove local copies…") if local and remote else tr("Move to Recently Deleted"),
-                                   command=(lambda:remove_local_copies(current())) if local and remote else delete_entry)
-    cloud_delete.configure(state="normal" if remote and cloud.writable and not busy else "disabled")
-    # Editions that differ between this computer and the cloud: either side can be made like the other.
-    if selected and editions_differ(selected):
-        waiting=busy or tasks.pending(selected)
-        use_cloud_button.configure(state="normal" if cloud.store and not waiting else "disabled")
-        use_local_button.configure(state="normal" if cloud.writable and not waiting else "disabled")
-        if not mismatch_box.winfo_manager():
-            mismatch_box.pack(fill="x",after=cloud_delete)
-    else:
-        mismatch_box.pack_forget()
-    if selected and not db.execute("SELECT 1 FROM books WHERE id=?",(selected,)).fetchone():
-        for button in (selection_buttons[3], selection_buttons[4]):
-            button.configure(state="disabled")
-    # Read says where it will start; a comic read before continues at its saved page.
-    editions=readable_editions(selected) if selected else []
-    position=editions[0][3] if editions else 0
-    read_button.configure(text=tr("Continue · page {page}",page=position+1) if position else tr("Read"),
-                          state="normal" if (editions or remote) and not busy else "disabled")
-    if selected and readable().get(selected)!=bool(editions):
-        forget_readable()
-        tree.set(selected,"Status",row_status(selected))
-        tree.set(selected,"Location",cloud_location(selected))
-    # Review recognition appears only when there is something to review.
-    pending=ocr_reviews.get(selected,(None,{}))[1] if selected else {}
-    if pending:
-        review_button.configure(text=tr("Review recognition ({count})",count=len(pending)),state="disabled" if busy else "normal")
-        if not review_button.winfo_manager():
-            review_button.pack(fill="x",pady=2,after=selection_buttons[-1])
-    else:
-        review_button.pack_forget()
     update_download_panel()
 
 def download_settings():
@@ -8018,42 +8024,13 @@ info_text=tk.Text(info_frame,wrap="word",width=1,height=1,relief="flat",borderwi
 # Over the buttons the pointer is a window's, not the text's.
 panels=ttk.Frame(info_text,padding=(0,0,0,10),cursor="left_ptr" if WINDOWING=="x11" else "arrow")
 panels.columnconfigure(0,weight=1)
-single_panel=ttk.Frame(panels)
-selection_buttons=[]
-for action,func in [("Read",read),("Edit details…",edit),("Verify and update details",verify_selected),("Manage files…",manage_files),("Move to Recently Deleted",delete_entry)]:
-    button=ttk.Button(single_panel,text=tr(action),command=func)
-    button.pack(fill="x",pady=2)
-    selection_buttons.append(button)
-read_button=selection_buttons[0]
-online_button=ttk.Button(single_panel,text=tr("Read online"),command=lambda:read_online(current()[2:]) if current() else None)
-online_button.pack(fill="x",pady=2)
-selection_buttons.append(online_button)
-comments_button=ttk.Button(single_panel,text=tr("Comments"),command=lambda:show_comments(current()[2:],comic_title(current())) if current() else None)
-comments_button.pack(fill="x",pady=2)
-selection_buttons.append(comments_button)
-upload_button=ttk.Button(single_panel,text=tr("Upload to cloud"),command=lambda:upload_selected(selected_keys()))
-upload_button.pack(fill="x",pady=2)
-hint(upload_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else selection_reason())
-cloud_delete=ttk.Button(single_panel,text=tr("Delete cloud copy…"),command=lambda:remove_cloud_book(current()))
-cloud_delete.pack(fill="x",pady=2)
-# For a comic whose editions here and in the cloud differ: either side can be made like the other.
-mismatch_box=ttk.Frame(single_panel)
-WrapLabel(mismatch_box,PANEL_WRAP,text=tr("This computer and the cloud have different editions of this comic."),
-          justify="left").pack(anchor="w",pady=(6,2))
-use_cloud_button=ttk.Button(mismatch_box,text=tr("Replace local with cloud editions"),command=lambda:use_cloud_editions(selected_keys()))
-use_cloud_button.pack(fill="x",pady=2)
-use_local_button=ttk.Button(mismatch_box,text=tr("Replace cloud with local editions"),command=lambda:use_local_editions(selected_keys()))
-use_local_button.pack(fill="x",pady=2)
-hint(use_local_button,why=lambda:tr("Connect with cloud write access to upload.") if not cloud.writable else waiting_reason())
-review_button=ttk.Button(single_panel,command=review_ocr)
-# For a comic without a readable ZIP: Download to library and Import ZIP…; while it downloads, its progress.
-download_box=ttk.Frame(single_panel)
-download_text=tk.StringVar()
-download_label=WrapLabel(download_box,PANEL_WRAP,textvariable=download_text,justify="left")
-download_label.pack(anchor="w",pady=(0,2))
-download_actions=ttk.Frame(download_box); download_actions.pack(fill="x")
-download_choices=[ttk.Button(download_actions) for _ in range(5)]
-single_panel.grid(row=0,column=0,sticky="ew")
+single_panel = LibraryPanel(panels, {
+    "read": read, "download": download_one, "save": save_one, "import": lambda: import_zip_for(current()),
+    "comments": lambda: show_comments(current()[2:], comic_title(current())) if current() else None,
+    "edit": edit, "verify": verify_selected, "manage": manage_files, "delete": delete_entry, "review": review_ocr,
+    "upload": lambda: upload_selected([current()]) if current() and selection_for(current()).can_write else None,
+    "compare": resolve_editions,
+}, PANEL_WRAP)
 multi_panel=ttk.Frame(panels)
 multi_text=tk.StringVar()
 WrapLabel(multi_panel,PANEL_WRAP,textvariable=multi_text,justify="left").pack(anchor="w",pady=(0,8))
@@ -8488,14 +8465,13 @@ def busy_reason():
     return ""
 def selection_reason():
     return busy_reason() or ("" if current() else tr("Select a comic first"))
-def read_reason():
-    reason=selection_reason()
-    if reason or str(read_button["state"])!="disabled":
-        return reason
-    if has_edition(current()):
-        return (tr("This comic's file is no longer in the library folder.")+" "+
-                tr("Put the ZIP back, or import it again with Import ZIP…; the reading position is kept."))
-    return tr("Read online")
+def action_reason():
+    key = current()
+    if key and tasks.pending(key):
+        return tr("A task for this comic is in progress. See the task list.")
+    return selection_reason() or waiting_reason()
+
+
 def search_reason():
     if jm_results["busy"]:
         return tr("A search is running. Wait for it to finish.")
@@ -8524,12 +8500,13 @@ hint(recognize_button,lambda:tr("Read a comic's details from a listing screensho
                                 shortcut="Command+V" if WINDOWING=="aqua" else "Ctrl+V"),busy_reason)
 hint(login_button,lambda:tr("Your JMComic account: its level and coins, the daily check-in, its page on the website, and logging out.") if JM.user else
      tr("Log in for account-only comics. You can keep your login in this library."))
-hint(read_button,tr("Open the reader on this comic, at the page you stopped at."),read_reason)
-for button in selection_buttons[1:]:
-    hint(button,why=selection_reason)
-hint(review_button,tr("Go through what was recognized from the screenshot where it differs from the saved details."),busy_reason)
-for button in download_choices+result_choices:
-    hint(button,why=waiting_reason)
+for button in single_panel.buttons.values():
+    hint(button, why=action_reason)
+hint(single_panel.buttons["read"], lambda: tr("Open the reader on this comic, at the page you stopped at.")
+     if current() and readable().get(current()) else tr("Read from the cloud if available, otherwise from JMComic."))
+hint(single_panel.buttons["review"], tr("Go through what was recognized from the screenshot where it differs from the saved details."))
+for button in single_panel.controls + result_choices:
+    hint(button, why=waiting_reason)
 hint(multi_download,tr("Download every selected comic that has no file yet. Those that can be read or are downloading are skipped."),missing_reason)
 hint(multi_verify,tr("Check the details and ZIPs of each selected comic, one after another."),waiting_reason)
 hint(multi_export,why=busy_reason)

@@ -98,6 +98,33 @@ def variants(text):
 
 
 ZH = {
+    "The selection changed. Check the comic and try again.": "作品状态已变化，请核对后重试。",
+    "Moved the local ZIPs of {key} to Recently Deleted.": "已将 {key} 的本地 ZIP 移到最近删除。",
+    "Deleted the cloud copies of {key}.": "已删除 {key} 的云端副本。",
+    "Local items moved to Recently Deleted. Cloud deletion did not finish. Check the task list.":
+        "本地内容已移到最近删除，云端删除未完成。请在任务列表中查看。",
+    "Check the connection and finish this comic’s other tasks before retrying.":
+        "请核对云端连接，等待该作品的其他任务完成后再重试。",
+    "Read from the cloud if available, otherwise from JMComic.": "优先读取云端版本，云端没有时从 JM 在线阅读。",
+    "Edit manually or check for updated details and ZIPs on JM.": "手动编辑，或从 JM 检查并更新作品资料和 ZIP。",
+    "Choose what to remove from this device or the cloud.": "选择要从本机或云端删除的内容。",
+    "Compare editions and choose which side to keep.": "核对本地和云端版本，选择以哪一端为准。",
+    "A task for this comic is in progress. See the task list.": "该作品有任务正在进行，请查看任务列表。",
+    "Delete comic": "删除作品",
+    "Remove local files only": "仅移除本地文件",
+    "Remove from this library": "从本机书库移除",
+    "Permanently delete cloud copies": "永久删除云端副本",
+    "Move local ZIPs to Recently Deleted. Keep the catalog entry and cover.": "将本地 ZIP 移到最近删除，保留书目和封面。",
+    "Move the catalog entry, local reading progress and files to Recently Deleted.":
+        "将书目、本地阅读进度和文件一起移到最近删除。",
+    "This affects everyone using this cloud library and cannot be undone.": "所有使用此云书库的人都会受到影响，无法恢复。",
+    "Cloud copies will be kept, so the comic will still appear in the library.": "云端副本将保留，作品仍会显示在书库中。",
+    "Choose what to delete": "请选择要删除的内容",
+    "Confirm deletion": "确认删除",
+    "Permanently delete cloud copies?": "永久删除云端副本？",
+    "Permanently delete all {count} cloud editions of {name}? Everyone using this cloud library will "
+    "lose access to them. This cannot be undone.":
+        "确定永久删除 {name} 的全部 {count} 个云端版本？所有使用此云书库的人都将失去这些版本，无法恢复。",
     "Resolve editions…": "处理版本差异…",
     "Update details…": "更新信息…",
     "Delete…": "删除…",
@@ -116,8 +143,6 @@ ZH = {
     "Upload {upload}. Permanently delete {remove} cloud versions for everyone.":
         "上传 {upload} 个版本，永久删除云端多出的 {remove} 个版本，影响所有使用此云书库的人。",
     "Saved locally; cloud upload failed: {reason}": "已保存到本地，上传云端失败：{reason}",
-    "Remove local copies…": "移除本地副本…",
-    "Move the local ZIPs of {key} to Recently Deleted? The cloud editions are kept.": "将 {key} 的本地 ZIP 移到最近删除？云端版本会保留。",
     "A personal cloud edition is damaged. Upload the original ZIP to repair it.": "云端的个人版本损坏，请重新上传原 ZIP 修复。",
     "Access Key ID": "访问密钥 ID",
     "Anyone with this file can use its R2 permissions. Set a passphrase, or leave it empty.": "持有文件的人可以使用其中的 R2 权限。设置保护口令，或留空直接导出。",
@@ -134,11 +159,9 @@ ZH = {
     "Connection name": "连接名称",
     "Connection passphrase": "凭证口令",
     "Could not read from R2": "无法从 R2 阅读",
-    "Delete all cloud editions of {key} from R2 for everyone using this bucket? Local ZIPs are kept.": "从 R2 删除 {key} 的所有云端版本？此操作影响所有使用该桶的人。本地 ZIP 会保留。",
     "Delete cloud copy…": "删除云端副本…",
     "Delete local credential file": "删除本机凭证文件",
     "Different editions": "两端版本不同",
-    "This computer and the cloud have different editions of this comic.": "这部作品在本地和云端的版本不同。",
     "Replace local with cloud editions": "本地改成云端版本",
     "Replace cloud with local editions": "云端改成本地版本",
     "Replace local with cloud editions ({count})": "本地改成云端版本（{count}）",
@@ -853,8 +876,6 @@ ZH = {
     "Loading the cover…": "正在加载封面…",
     "Cover unavailable for now": "封面暂不可用",
     "Chapters": "章节",
-    "This comic is not saved on this computer yet.": "这部作品还没有存到本地。",
-    "This comic's file is no longer in the library folder.": "这部作品的文件不在书库文件夹里了。",
     "Downloading…": "下载中…",
     "Waiting to download": "等待下载",
     "Download failed": "下载失败",
@@ -1055,8 +1076,6 @@ ZH = {
         "打开阅读器，从上次读到的那一页继续。",
     "Open the reader on this comic.":
         "打开阅读器读这部作品。",
-    "Put the ZIP back, or import it again with Import ZIP…; the reading position is kept.":
-        "把 ZIP 放回去，或用「导入 ZIP…」重新导入；阅读进度会保留。",
     "Change this comic's title, author, tags and other details yourself.":
         "手动修改这部作品的标题、作者、标签等信息。",
     "Check this comic's details and local ZIPs against JMComic. Its saved screenshot can supply missing details.":
