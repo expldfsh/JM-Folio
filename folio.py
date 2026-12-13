@@ -2961,7 +2961,7 @@ class Tasks:
         return dict(details=details,zip=archive,prepared=prepare_import(archive),pages=len(pages))
 
 
-    def cloud_job(self, key, label, work, done, failed=None, *, save_to_device=False):
+    def cloud_job(self, key, label, work, done, failed=None, *, save_to_device=False, batch=False):
         # Several editions of the same book can be queued. Every operation keeps its own row and target.
         self.last += 1
         task = {"id": self.last, "kind": "cloud", "key": key, "title": comic_title(key), "state": "waiting",
@@ -2970,7 +2970,8 @@ class Tasks:
                 "report": None, "error": None, "screenshots only": False, "since": 0, "control": None}
         self.rows[self.last] = self.newest[("cloud",key)] = task
         self.start_next()
-        show_tasks()
+        if not batch:
+            show_tasks()
         return task
 
     def run_cloud(self, task):
@@ -3459,7 +3460,7 @@ def task_status(task,positions=None):
             return tr(RESULTS[state][0]) + (f" · {task['error']}" if task.get('error') else "")
         if state=="running" and task["report"]:
             done,total=task["report"]
-            return f"{done / 1048576:.1f} / {total / 1048576:.1f} MiB"
+            return task_feedback.byte_counts(done,total)
         return tr("Canceling…") if state=="cancelling" else task["operation"]
     if state=="cancelling":
         return tr("Canceling…")
@@ -3599,7 +3600,7 @@ def show_tasks():
     if cloud.pending:
         summary+=" · "+cloud.task["operation"]
         cloud.show_progress()
-    task_summary.set(summary, tasks.rows.values(), tasks.paused)
+    task_summary.set(summary, tasks.rows, tasks.paused)
     library_check_button.configure(state="disabled" if library_check_reason() else "normal")
     for task in tasks.rows.values():
         key=task["key"]
@@ -4418,7 +4419,7 @@ def choose_cloud_edition(doc):
     return None
 
 
-def receive_cloud(key, doc, *, reading=False, edition=None):
+def receive_cloud(key, doc, *, reading=False, edition=None, batch=False):
     selected = edition or choose_cloud_edition(doc)
     if not selected:
         return
@@ -4452,7 +4453,7 @@ def receive_cloud(key, doc, *, reading=False, edition=None):
         if reading and not isinstance(error, jm_source.Cancelled) and not tasks.stopping:
             cloud_read_error(key, error)
     tasks.cloud_job(key, tr("Read from cloud") if reading else tr("Save to this device"), work, finish, failure,
-                    save_to_device=not reading)
+                    save_to_device=not reading, batch=batch)
 
 
 
@@ -6799,13 +6800,18 @@ def download_selected():
         versions = cloud.books.get(key, {}).get("editions", {})
         if not versions:
             jm_keys.append(key)
-        elif destination != "cloud" and not readable().get(key):
+        elif destination != "cloud":
             for edition in versions.items():
-                receive_cloud(key,cloud.books[key],edition=edition)
+                receive_cloud(key,cloud.books[key],edition=edition,batch=True)
                 queued += 1
-    queued += tasks.download(jm_keys,destination)
-    say(tr("Queued {count} downloads · skipped {readable} that can be read and {queued} already queued",
-                  count=queued,readable=can_read,queued=already),notice=False)
+    # Render the whole batch once, even if every download is from R2.
+    if jm_keys:
+        queued += tasks.download(jm_keys,destination)
+    else:
+        show_tasks()
+    if not queued:
+        say(tr("Queued {count} downloads · skipped {readable} that can be read and {queued} already queued",
+               count=queued,readable=can_read,queued=already),notice=False)
 
 def update_login_button():
     """The login button says whether an account is logged in, and My favorites is a tab while one is. Without

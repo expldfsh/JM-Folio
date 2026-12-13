@@ -15,6 +15,17 @@ def transfer(task):
     return task["kind"] == "download" or task.get("save_to_device", False)
 
 
+def byte_counts(amount, total):
+    """Keep a small file or an unknown length from looking like 0.0 / 0.0 MiB."""
+    for scale, unit in ((1 << 30, "GiB"), (1 << 20, "MiB"), (1 << 10, "KiB"), (1, "B")):
+        if max(amount, total or 0) >= scale or scale == 1:
+            received = f"{amount / scale:.1f}" if scale > 1 else str(amount)
+            if total:
+                size = f"{total / scale:.1f}" if scale > 1 else str(total)
+                return f"{received} / {size} {unit}"
+            return tr("{amount} transferred", amount=f"{received} {unit}")
+
+
 def progress(task):
     """One snapshot of worker progress. None means the stage has no meaningful percentage."""
     report = task.get("report")
@@ -81,7 +92,7 @@ class ProgressBar(ttk.Progressbar):
             self.stop_motion()
             self.configure(mode="determinate", value=value or 0)
         elif not self.busy:
-            self.configure(mode="indeterminate")
+            self.configure(mode="indeterminate", value=0)
             self.start(35)
             self.busy = True
 
@@ -100,7 +111,7 @@ class Activity:
     """Group overlapping JM downloads and R2 saves, independently of other long-running checks."""
     def __init__(self):
         self.previous = {}
-        self.finished = Counter()
+        self.batch = {}
 
     def changed(self, active):
         """Return a short acknowledgment on enqueue and a single outcome when the batch ends."""
@@ -108,12 +119,18 @@ class Activity:
         added = [t for i, t in current.items() if i not in self.previous]
         ended = [t for i, t in self.previous.items() if i not in current]
         self.previous = current
-        for task in ended:
+        # JM retries replace a comic's row. Cloud retries reuse a row, and different editions
+        # of the same comic must remain distinct. Count each final result only once.
+        for task in added:
             if transfer(task):
-                self.finished[task["state"]] += 1
-        if self.finished and not any(transfer(t) for t in active):
-            totals, self.finished = self.finished, Counter()
+                identity = task["key"] if task["kind"] == "download" else task["id"]
+                self.batch[identity] = task
+        if self.batch and not any(transfer(t) for t in active):
+            totals = Counter(t["state"] for t in self.batch.values())
+            self.batch.clear()
             last = next(t for t in reversed(ended) if transfer(t))
+            if totals["cancelled"] == 1 and sum(totals.values()) == 1:
+                return tr("Download canceled"), last, "warning"
             if totals["failed"] or totals["cancelled"]:
                 outcome = tr("Downloads finished: {added} added, {failed} failed, {cancelled} canceled",
                              added=totals["done"], failed=totals["failed"], cancelled=totals["cancelled"])
@@ -154,8 +171,6 @@ def describe(active, failed, paused, notice, status, operation):
         task = min(active, key=lambda t: (t["state"] != "running", not transfer(t), t["state"] == "waiting"))
         label = operation(task)
         words = status(task)
-        if task["state"] == "waiting" and task["kind"] == "cloud":
-            words = tr("Waiting to download") if transfer(task) else tr("Waiting")
         report = task.get("report")
         if (task["kind"] == "download" and task["state"] == "running" and report and
                 report["step"] == "pages" and report["total"] and report["pages"]):
@@ -224,10 +239,12 @@ class TaskStrip(tk.Canvas):
 
     def set(self, summary, rows, paused):
         self.summary = summary
-        self.active = [t for t in rows if t["state"] in ("running", "waiting", "cancelling")]
-        self.failed = [t for t in rows if t["state"] == "failed"]
+        self.active = [t for t in rows.values() if t["state"] in ("running", "waiting", "cancelling")]
+        self.failed = [t for t in rows.values() if t["state"] == "failed"]
         self.paused = paused
         notice = self.activity.changed(self.active)
+        if self.notice and self.notice[1]["id"] not in rows:
+            self.notice = None
         if notice:
             self.notice = notice
             if self.timer is not None:

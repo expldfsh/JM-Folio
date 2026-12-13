@@ -2,7 +2,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import app_paths
 import dialogs
@@ -98,6 +98,22 @@ class PlaceTests(unittest.TestCase):
     def test_a_window_larger_than_the_screen_starts_at_its_corner(self):
         self.assertEqual(dialogs.screen_middle(Screen(), 1200, 900, Screen(100, 50, 800, 600)), (0, 0))
         self.assertEqual(dialogs.screen_middle(Screen(), 1200, 900, Screen(-900, 100, 800, 600)), (-1000, 0))
+
+    def test_saved_task_window_can_stay_on_a_monitor_left_of_the_library(self):
+        window = Mock()
+        dialogs.fit_saved_window(window, Screen(), dict(x=-830, y=90, width=750, height=415), (700, 420), (600, 320))
+        window.geometry.assert_called_once_with("750x415+-830+90")
+
+    def test_task_window_recovers_from_removed_monitor_or_invalid_settings(self):
+        near = Screen(30, 40, 900, 650, inner=(8, 31))
+        for saved in [None, {}, "bad", dict(x=4000, y=3000, width=700, height=420)]:
+            window = Mock(winfo_screenwidth=lambda: 1000, winfo_screenheight=lambda: 800)
+            dialogs.fit_saved_window(window, near, saved, (700, 420), (600, 320))
+            window.geometry.assert_called_once_with("700x420+142+170")
+        window = Mock()
+        dialogs.fit_saved_window(window, near, dict(x=40, y=30, width=1200, height=870), (700, 420), (1100, 800))
+        window.geometry.assert_called_once_with("984x761+0+0")
+        window.minsize.assert_called_once_with(984, 761)
 
     def test_without_a_window_on_screen_it_is_the_middle_of_the_first_screen(self):
         for near in (None, Screen(-900, 100, 800, 600, shown=False)):
