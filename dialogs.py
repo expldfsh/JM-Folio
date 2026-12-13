@@ -620,6 +620,39 @@ def choose_first_library(parent, default=None):
     return result[0] if result else None
 
 
+def confirm_action(parent, title, prompt, action, *, primary=False):
+    """Two named actions. Reading defaults to the action, destructive choices to Cancel."""
+    dialog = Window(parent)
+    dialog.title(title)
+    dialog.transient(parent)
+    dialog.resizable(False, False)
+    frame = ttk.Frame(dialog, padding=theme.px(16))
+    frame.pack(fill="both", expand=True)
+    WrapLabel(frame, 400, text=prompt, justify="left").pack(anchor="w")
+    row = ttk.Frame(frame)
+    row.pack(anchor="e", pady=(theme.px(16), 0))
+    accepted = False
+
+    def accept():
+        nonlocal accepted
+        accepted = True
+        dialog.destroy()
+
+    cancel = ttk.Button(row, text=tr("Cancel"), command=dialog.destroy)
+    cancel.pack(side="left", padx=(0, theme.px(8)))
+    proceed = ttk.Button(row, text=action, command=accept, style="Read.TButton" if primary else "Delete.TButton")
+    proceed.pack(side="left")
+    default = proceed if primary else cancel
+    default.configure(default="active")
+    for key in ("<Return>", "<KP_Enter>"):
+        dialog.bind(key, lambda event: (event.widget if event.widget in (cancel, proceed) else default).invoke())
+    dialog.bind("<Escape>", lambda _: dialog.destroy())
+    dialog.grab_set()
+    default.focus_set()
+    dialog.wait_window()
+    return accepted
+
+
 def ask_text(parent, title, prompt, initial="", secret=False):
     """The entered text, or None when the dialog is canceled."""
     return _ask(parent, title, prompt, initial, lambda text: text, secret)

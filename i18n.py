@@ -745,19 +745,16 @@ ZH = {
     "The ZIP at {path} has different contents. Move it aside before restoring.":
         "{path} 里的 ZIP 内容不同。请先移走该文件，再还原。",
     # Reading
-    "Not saved on this computer": "还没有存到本地",
-    "This comic is not saved on this computer yet, so there is nothing to open.": "这部作品还没有存到本地，所以现在打不开。",
-    "• Download to library, on the right, downloads it from JMComic.\n"
-    "• Read online reads it from JMComic without downloading it.\n"
-    "• If you already have its ZIP, click Import ZIP…{drag}.":
-        "• 点右侧的「下载到书库」，从 JM 下载。\n• 点「在线阅读」，不下载直接看。\n• 已经有它的 ZIP 的话，点「导入 ZIP…」{drag}。",
-    ", or drag the ZIP into the window": "，或者把 ZIP 拖进窗口",
-    "Still downloading": "还在下载",
-    "{key} is still downloading. You can read it when the download has finished.": "{key} 还在下载，下载完成后就可以阅读。",
+    "Not downloaded": "尚未下载",
+    "This comic has not been downloaded to this device. Read online?": "这部作品还未下载到本地，是否在线阅读？",
+    "This comic is downloading. Read online in the meantime?": "这部作品正在下载，是否先在线阅读？",
+    "This comic is queued for download. Read online in the meantime?": "这部作品正在等待下载，是否先在线阅读？",
+    "Local file missing": "找不到本地文件",
+    "The local file could not be found. Read online?": "找不到本地文件，是否在线阅读？",
+    "This comic is only in the cloud. Read online?": "这部作品仅保存在云端，是否在线阅读？",
+    "No local file is available. Try reading online?": "本地没有可用文件，是否尝试在线阅读？",
     "Choose edition": "选择版本",
     "{number}. {edition} · {pages} pages": "{number}. {edition} · {pages} 页",
-    "ZIP not found": "找不到 ZIP",
-    "This edition's ZIP is missing; it may have been moved or deleted. Import the same ZIP again to restore it. Your reading position is kept.": "找不到这个版本的 ZIP，可能被移走或删除了。重新导入同一个 ZIP 即可恢复，阅读进度还在。",
     "No pages": "没有页面",
     "Reimport this archive to rebuild its page list.": "请重新导入这个压缩包以重建页面列表。",
     "Previous": "上一页",

@@ -36,6 +36,7 @@ from library_files import (SCREENSHOT, TRASH, chapters_of, clear_deleted, comic_
 from listing_ocr import clean_title, comparable, verify_listing_metadata
 import components
 import library_sync
+from library_panel import Selection
 import r2_library
 import r2_ui
 from r2_verify import verify_cloud
@@ -2925,11 +2926,12 @@ class Tasks:
         return dict(details=details,zip=archive,prepared=prepare_import(archive),pages=len(pages))
 
 
-    def cloud_job(self, key, label, work, done, failed=None, *, show=True):
+    def cloud_job(self, key, label, work, done, failed=None, *, show=True, save_to_device=False):
         # Several editions of the same book can be queued. Every operation keeps its own row and target.
         self.last += 1
         task = {"id": self.last, "kind": "cloud", "key": key, "title": comic_title(key), "state": "waiting",
                 "operation": label, "work": work, "done": done, "failed": failed, "target": cloud.identifier,
+                "save_to_device": save_to_device,
                 "report": None, "error": None, "screenshots only": False, "since": 0, "control": None}
         self.rows[self.last] = self.newest[("cloud",key)] = task
         self.start_next()
@@ -3895,45 +3897,68 @@ def import_zip_for(key):
     if path:
         preview.add([path],key=key)
 
-def NOT_SAVED_HELP():
-    """What to do about a comic the library only has the details of."""
-    return (tr("This comic is not saved on this computer yet, so there is nothing to open.")+"\n\n"+
-            tr("• Download to library, on the right, downloads it from JMComic.\n"
-               "• Read online reads it from JMComic without downloading it.\n"
-               "• If you already have its ZIP, click Import ZIP…{drag}.",
-               drag=tr(", or drag the ZIP into the window") if DROPS else ""))
+def library_transfer(key):
+    """An R2 save is a download too. Opening a temporary cloud reader is not."""
+    cloud_task = tasks.of(key, "cloud")
+    if cloud_task and cloud_task.get("save_to_device") and cloud_task["target"] == cloud.identifier:
+        if cloud_task["state"] in ("waiting", "running", "cancelling", "failed"):
+            return cloud_task
+    return tasks.of(key)
+
+
+def selection_for(key, editions=None):
+    editions = readable_editions(key) if editions is None else editions
+    transfer = library_transfer(key)
+    return Selection(
+        key=key, listed=bool(db.execute("SELECT 1 FROM books WHERE id=?", (key,)).fetchone()),
+        local=frozenset(row[0] for row in editions), position=editions[0][3] if editions else 0,
+        remote=frozenset(cloud.books.get(key, {}).get("editions", {})) if cloud.identifier else frozenset(),
+        connection=cloud.identifier, verified=bool(cloud.identifier and cloud.verified and cloud.store),
+        writable=cloud.writable, missing=not editions and has_edition(key),
+        transfer=transfer["state"] if transfer else "", reviews=len(ocr_reviews.get(key, (None, {}))[1]))
+
+
+def offer_online(key, confirm):
+    if confirm:
+        title, prompt = selection_for(key, []).online_prompt()
+        if not dialogs.confirm_action(root, title, prompt, tr("Read online"), primary=True):
+            return
+    read_online(key[2:])
+
 
 def readable_editions(key):
     """Local ZIPs for the reader, most recently read first."""
     rows=db.execute("SELECT hash,path,pages,position FROM editions WHERE id=? ORDER BY read_at DESC,rowid DESC",(key,))
     return [row for row in rows if library_file(library,row[1]).is_file()]
 
-def read(key=None):
-    """Read key, or the comic selected in the library, from its ZIP."""
-    key=key or current()
-    if not key or import_running:return
-    editions=readable_editions(key)
-    if not editions and cloud.books.get(key,{}).get("editions"):
-        return read_online(key[2:])
-    if not editions and not has_edition(key):
-        if tasks.state(key) in ("running","waiting"):
-            messagebox.showinfo(tr("Still downloading"),tr("{key} is still downloading. You can read it when the download has finished.",key=key),parent=root)
+def read(key=None, *, confirm_online=False):
+    """Only keyboard/double-click activation in My Library asks before going online."""
+    key = key or current()
+    if not key or import_running or switch_pending:
+        return
+    editions = readable_editions(key)
+    if not editions:
+        if readable().get(key):
+            forget_readable()
+            refresh(announce=False)
+        return offer_online(key, confirm_online)
+    idx = 1
+    if len(editions) > 1:
+        choices = []
+        for i, (digest, path, pages, position) in enumerate(editions, 1):
+            label = tr("{number}. {edition} · {pages} pages", number=i, edition=edition_label(path, digest),
+                       pages=len(json.loads(pages)))
+            if position:
+                label += " · " + tr("Continue · page {page}", page=position + 1)
+            choices.append(label)
+        idx = ask_number(root, tr("Choose edition"), "\n".join(choices), 1, len(editions), 1)
+        if not idx:
             return
-        # The details on the right offer the ways to get it, or to read it without getting it.
-        messagebox.showinfo(tr("Not saved on this computer"),NOT_SAVED_HELP(),parent=root)
-        return
-    idx=1
-    if len(editions)>1:
-        choices="\n".join(tr("{number}. {edition} · {pages} pages",number=i+1,edition=edition_label(p,h),pages=len(json.loads(pg))) for i,(h,p,pg,_) in enumerate(editions))
-        idx=ask_number(root,tr("Choose edition"),choices,1,len(editions),1)
-        if not idx:return
-    path=library_file(library,editions[idx-1][1]) if editions else None
-    if path is None or not path.is_file():
-        messagebox.showerror(tr("ZIP not found"),tr("This edition's ZIP is missing; it may have been moved or deleted. Import the same ZIP again to restore it. Your reading position is kept."),parent=root)
-        # Moved outside JMFolio: look again which comics can be read, so the list and details say so.
+    path = library_file(library, editions[idx-1][1])
+    if not path.is_file():
         forget_readable()
-        refresh()
-        return
+        refresh(announce=False)
+        return offer_online(key, confirm_online)
     fingerprint,_,names,pos=editions[idx-1]
     edition=(key,fingerprint)
     if edition in readers:
@@ -4404,7 +4429,7 @@ def receive_cloud(key, doc, *, reading=False, edition=None):
         if reading and not isinstance(error, jm_source.Cancelled) and not tasks.stopping:
             cloud_read_error(key, error)
     tasks.cloud_job(key, tr("Read from cloud") if reading else tr("Save to this device"), work, finish, failure,
-                    show=not reading)
+                    show=not reading, save_to_device=not reading)
 
 
 
@@ -8211,7 +8236,7 @@ def open_selected(_=None):
         else:
             read_online(selection[0][3:])
     elif len(selection)==1:
-        read()
+        read(confirm_online=True)
     return "break"
 
 def select_all(_=None):
@@ -8470,7 +8495,7 @@ def read_reason():
     if has_edition(current()):
         return (tr("This comic's file is no longer in the library folder.")+" "+
                 tr("Put the ZIP back, or import it again with Import ZIP…; the reading position is kept."))
-    return NOT_SAVED_HELP()
+    return tr("Read online")
 def search_reason():
     if jm_results["busy"]:
         return tr("A search is running. Wait for it to finish.")
