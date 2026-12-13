@@ -1756,7 +1756,7 @@ def current():
 def selected_keys():
     """The selected library comics; JM search results are not among them."""
     return [item for item in tree.selection() if not item.startswith("jm:")]
-def refresh(*_,announce=True):
+def refresh(*_,announce=True,notice=True):
     if online_tab():
         # The list shows comics of JMComic, which change when a search or a list is loaded, not here.
         show_jm_results()
@@ -1794,7 +1794,7 @@ def refresh(*_,announce=True):
     # A list that leaves comics out says how many of the library's it shows.
     if announce:
         say(tr("Library “{name}” · {count} comics",name=library.name,count=shown) if shown==total else
-                   tr("Library “{name}” · {shown} of {total} comics",name=library.name,shown=shown,total=total))
+                   tr("Library “{name}” · {shown} of {total} comics",name=library.name,shown=shown,total=total),notice=notice)
     detail()
     show_empty_state()
     tag_panel.fill()
@@ -2839,21 +2839,16 @@ class Tasks:
         if not destination:
             return 0
         queued=0
-        first=None
         for key in keys:
-            if readable().get(key) or self.state(key) in ("waiting","running"):
+            if readable().get(key) or self.state(key) in ("waiting","running","cancelling"):
                 continue
             task=self.new("download",key)
             task.update(destination=destination, target=cloud.identifier if destination!="local" else "")
-            first=first or task
             queued+=1
         if queued:
             self.paused=""
         self.start_next()
         show_tasks()
-        if first is not None:
-            # Whatever starts a download, its progress and its result are in the task list.
-            task_list.show(first)
         return queued
 
     def verify(self,keys,*,whole=False,local_only=False):
@@ -2865,14 +2860,12 @@ class Tasks:
             if self.library_checks is not None:
                 return 0
             self.library_checks={}
-        first=None
         queued=0
         for key in keys:
             if self.state(key,"verify") in ("waiting","running"):
                 if whole:
                     self.library_checks[key]=self.of(key,"verify")
                     self.library_checks[key]["quiet"]=True
-                    first=first or self.library_checks[key]
                 continue
             task=self.new("verify",key)
             task["local_only"]=local_only
@@ -2880,14 +2873,11 @@ class Tasks:
             task["quiet"]=whole or (self.library_checks is not None and key in self.library_checks)
             if task["quiet"]:
                 self.library_checks[key]=task
-            first=first or task
             queued+=1
         self.start_next()
         if whole:
             self.library_progress()
         show_tasks()
-        if first is not None:
-            task_list.show(first)
         return queued
 
     def library_progress(self):
@@ -2974,7 +2964,7 @@ class Tasks:
         return dict(details=details,zip=archive,prepared=prepare_import(archive),pages=len(pages))
 
 
-    def cloud_job(self, key, label, work, done, failed=None, *, show=True, save_to_device=False):
+    def cloud_job(self, key, label, work, done, failed=None, *, save_to_device=False):
         # Several editions of the same book can be queued. Every operation keeps its own row and target.
         self.last += 1
         task = {"id": self.last, "kind": "cloud", "key": key, "title": comic_title(key), "state": "waiting",
@@ -2983,8 +2973,6 @@ class Tasks:
                 "report": None, "error": None, "screenshots only": False, "since": 0, "control": None}
         self.rows[self.last] = self.newest[("cloud",key)] = task
         self.start_next()
-        if show:
-            task_list.show(task)
         show_tasks()
         return task
 
@@ -3117,7 +3105,7 @@ class Tasks:
                 task["pages"]=sum(1 for page in pages.rglob("*") if page.is_file()) if pages.is_dir() else 0
                 shutil.rmtree(folder,ignore_errors=True)
                 task["left"]=folder if folder.exists() else None
-        refresh()
+        refresh(notice=False)
         # Between two comics: a JM component that arrived meanwhile takes over from here.
         try_new_component()
         self.start_next()
@@ -3322,7 +3310,7 @@ class Tasks:
         if why is not None and (isinstance(why,jm_source.Unreachable) or why.no_response) and not self.paused:
             # The next ones would wait for the same time-out: they stay waiting until the user decides.
             self.paused=verify_reason(why)
-        refresh(announce=not task.get("quiet"))
+        refresh(announce=not task.get("quiet"),notice=False)
         if self.library_checks is not None and self.library_checks.get(key) is task:
             self.library_progress()
         try_new_component()
@@ -3340,7 +3328,7 @@ class Tasks:
         if failed:
             text+=" · "+tr("Failed: {keys}",keys=", ".join(failed[:8])+("…" if len(failed)>8 else ""))
         # Red when a download failed or the rest cannot start, yellow when some were canceled and none failed.
-        say(text,"failed" if failed or self.paused else "stopped" if cancelled else "ok")
+        say(text,"failed" if failed or self.paused else "stopped" if cancelled else "ok",notice=False)
         self.summary={"added":[],"failed":[],"cancelled":[]}
 
     def cancel(self,task):
@@ -4483,7 +4471,7 @@ def receive_cloud(key, doc, *, reading=False, edition=None):
         if reading and not isinstance(error, jm_source.Cancelled) and not tasks.stopping:
             cloud_read_error(key, error)
     tasks.cloud_job(key, tr("Read from cloud") if reading else tr("Save to this device"), work, finish, failure,
-                    show=not reading, save_to_device=not reading)
+                    save_to_device=not reading)
 
 
 
@@ -6559,6 +6547,8 @@ def update_download_panel():
     selected = tree.selection()
     if len(selected) == 1 and selected[0].startswith("jm:"):
         update_result_actions(selected[0][3:])
+    elif len(selected) > 1 and not online_tab():
+        show_multi_progress(selected)
 
 
 def download_one():
@@ -6710,17 +6700,26 @@ def show_result_detail(number):
     result_selected(number)
     update_result_actions(number)
 
-def show_multi_detail(keys):
-    multi_upload.configure(state="normal" if cloud.writable and any(readable().get(k) for k in keys) else "disabled")
+def transfer_pending(key):
+    task=library_transfer(key)
+    return bool(task and task["state"] in ("running","waiting","cancelling"))
+
+
+def show_multi_progress(keys):
     can_read=sum(1 for key in keys if readable().get(key))
-    queued=sum(1 for key in keys if tasks.state(key) in ("waiting","running"))
+    queued=sum(1 for key in keys if not readable().get(key) and transfer_pending(key))
     missing=len(keys)-can_read-queued
-    show_info(None,"")
     multi_text.set(tr("{count} comics selected",count=len(keys))+"\n\n"+
                    tr("{readable} can be read · {missing} without a ZIP · {queued} downloading or waiting",
                       readable=can_read,missing=missing,queued=queued))
     multi_download.configure(text=tr("Download the missing ones ({count})",count=missing),
                              state="normal" if missing and not (switch_pending or tasks.stopping) else "disabled")
+
+
+def show_multi_detail(keys):
+    show_info(None,"")
+    show_multi_progress(keys)
+    multi_upload.configure(state="normal" if cloud.writable and any(readable().get(k) for k in keys) else "disabled")
     multi_verify.configure(text=tr("Verify and update selected details ({count})",count=len(keys)),
                            state="disabled" if switch_pending or tasks.stopping else "normal")
     for button in (multi_export,multi_trash):
@@ -6746,13 +6745,15 @@ def download_selected():
     """Queue the selected comics that have no readable ZIP; one queue, each JM number once."""
     keys=selected_keys()
     can_read=sum(1 for key in keys if readable().get(key))
-    already=sum(1 for key in keys if not readable().get(key) and tasks.state(key) in ("waiting","running"))
+    already=sum(1 for key in keys if not readable().get(key) and transfer_pending(key))
     destination = r2_ui.destination(root, cloud.writable)
     if destination is None:
         return
     jm_keys = []
     queued = 0
     for key in keys:
+        if readable().get(key) or transfer_pending(key):
+            continue
         versions = cloud.books.get(key, {}).get("editions", {})
         if not versions:
             jm_keys.append(key)
@@ -6762,7 +6763,7 @@ def download_selected():
                 queued += 1
     queued += tasks.download(jm_keys,destination)
     say(tr("Queued {count} downloads · skipped {readable} that can be read and {queued} already queued",
-                  count=queued,readable=can_read,queued=already))
+                  count=queued,readable=can_read,queued=already),notice=False)
 
 def update_login_button():
     """The login button says whether an account is logged in, and My favorites is a tab while one is. Without
