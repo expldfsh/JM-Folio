@@ -264,9 +264,12 @@ class TagTable(ttk.Frame):
 class SelectedTags(ttk.Frame):
     """One reserved line, with a bounded, scrollable expansion for a long selection."""
 
-    def __init__(self, parent, remove):
+    def __init__(self, parent, remove, hidden=False):
         super().__init__(parent)
         self.remove = remove
+        self.hidden = hidden
+        self.placeholder = (tr("Check Hide on the right to hide books with that tag.") if hidden else
+                            tr("Click a tag name or its left box to include it."))
         self.buttons = {}
         self.labels = {}
         self.font = tkfont.nametofont("TkDefaultFont")
@@ -288,21 +291,27 @@ class SelectedTags(ttk.Frame):
             widget.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-1, "units"))
             widget.bind("<Button-5>", lambda _: self.canvas.yview_scroll(1, "units"))
 
-    def update_tags(self, selected, hidden_only):
-        self.placeholder = (tr("Uncheck Hide on the right to show those books again.") if hidden_only else
-                            tr("Click a tag name or its left box to include it."))
-        for key in self.buttons.keys() - selected.keys():
+    def update_tags(self, selected):
+        added = selected.keys() - self.buttons.keys()
+        removed = self.buttons.keys() - selected.keys()
+        if not added and not removed:
+            return
+        for key in removed:
             self.buttons.pop(key).destroy()
             del self.labels[key]
         for key, spelling in selected.items():
             if key not in self.buttons:
                 label = tag_label(key, spelling)
-                button = ttk.Button(self.canvas, text=label + " ×", style="Chip.TButton",
+                style = "Hidden.Chip.TButton" if self.hidden else "Included.Chip.TButton"
+                button = ttk.Button(self.canvas, text=label + " ×", style=style,
                                     command=lambda key=key: self.remove(key))
-                dialogs.Tooltip(button, tr("Remove “{tag}” from this filter", tag=label))
+                dialogs.Tooltip(button, tr("Unhide “{tag}”", tag=label) if self.hidden else
+                                tr("Remove “{tag}” from this filter", tag=label))
                 self.bind_wheel(button)
                 self.buttons[key] = button
                 self.labels[key] = label
+        if added:
+            self.canvas.yview_moveto(0)
         self.layout()
 
     def expand(self):
@@ -329,7 +338,8 @@ class SelectedTags(ttk.Frame):
         if self.expanded:
             self.bar.place(relx=1, y=self.line, anchor="ne", height=2 * self.line)
         x = y = 0
-        for i, (key, button) in enumerate(self.buttons.items()):
+        # The most recent choice must be visible even when the strip is collapsed.
+        for i, (key, button) in enumerate(reversed(self.buttons.items())):
             label = clip(self.labels[key], self.font, width - self.extra)
             button.configure(text=label + " ×")
             w = min(width, button.winfo_reqwidth())
@@ -349,12 +359,45 @@ class SelectedTags(ttk.Frame):
             c.yview_moveto(0)
 
 
+class TagGroup(ttk.Frame):
+    """Keep a group's count, scope, clear action and removable tags together."""
+
+    def __init__(self, parent, remove, clear, *, hidden=False):
+        super().__init__(parent)
+        self.hidden = hidden
+        self.columnconfigure(1, weight=1)
+        self.title = ttk.Label(self, font="TkHeadingFont", foreground=color("error" if hidden else "accent"))
+        self.title.grid(row=0, column=0, sticky="w")
+        note = tr("Library and JM keyword searches · Saved") if hidden else tr("Match all · This session")
+        self.note = ttk.Label(self, text=note, foreground=color("muted"))
+        self.note.grid(row=0, column=1, sticky="w", padx=px(9))
+        self.clear = ttk.Button(self, text=tr("Unhide all…") if hidden else tr("Clear included"),
+                                style="Chip.TButton", command=clear)
+        # Showing the group action after the first click must not move the table.
+        self.rowconfigure(0, minsize=self.clear.winfo_reqheight())
+        self.chips = SelectedTags(self, remove, hidden)
+        self.chips.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(px(4), 0))
+
+    def update_tags(self, tags):
+        self.title.configure(text=tr("Hidden ({count})", count=len(tags)) if self.hidden else
+                             tr("Included ({count})", count=len(tags)))
+        if tags:
+            self.clear.grid(row=0, column=2, sticky="e")
+        else:
+            self.clear.grid_remove()
+        self.chips.update_tags(tags)
+
+    def min_width(self):
+        return sum(w.winfo_reqwidth() for w in (self.title, self.note, self.clear)) + px(42)
+
+
 class TagPanel:
     """A nonmodal filter window. The catalog owns the filters and refreshes their counts."""
 
-    def __init__(self, root, library, options, matches, select, hide, clear, natural, hint):
+    def __init__(self, root, library, options, matches, select, hide, clear, clear_hidden, natural, hint):
         self.root, self.library, self.options = root, library, options
         self.matches, self.select, self.hide, self.clear = matches, select, hide, clear
+        self.clear_hidden = clear_hidden
         self.natural, self.hint = natural, hint
         self.excluded = 0
         self.window = None
@@ -385,35 +428,28 @@ class TagPanel:
 
         actions = ttk.Frame(frame)
         actions.pack(side="bottom", fill="x", pady=(px(10), 0))
-        self.clear_button = ttk.Button(actions, text=tr("Clear filter"), width=0, command=self.clear)
-        self.clear_button.pack(side="left")
-        self.hint(self.clear_button, tr("Remove all included tags. Hidden tags stay hidden."),
-                  lambda: tr("No tag is chosen."))
-        self.hidden_button = ttk.Button(actions, width=0, command=self.switch)
-        self.hidden_button.pack(side="left", padx=px(8))
         ttk.Button(actions, text=tr("Close"), width=8, command=self.close).pack(side="right")
+        self.summary = ttk.Label(actions, font="TkHeadingFont")
+        self.summary.pack(side="left")
 
-        guide = ttk.Frame(frame)
-        guide.pack(fill="x")
-        for i, (title, role, help_text) in enumerate((
-                (tr("Include"), "accent", tr("Match all selected tags until you restart.")),
-                (tr("Hide"), "error", tr("Hide from the library and JM keyword searches. Stays on.")))):
-            ttk.Label(guide, text=title, foreground=color(role), font="TkHeadingFont").grid(
-                row=i, column=0, sticky="w", padx=(0, px(10)), pady=px(2))
-            ttk.Label(guide, text=help_text).grid(row=i, column=1, sticky="w")
+        self.included = TagGroup(frame, self.select, self.clear)
+        self.included.pack(fill="x")
+        self.hint(self.included.clear, tr("Remove all included tags. Hidden tags stay hidden."))
+        self.hidden = TagGroup(frame, self.hide, self.confirm_unhide, hidden=True)
+        self.hidden.pack(fill="x", pady=(px(8), 0))
+        self.hint(self.hidden.clear, tr("Unhide all tags in this library. Keep included tags."))
 
         search = ttk.Frame(frame)
         search.pack(fill="x", pady=px(10))
+        self.only = tk.BooleanVar(master=window, value=hidden_only)
+        self.hidden_button = ttk.Checkbutton(search, text=tr("Hidden only"), variable=self.only, command=self.switch)
+        self.hidden_button.pack(side="right", padx=(px(10), 0))
         self.find = tk.StringVar(master=window)
         self.entry = ttk.Entry(search, textvariable=self.find, style="Search.TEntry")
-        self.entry.pack(fill="x", expand=True)
+        self.entry.pack(side="left", fill="x", expand=True)
         dialogs.set_placeholder(self.entry, self.find, tr("Search tags…"))
         self.clear_search = ttk.Button(search, text="×", width=2, command=self.reset_search, style="Chip.TButton")
         self.hint(self.clear_search, tr("Clear the tag search."))
-        self.summary = ttk.Label(frame, font="TkHeadingFont")
-        self.summary.pack(anchor="w")
-        self.chips = SelectedTags(frame, self.select)
-        self.chips.pack(fill="x", pady=(px(5), px(8)))
         self.table = TagTable(frame, self.options, self.select, self.hide, self.sort)
         self.table.pack(fill="both", expand=True)
         self.entry.bind("<Down>", lambda _: self.table.canvas.focus_set())
@@ -422,8 +458,9 @@ class TagPanel:
         # Measure the translated controls before showing the window. The expanded
         # tag strip must leave at least two rows even at the smallest zoom.
         window.update_idletasks()
-        min_width = max(px(380), guide.winfo_reqwidth() + px(32), actions.winfo_reqwidth() + px(46))
-        min_height = frame.winfo_reqheight() + 2 * (self.chips.line + self.table.height)
+        min_width = max(px(380), max(self.included.min_width(), self.hidden.min_width()) + px(28),
+                        actions.winfo_reqwidth() + px(46))
+        min_height = frame.winfo_reqheight() + 2 * (self.included.chips.line + self.hidden.chips.line + self.table.height)
         dialogs.fit_saved_window(window, self.root, read_settings(self.library).get("tag_window"),
                                  (px(490), px(590)), (min_width, max(px(400), min_height)))
         window.deiconify()
@@ -455,8 +492,17 @@ class TagPanel:
 
     def recolor(self):
         if self.open():
-            self.chips.layout()
+            self.included.chips.layout()
+            self.hidden.chips.layout()
             self.table.draw()
+
+    def confirm_unhide(self):
+        count = len(self.options.hidden)
+        if count and dialogs.confirm_action(
+                self.window, tr("Unhide all tags"),
+                tr("Remove all hidden tags ({count}) from this library’s settings? Included tags will stay selected.",
+                   count=count), tr("Unhide all")):
+            self.clear_hidden()
 
     def reset_search(self):
         self.find.set("")
@@ -476,6 +522,7 @@ class TagPanel:
         self.views[self.hidden_only] = (self.find.get(), c.canvasy(0), self.table.current,
                                         self.by_name, self.options.names)
         self.hidden_only = not self.hidden_only
+        self.only.set(self.hidden_only)
         if self.hidden_only in self.views:
             text, top, current, self.by_name, self.options.names = self.views.pop(self.hidden_only)
         else:
@@ -504,10 +551,9 @@ class TagPanel:
         empty = (tr("No tags match this search.") if self.find.get() else
                  tr("No hidden tags.") if self.hidden_only else tr("No tags to show."))
         self.table.set_rows(keys, empty, reset, self.hidden_only, self.by_name)
-        self.summary.configure(text=tr("Selected tags {count} · Matching books {matches}",
-                                       count=len(options.included), matches=self.matches()))
-        self.chips.update_tags(options.included, self.hidden_only)
-        self.clear_button.configure(state="normal" if options.included else "disabled")
-        self.hidden_button.configure(text=tr("All tags") if self.hidden_only else
-                                     tr("Hidden ({count})", count=len(options.hidden)))
+        self.summary.configure(text=tr("Showing {matches} · Hidden by tags {excluded}",
+                                       matches=self.matches(), excluded=self.excluded) if self.excluded else
+                               tr("Matching books {matches}", matches=self.matches()))
+        self.included.update_tags(options.included)
+        self.hidden.update_tags(options.hidden)
         self.window.title(tr("Hidden tags") if self.hidden_only else tr("Filter by tags"))

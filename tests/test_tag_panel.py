@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import tkinter as tk
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import i18n
 from library_store import read_settings, write_settings
@@ -64,6 +64,21 @@ class TagCommandTests(unittest.TestCase):
         self.assertEqual(self.options.included, {"aa": "Aa"})
         self.assertEqual(self.options.hidden, {})
 
+    def test_unhide_all_saves_once_and_keeps_the_original_state_if_saving_fails(self):
+        self.options.included["aa"] = "Aa"
+        self.options.hidden.update({"b": "B", "c": "C"})
+        self.ui["write_settings"] = Mock(side_effect=OSError("read-only"))
+        self.ui["set_hidden_tags"]({})
+        self.ui["refresh"].assert_not_called()
+        self.assertEqual(self.options.hidden, {"b": "B", "c": "C"})
+        self.ui["write_settings"] = Mock(wraps=write_settings)
+        self.ui["set_hidden_tags"]({})
+        self.ui["write_settings"].assert_called_once()
+        self.ui["refresh"].assert_called_once_with(notice=False)
+        self.assertEqual(self.options.included, {"aa": "Aa"})
+        self.assertEqual(self.options.hidden, {})
+        self.assertEqual(read_settings(self.library)["hidden_tags"], [])
+
 
 class TagWidgetTests(unittest.TestCase):
     def setUp(self):
@@ -83,7 +98,7 @@ class TagWidgetTests(unittest.TestCase):
         self.options = TagOptions({}, {}, counts, {})
         ui = tag_handlers(self.library, self.options)
         self.panel = TagPanel(self.root, self.library, self.options, lambda: 7, ui["toggle_tag"],
-                              ui["toggle_hidden"], ui["clear_tags"], str, Mock())
+                              ui["toggle_hidden"], ui["clear_tags"], lambda: ui["set_hidden_tags"]({}), str, Mock())
         self.addCleanup(theme.listeners.remove, self.panel.recolor)
         self.addCleanup(self.panel.close)
         ui["refresh"].side_effect = lambda **kw: self.panel.fill()
@@ -110,8 +125,8 @@ class TagWidgetTests(unittest.TestCase):
         self.options.counts.clear()
         self.click(name, y)
         self.assertEqual(self.options.included, {key: key.title()})
-        self.assertEqual(panel.summary.cget("text"), i18n.tr("Selected tags {count} · Matching books {matches}",
-                                                            count=1, matches=7))
+        self.assertEqual(panel.summary.cget("text"), i18n.tr("Matching books {matches}", matches=7))
+        self.assertEqual(panel.included.title.cget("text"), i18n.tr("Included ({count})", count=1))
         self.assertEqual((t.keys, c.canvasy(0), c.winfo_rooty()), (keys, top, origin))
         self.click(count, y)
         self.assertIn(key, self.options.included)
@@ -135,6 +150,55 @@ class TagWidgetTests(unittest.TestCase):
         self.assertEqual((t.keys, c.canvasy(0), c.winfo_rooty()), (keys, top, origin))
         self.assertEqual(t.current, key)
 
+    def test_persisted_tags_are_visible_and_removable_during_an_unrelated_search(self):
+        panel = self.panel
+        panel.close()
+        self.options.hidden["old"] = "Old"
+        self.options.included["tag 003"] = "Tag 003"
+        panel.fill(excluded=4)
+        panel.show()
+        panel.find.set("tag 1")
+        self.root.update()
+        self.assertFalse(panel.hidden_only)
+        self.assertNotIn("old", panel.table.keys)
+        self.assertTrue(panel.hidden.chips.buttons["old"].winfo_ismapped())
+        self.assertTrue(panel.included.chips.buttons["tag 003"].winfo_ismapped())
+        self.assertEqual(panel.hidden.title.cget("text"), i18n.tr("Hidden ({count})", count=1))
+        self.assertEqual(panel.summary.cget("text"), i18n.tr("Showing {matches} · Hidden by tags {excluded}",
+                                                            matches=7, excluded=4))
+        before = list(panel.table.keys)
+        panel.hidden.chips.buttons["old"].invoke()
+        self.root.update()
+        self.assertEqual(self.options.hidden, {})
+        self.assertEqual(read_settings(self.library)["hidden_tags"], [])
+        self.assertEqual(self.options.included, {"tag 003": "Tag 003"})
+        self.assertEqual(panel.find.get(), "tag 1")
+        self.assertEqual(panel.table.keys, before)
+        self.assertFalse(panel.hidden.clear.winfo_ismapped())
+
+    def test_clear_actions_are_scoped_and_unhide_all_requires_confirmation(self):
+        panel = self.panel
+        self.table.activate("tag 002", hide=True)
+        self.table.activate("tag 003", hide=True)
+        self.table.activate("tag 001")
+        self.root.update()
+        panel.included.clear.invoke()
+        self.root.update()
+        self.assertFalse(panel.included.clear.winfo_ismapped())
+        self.assertTrue(panel.hidden.clear.winfo_ismapped())
+        self.assertEqual(self.options.included, {})
+        self.assertEqual(read_settings(self.library)["hidden_tags"], ["Tag 002", "Tag 003"])
+        self.table.activate("tag 001")
+        panel.find.set("002")
+        with patch("tag_panel.dialogs.confirm_action", side_effect=[False, True]) as confirm:
+            panel.hidden.clear.invoke()
+            self.assertEqual(len(self.options.hidden), 2)
+            panel.hidden.clear.invoke()
+            self.assertEqual(confirm.call_count, 2)
+        self.assertEqual(read_settings(self.library)["hidden_tags"], [])
+        self.assertEqual(self.options.included, {"tag 001": "Tag 001"})
+        self.assertEqual(panel.find.get(), "002")
+
     def test_sorting_hidden_tags_does_not_reorder_the_full_list(self):
         panel, table = self.panel, self.table
         self.options.hidden.update({"tag 002": "Tag 002", "tag 006": "Tag 006"})
@@ -154,27 +218,34 @@ class TagWidgetTests(unittest.TestCase):
         self.assertEqual(table.keys, ["tag 006", "tag 002"])
 
     def test_chip_overflow_and_long_label_leave_room_to_remove_tags(self):
-        panel, chips = self.panel, self.panel.chips
+        panel, chips = self.panel, self.panel.included.chips
         self.options.included["long"] = "A very long name " * 20
         panel.fill()
         self.root.update()
         self.assertFalse(chips.more.winfo_ismapped())
         self.assertTrue(chips.buttons["long"].cget("text").endswith("… ×"))
         self.options.included.update({key: key for key in self.table.keys[:28]})
+        self.options.hidden.update({key: key for key in self.table.keys[30:58]})
         panel.fill()
         self.root.update()
         self.assertTrue(chips.more.winfo_ismapped())
-        self.assertEqual(chips.more.cget("text"), i18n.tr("{count} more", count=28))
+        self.assertTrue(chips.buttons["tag 027"].winfo_ismapped())
+        self.assertTrue(panel.hidden.chips.buttons["tag 057"].winfo_ismapped())
+        hidden_count = sum(not button.winfo_ismapped() for button in chips.buttons.values())
+        self.assertEqual(chips.more.cget("text"), i18n.tr("{count} more", count=hidden_count))
         chips.more.invoke()
+        panel.hidden.chips.more.invoke()
         width, height = panel.window.minsize()
         panel.window.geometry(f"{width}x{height}")
         self.root.update()
         self.assertTrue(chips.expanded)
+        self.assertTrue(panel.hidden.chips.expanded)
         self.assertGreaterEqual(self.canvas.winfo_height(), self.table.height)
         chips.buttons["long"].invoke()
         self.assertNotIn("long", self.options.included)
-        panel.clear_button.invoke()
+        panel.included.clear.invoke()
         self.assertFalse(chips.expanded)
+        self.assertTrue(panel.hidden.chips.expanded)
         self.assertFalse(self.options.included)
 
     def test_keyboard_theme_and_saved_bounds(self):

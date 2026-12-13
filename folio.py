@@ -1862,7 +1862,7 @@ def show_empty_state():
     elif tag_filter:
         message=(tr("Nothing in your library matches “{text}” and has all the chosen tags.",text=text) if text else
                  tr("No comic in your library has all the chosen tags."))
-        jm_hint.configure(text=tr("Clear tags"),command=clear_tags)
+        jm_hint.configure(text=tr("Clear included"),command=clear_tags)
         jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif text:
         message=tr("Nothing in your library matches “{text}”.",text=text)
@@ -5848,8 +5848,13 @@ def show_tag_row():
     for chip in tag_row.winfo_children():
         chip.destroy()
     in_library_tab=search_mode.get()=="library"
-    tags_button.configure(text=tr("Tags ({count})",count=len(tag_filter)) if tag_filter else tr("Tags"),
-                          state="normal" if in_library_tab else "disabled")
+    title=tr("Tags")
+    if in_library_tab and hidden_tags:
+        title=(tr("Tags · {included} included · {hidden} hidden",included=len(tag_filter),hidden=len(hidden_tags))
+               if tag_filter else tr("Tags · {count} hidden",count=len(hidden_tags)))
+    elif in_library_tab and tag_filter:
+        title=tr("Tags ({count})",count=len(tag_filter))
+    tags_button.configure(text=title,state="normal" if in_library_tab else "disabled")
     if not (location_filter.get() or status_filter.get() or tag_filter or hidden_tags) or not in_library_tab:
         tag_row.pack_forget()
         return
@@ -5859,16 +5864,16 @@ def show_tag_row():
             ttk.Button(tag_row,text=variable.get()+" ×",style="Chip.TButton",
                        command=lambda variable=variable:clear_column_filters(variable))
     if tag_filter:
-        ttk.Label(tag_row,text=tr("Tags:"))
+        ttk.Label(tag_row,text=tr("Include"),foreground=theme.color("accent"))
         for name,spelling in tag_filter.items():
-            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_tag(name))
+            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Included.Chip.TButton",command=lambda name=name:toggle_tag(name))
             hint(chip,tr("Remove this tag from the filter"))
-        ttk.Button(tag_row,text=tr("Clear tags"),style="Chip.TButton",command=clear_tags)
+        ttk.Button(tag_row,text=tr("Clear included"),style="Chip.TButton",command=clear_tags)
     # The hidden tags always show here, so that no comic is left out without a word.
     if hidden_tags:
-        ttk.Label(tag_row,text=tr("Hidden:"))
+        ttk.Label(tag_row,text=tr("Hidden:"),foreground=theme.color("error"))
         for name,spelling in hidden_tags.items():
-            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_hidden(name))
+            chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Hidden.Chip.TButton",command=lambda name=name:toggle_hidden(name))
             hint(chip,tr("Show the comics with this tag again"))
     if not tag_row.winfo_manager():
         tag_row.pack(fill="x",pady=(6,0))
@@ -8002,7 +8007,7 @@ view_box.bind("<<ComboboxSelected>>",choose_view)
 filter_controls=ttk.Frame(search_row)
 filter_controls.pack(side="right")
 tag_panel=TagPanel(root,library,TagOptions(tag_filter,hidden_tags,tag_counts,hidden_counts),
-                   lambda:len(sort_data),toggle_tag,toggle_hidden,clear_tags,natural,hint)
+                   lambda:len(sort_data),toggle_tag,toggle_hidden,clear_tags,lambda:set_hidden_tags({}),natural,hint)
 tags_button=ttk.Button(filter_controls,text=tr("Tags"),command=lambda:tag_panel.show(),width=0)
 tags_button.pack(side="left",padx=(12,0))
 column_controls=ttk.Frame(filter_controls)
