@@ -98,6 +98,23 @@ def variants(text):
 
 
 ZH = {
+    "Resolve editions…": "处理版本差异…",
+    "Update details…": "更新信息…",
+    "Delete…": "删除…",
+    "Edit manually": "手动编辑",
+    "Check for updates on JM": "从 JM 检查并更新",
+    "Change the title, author, tags or notes.": "修改标题、作者、标签、备注等资料。",
+    "Check details and comic files. Matching ZIPs are updated automatically.":
+        "联网核对作品资料和漫画文件，有新版时自动更新对应的 ZIP。",
+    "Refresh the cloud catalog before deleting cloud copies.": "云端未核实，请刷新云端书目后再删除云端副本。",
+    "This cloud library is read-only. Cloud copies cannot be deleted.": "云书库为只读，无法删除云端副本。",
+    "Which editions of {key} should be kept?": "{key} 的本地和云端版本不同，请选择以哪一端为准。",
+    "Use cloud editions": "以云端为准",
+    "Use local editions": "以本地为准",
+    "Download {download}. Move {remove} local versions to Recently Deleted.":
+        "下载 {download} 个版本，将本地多出的 {remove} 个版本移到最近删除。",
+    "Upload {upload}. Permanently delete {remove} cloud versions for everyone.":
+        "上传 {upload} 个版本，永久删除云端多出的 {remove} 个版本，影响所有使用此云书库的人。",
     "Saved locally; cloud upload failed: {reason}": "已保存到本地，上传云端失败：{reason}",
     "Remove local copies…": "移除本地副本…",
     "Move the local ZIPs of {key} to Recently Deleted? The cloud editions are kept.": "将 {key} 的本地 ZIP 移到最近删除？云端版本会保留。",

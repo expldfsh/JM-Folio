@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import font as tkfont, ttk
 
 import theme
-from dialogs import screen_at
+from dialogs import screen_at, wrap
 
 # Whether JMFolio draws the menus.
 OWN = sys.platform == "win32"
@@ -28,7 +28,7 @@ class Popup:
     its neighboring menus and the pointer opens the menu of the bar's entry it moves over.
     """
 
-    def __init__(self, menu, x, y, closed=None, bar=None):
+    def __init__(self, menu, x, y, closed=None, bar=None, *, descriptions=()):
         self.menu, self.closed, self.bar = menu, closed, bar
         self.rows, self.active = {}, None
         # The keys go back there when the menu closes.
@@ -61,10 +61,27 @@ class Popup:
                                 foreground=text if enabled else theme.color("disabledfg"))
                 mark.pack(side="left", padx=(6, 0))
                 parts.append(mark)
-            label = tk.Label(row, text=str(menu.entrycget(index, "label")), anchor="w", font=font, background=back,
-                             foreground=text if enabled else theme.color("disabledfg"), padx=0 if marks else 12, pady=5)
-            label.pack(side="left", fill="x", expand=True, padx=(0, 12))
+            caption = row
+            if descriptions:
+                caption = tk.Frame(row, background=back, padx=theme.px(12), pady=theme.px(8))
+                caption.pack(fill="x")
+                parts.append(caption)
+            label = tk.Label(caption, text=str(menu.entrycget(index, "label")), anchor="w",
+                             font="TkHeadingFont" if descriptions else font, background=back,
+                             foreground=theme.color("text" if enabled else "disabledfg"), padx=0,
+                             pady=theme.px(2) if descriptions else 5)
+            if descriptions:
+                label.pack(anchor="w")
+            else:
+                label.pack(side="left", padx=(0 if marks else 12, 12))
             parts.append(label)
+            if descriptions:
+                width = theme.px(300)
+                description = tk.Label(caption, text=wrap(descriptions[index], font, width), font=font, justify="left",
+                                       wraplength=width, padx=0, pady=0, background=back, foreground=theme.color("muted"))
+                description.pack(anchor="w")
+                description.idle_color = "muted"
+                parts.append(description)
             shortcut = str(menu.entrycget(index, "accelerator"))
             if shortcut:
                 keys = tk.Label(row, text=shortcut, anchor="e", font=font, background=back,
@@ -159,7 +176,7 @@ class Popup:
             for part in self.rows[each][0]:
                 part.configure(background=theme.color("selectbg" if selected else "menu"))
                 if isinstance(part, tk.Label):
-                    part.configure(foreground=theme.color("selectfg" if selected else "text"))
+                    part.configure(foreground=theme.color("selectfg" if selected else getattr(part, "idle_color", "text")))
         self.active = index
 
     def step(self, amount, start=0):
