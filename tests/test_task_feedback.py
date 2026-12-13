@@ -124,9 +124,10 @@ class QueueTests(unittest.TestCase):
         # Use the app's real queue handlers without importing the desktop or accessing a library.
         source = Path(__file__).resolve().parents[1] / "folio.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
-        names = {"Tasks", "show_tasks", "task_counts", "library_transfer", "transfer_pending",
+        names = {"Tasks", "show_tasks", "task_counts", "row_status", "cloud_task_status", "library_transfer", "transfer_pending",
                  "download_selected", "receive_cloud", "transfer_text", "failure_reason"}
-        tree.body = [n for n in tree.body if getattr(n, "name", None) in names]
+        tree.body = [n for n in tree.body if getattr(n, "name", None) in names or
+                     (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "RESULTS")]
         cls.handlers = compile(tree, str(source), "exec")
 
     def setUp(self):
@@ -172,6 +173,29 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(len(self.tasks.rows), 3)
         self.app["task_list"].show.assert_not_called()
         self.assertFalse(self.app["say"].call_args.kwargs["notice"])
+
+    def test_filtered_tasks_relist_on_category_change_but_not_percentage_ticks(self):
+        filters = {"JM1": ("Catalog only", "No file")}
+        self.app.update(filter_rows=filters, status_filter=Mock(), sort_column="added", refresh=Mock())
+        self.app["search_mode"].get.return_value = "library"
+        self.app["status_filter"].get.return_value = "Transfers"
+        self.app["tree"].exists.return_value = False
+        self.tasks.download(["JM1"], "local")
+        self.app["refresh"].assert_called_once_with(announce=False)
+        self.assertEqual(filters["JM1"][1], "Transfers")
+        self.app["tree"].exists.return_value = True
+        task = self.tasks.of("JM1")
+        task.update(report={"step": "pages", "pages": 8, "total": 10})
+        self.app["show_tasks"]()
+        self.app["tree"].set.assert_called_with("JM1", "Status", "Downloading · 80%")
+        self.assertEqual(self.app["refresh"].call_count, 1)
+        task["state"] = "failed"
+        self.app["show_tasks"]()
+        self.assertEqual(self.app["refresh"].call_count, 2)
+        self.app["status_filter"].get.return_value = "Download failed"
+        self.tasks.remove([task])
+        self.assertEqual(filters["JM1"][1], "No file")
+        self.assertEqual(self.app["refresh"].call_count, 3)
 
     def test_disk_full_is_actionable_and_localized(self):
         for lang, words in (("zh", "磁盘空间不足"), ("en", "disk space")):

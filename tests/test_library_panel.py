@@ -1,6 +1,8 @@
 """Single selection and reading paths without opening a real library or contacting JM/R2."""
 import ast
+from collections import Counter
 from dataclasses import replace
+import datetime
 import json
 from pathlib import Path
 import sqlite3
@@ -14,8 +16,10 @@ from unittest.mock import Mock, patch
 import dialogs
 import i18n
 import jm_source
-from library_files import restore, trash_comic, trash_file, trash_items
-from library_store import library_file, open_catalog
+import r2_library
+from library_files import comic_day, restore, trash_comic, trash_file, trash_items
+from library_store import SCHEMA, library_file, open_catalog
+from tags import NONE, split_tags
 import theme
 from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
 
@@ -114,6 +118,68 @@ class LayoutTests(unittest.TestCase):
         for unavailable in (replace(cloud, verified=False), replace(cloud, writable=False)):
             self.assertFalse(any("delete" in row for row in unavailable.rows()))
             self.assertTrue(unavailable.cloud_block)
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        i18n.set_language("en")
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.executescript(SCHEMA)
+        self.stamp = "2026-01-12T00:23:45.456789+00:00"
+        for key, tags in (("JM1", "A"), ("JM2", "A, B"), ("JM3", "A, Hidden"), ("JM4", "C")):
+            self.db.execute("INSERT INTO books(id,meta,added,updated) VALUES(?,?,?,?)",
+                            (key, json.dumps({"Tags": tags}), self.stamp, self.stamp))
+        self.db.execute("INSERT INTO editions(id,hash,pages,read_at) VALUES('JM1','a','[]',?)", (self.stamp,))
+
+    def test_only_the_addition_time_in_details_includes_seconds(self):
+        tree = Mock()
+        tree.selection.return_value = ("JM1",)
+        app = handlers({"detail", "local_date", "selected_keys", "current"}, db=self.db, tree=tree,
+                       datetime=datetime, result_selected=Mock(), show_panel=Mock(), set_actions=Mock(),
+                       single_panel=Mock(), book=lambda key: {}, readable_editions=lambda key: [],
+                       availability={"hashes": {}}, cloud=SimpleNamespace(books={}), tr=i18n.tr,
+                       details=Mock(), show_info=Mock())
+        app["detail"]()
+        moment = datetime.datetime.fromisoformat(self.stamp).astimezone()
+        self.assertEqual(app["details"].set.call_args.args[0].splitlines(), [
+            f"Added on {moment:%Y-%m-%d %H:%M:%S}", f"Details last changed on {moment:%Y-%m-%d}",
+            f"Last read on {moment:%Y-%m-%d}"])
+
+    def test_filters_count_alternatives_and_never_include_hidden_books(self):
+        tree = Mock()
+        tree.get_children.side_effect = lambda: tuple(app["sort_data"])
+        tree.selection.return_value = ()
+        query, location, status = Mock(), Mock(), Mock()
+        query.get.return_value = location.get.return_value = status.get.return_value = ""
+        cloud = SimpleNamespace(identifier="r2", verified=True, books={
+            "JM4": {"editions": {"b": {}}}, "JM5": {"editions": {"c": {}}, "meta": {"Tags": "A"}}})
+        app = handlers({"refresh", "selected_keys", "column_counts", "cloud_location", "row_status"},
+                       tree=tree, query=query, online_tab=lambda: False, db=self.db, cloud=cloud, json=json,
+                       r2_library=r2_library, availability={"hashes": {"JM1": {"a"}}}, readable=lambda: {"JM1": True},
+                       tasks=Mock(), cloud_task_status=lambda key: "", location_filter=location, status_filter=status,
+                       filter_rows={}, Counter=Counter, tr=i18n.tr, split_tags=split_tags, NO_TAGS=NONE,
+                       hidden_tags={"hidden": "Hidden"}, tag_filter={}, tag_counts={}, hidden_counts={},
+                       sort_data={}, comic_day=comic_day, sort_catalog=Mock(), list_boxes=Mock(),
+                       detail=Mock(), show_empty_state=Mock(), tag_panel=Mock())
+        app["refresh"](announce=False)
+        self.assertEqual(app["column_counts"](location), {"Local only": 1, "Cloud only": 2, "Catalog only": 1})
+        location.get.return_value = "Cloud only"
+        app["tag_filter"]["a"] = "A"
+        app["refresh"](announce=False)
+        self.assertEqual(tree.get_children(), ("JM5",))
+        self.assertEqual(app["column_counts"](status), {"Ready": 1})
+        self.assertEqual(app["tag_counts"], {"a": ["A", 1]})
+        status.get.return_value = "Ready"
+        query.get.return_value = "JM1"
+        app["refresh"](announce=False)
+        self.assertFalse(tree.get_children())
+        self.assertEqual(app["column_counts"](location), {"Cloud only": 0, "Local only": 1})
+        query.get.return_value = ""
+        cloud.verified = False
+        location.get.return_value = status.get.return_value = ""
+        app["refresh"](announce=False)
+        self.assertEqual(app["column_counts"](location), {"Local · cloud unverified": 1, "Cloud unverified": 2})
 
 
 class DeletionTests(unittest.TestCase):
@@ -240,6 +306,19 @@ class PanelWidgetTests(unittest.TestCase):
             timeout = self.root.after(1500, lambda: self.root.grab_current().destroy())
             self.assertEqual(dialogs.confirm_action(self.root, "Title", "Body", "Action", primary=primary), expected)
             self.root.after_cancel(timeout)
+
+    def test_all_locations_clears_only_location_in_a_real_tk_menu(self):
+        menu = tk.Menu(self.root, tearoff=False)
+        location, status = tk.StringVar(self.root), tk.StringVar(self.root, "Ready")
+        app = handlers({"show_column_filter", "column_counts", "clear_column_filters"}, filter_menu=menu,
+                       location_filter=location, status_filter=status, Counter=Counter, tr=i18n.tr, menus=Mock(),
+                       filter_rows={"JM1": ("Local only", "Ready")}, apply_column_filters=Mock())
+        app["show_column_filter"](self.root, location)
+        menu.invoke("Local only")
+        self.assertEqual(location.get(), "Local only")
+        menu.invoke("All locations")
+        self.assertEqual((location.get(), status.get()), ("", "Ready"))
+        self.assertEqual(app["apply_column_filters"].call_count, 2)
 
     def panel(self):
         actions = {name: Mock() for name in ("read", "download", "save", "import", "upload", "compare", "comments",
