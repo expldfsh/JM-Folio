@@ -45,7 +45,8 @@ import menus
 import theme
 import task_feedback
 import updater
-from tags import NONE as NO_TAGS, split_tags, tag_key, tag_spans
+from tags import NONE as NO_TAGS, TagOptions, split_tags, tag_key, tag_spans
+from tag_panel import TagPanel, tag_label
 
 # The JM interface, from the newest working component in the program folder or the copy built in.
 # The startup check and online reading use the same JM session.
@@ -1855,7 +1856,7 @@ def show_empty_state():
     elif hidden_counts:
         # Comics are there, but every one that would be listed has a hidden tag.
         message=tr("Every comic that would be listed here has a hidden tag.")
-        jm_hint.configure(text=tr("Hidden tags…"),command=tag_panel.show)
+        jm_hint.configure(text=tr("Hidden tags…"),command=lambda:tag_panel.show(hidden_only=True))
         jm_hint.place(in_=list_area(),relx=0.5,rely=0.55,anchor="center")
     elif text:
         message=tr("Nothing in your library matches “{text}”.",text=text)
@@ -5750,35 +5751,36 @@ def set_search_mode():
         show_favorites()
     search_box.focus_set()
 
-def tag_label(name,spelling=""):
-    return tr("(no tags)") if name==NO_TAGS else spelling or name
-
-def toggle_tag(name):
-    """Add a tag to the library's filter, or take it out. NO_TAGS chooses the comics without tags. A hidden tag
-    that is chosen is shown again: its comics are the ones wanted."""
+def toggle_tag(name,spelling=""):
+    """Include a tag for this session. Only an explicit unhide may lift a saved exclusion."""
+    if name in hidden_tags:
+        return
     if name in tag_filter:
         del tag_filter[name]
     else:
-        tag_filter[name]=hidden_tags.get(name) or tag_counts.get(name,[name])[0]
-        if name in hidden_tags:
-            del hidden_tags[name]
-            save_hidden_tags()
+        tag_filter[name]=spelling or tag_counts.get(name,[name])[0]
     show_tag_row()
-    refresh()
+    refresh(notice=False)
 
 def toggle_hidden(name,spelling=""):
-    """Hide the comics with a tag, or show them again. A tag that is hidden is no longer chosen. The comics
-    without tags cannot be hidden."""
+    """Save the new exclusion list before changing the on-screen filters."""
     if name==NO_TAGS:
         return
+    changed=hidden_tags.copy()
     if name in hidden_tags:
-        del hidden_tags[name]
+        del changed[name]
     else:
-        hidden_tags[name]=spelling or tag_filter.get(name) or tag_counts.get(name,[name])[0]
-        tag_filter.pop(name,None)
-    save_hidden_tags()
+        changed[name]=spelling or tag_filter.get(name) or tag_counts.get(name,[name])[0]
+    try:
+        write_settings(library,{**read_settings(library),HIDDEN_SETTING:list(changed.values())})
+    except OSError as error:
+        say(tr("Could not save the hidden tags: {error}",error=error),"failed")
+        return
+    hidden_tags.clear()
+    hidden_tags.update(changed)
+    tag_filter.pop(name,None)
     show_tag_row()
-    refresh()
+    refresh(notice=False)
 
 def search_exclusions():
     """The hidden tags as a search of JMComic can leave them out, "-tag" after the words. A tag with a space in it,
@@ -5786,17 +5788,10 @@ def search_exclusions():
     return [spelling for spelling in hidden_tags.values()
             if spelling and not any(character.isspace() for character in spelling) and spelling[0] not in "+-"]
 
-def save_hidden_tags():
-    """Keep the hidden tags in the library for the next start."""
-    try:
-        write_settings(library,{**read_settings(library),HIDDEN_SETTING:list(hidden_tags.values())})
-    except OSError as error:
-        say(tr("Could not save the hidden tags: {error}",error=error),"failed")
-
 def clear_tags():
     tag_filter.clear()
     show_tag_row()
-    refresh()
+    refresh(notice=False)
 
 def apply_column_filters():
     show_tag_row()
@@ -5882,128 +5877,6 @@ def flow_tags(_=None):
         line=max(line,high)
     if int(tag_row.cget("height"))!=y+line:
         tag_row.configure(height=y+line)
-
-class TagPanel:
-    """The library's tags, each with its number of comics; a click on one filters the list by it.
-
-    A small window that stays open beside the list. The numbers follow the search box and the tags
-    already chosen: they say how many comics would remain with that tag chosen as well. A tag no listed
-    comic has is left out, unless it is one of the chosen."""
-
-    def __init__(self):
-        self.window=None
-        self.by_name=False
-
-    def open(self):
-        return self.window is not None and self.window.winfo_exists()
-
-    def show(self):
-        if self.open():
-            self.window.lift()
-            self.window.focus_set()
-            return
-        # In the middle of the screen, as every window of JMFolio (see dialogs.Window).
-        window=self.window=dialogs.Window(root)
-        window.title(tr("Tags"))
-        window.transient(root)
-        window.geometry(f"{theme.px(380)}x{theme.px(460)}")
-        window.minsize(theme.px(300),theme.px(280))
-        frame=ttk.Frame(window,padding=12); frame.pack(fill="both",expand=True)
-        WrapLabel(frame,350,text=tr("Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all."),
-                  justify="left").pack(anchor="w")
-        WrapLabel(frame,350,text=tr("Tick Hide to leave out every comic that has the tag, in your library and in searches on JMComic. "
-                                    "Hidden tags stay hidden after a restart."),
-                  justify="left").pack(anchor="w",pady=(4,0))
-        row=ttk.Frame(frame); row.pack(fill="x",pady=(8,6))
-        ttk.Label(row,text=tr("Find a tag:")).pack(side="left",padx=(0,6))
-        self.find=tk.StringVar(master=window)
-        entry=ttk.Entry(row,textvariable=self.find); entry.pack(side="left",fill="x",expand=True)
-        actions=ttk.Frame(frame); actions.pack(side="bottom",fill="x",pady=(8,0))
-        self.clear_button=ttk.Button(actions,text=tr("Clear"),command=clear_tags)
-        hint(self.clear_button,why=lambda:tr("No tag is chosen."))
-        self.clear_button.pack(side="left")
-        ttk.Button(actions,text=tr("Close"),command=self.close).pack(side="right")
-        table=self.table=ttk.Treeview(frame,columns=("check","tag","count","hide"),show="headings",selectmode="browse")
-        bar=ttk.Scrollbar(frame,command=table.yview); bar.pack(side="right",fill="y"); table.configure(yscrollcommand=bar.set)
-        table.column("check",width=theme.px(34),minwidth=theme.px(34),stretch=False,anchor="center")
-        table.column("tag",width=theme.px(160),minwidth=theme.px(80))
-        table.column("count",width=theme.px(70),minwidth=theme.px(50),stretch=False,anchor="e")
-        table.column("hide",width=theme.px(56),minwidth=theme.px(44),stretch=False,anchor="center")
-        table.heading("tag",command=lambda:self.sort(True))
-        table.heading("count",command=lambda:self.sort(False))
-        table.heading("hide",text=tr("Hide"))
-        # A hidden tag is listed in the quiet color, with the comics it keeps out.
-        table.tag_configure("hidden",foreground=theme.color("muted"))
-        table.pack(fill="both",expand=True)
-        table.bind("<ButtonRelease-1>",self.clicked)
-        for key_event in ("<space>","<Return>"):
-            table.bind(key_event,self.pressed)
-        self.find.trace_add("write",lambda *_:self.fill())
-        window.bind("<Escape>",lambda _:self.close())
-        window.protocol("WM_DELETE_WINDOW",self.close)
-        self.fill()
-        entry.focus_set()
-
-    def close(self):
-        if self.open():
-            self.window.destroy()
-        self.window=None
-
-    def sort(self,by_name):
-        self.by_name=by_name
-        self.fill()
-
-    def rows(self):
-        """(key, label, comics) for the tags to list, in the chosen order; the comics without tags, then the hidden
-        tags, last. A hidden tag counts the comics it keeps out of the list."""
-        rows=[(name,tag_label(name,spelling),count) for name,(spelling,count) in tag_counts.items()]
-        # A chosen tag that no listed comic has stays, so that it can be taken out here too.
-        rows+=[(name,tag_label(name,spelling),0) for name,spelling in tag_filter.items() if name not in tag_counts]
-        rows+=[(name,tag_label(name,spelling),hidden_counts.get(name,0)) for name,spelling in hidden_tags.items()
-               if name not in tag_counts]
-        wanted=tag_key(self.find.get())
-        if wanted:
-            rows=[row for row in rows if wanted in row[0] or wanted in tag_key(row[1])]
-        return sorted(rows,key=lambda row:(row[0] in hidden_tags,row[0]==NO_TAGS,0 if self.by_name else -row[2],natural(row[0])))
-
-    def fill(self):
-        if not self.open():
-            return
-        table=self.table
-        table.tag_configure("hidden",foreground=theme.color("muted"))
-        top,chosen=table.yview()[0],table.selection()
-        table.delete(*table.get_children())
-        for name,label,count in self.rows():
-            hidden=name in hidden_tags
-            # The comics without tags cannot be hidden: their row has no box there.
-            hide="" if name==NO_TAGS else CHECKED if hidden else UNCHECKED
-            table.insert("","end",iid="t:"+name,values=(CHECKED if name in tag_filter else UNCHECKED,label,count,hide),
-                         tags=("hidden",) if hidden else ())
-        if chosen and table.exists(chosen[0]):
-            table.selection_set(chosen[0])
-            table.focus(chosen[0])
-        table.yview_moveto(top)
-        table.heading("tag",text=tr("Tag")+(" ▲" if self.by_name else ""))
-        table.heading("count",text=tr("Comics")+("" if self.by_name else " ▼"))
-        self.clear_button.configure(state="normal" if tag_filter else "disabled")
-
-    def clicked(self,event):
-        """A click in the Hide column hides the tag's comics or shows them again; anywhere else on the row, it
-        chooses the tag or takes it out of the filter."""
-        row=self.table.identify_row(event.y)
-        if row and self.table.identify_region(event.x,event.y)=="cell":
-            if self.table.column(self.table.identify_column(event.x),"id")=="hide":
-                toggle_hidden(row[2:])
-            else:
-                toggle_tag(row[2:])
-
-    def pressed(self,_=None):
-        chosen=self.table.selection()
-        if chosen:
-            toggle_tag(chosen[0][2:])
-        return "break"
-
-tag_panel=TagPanel()
 
 def show_checkboxes():
     """The list's column of boxes is there while Multi-select is on, in the library."""
@@ -7893,7 +7766,6 @@ def button_help(text):
         tr("Exit full screen"): tr("Go back to a window. Shortcut: Esc or F11."),
         tr("Downloading…"): tr("This comic is being downloaded into your library."),
         tr("In library"): tr("This comic is in your library now."),
-        tr("Clear"): tr("Take out every chosen tag."),
         tr("Log in"): tr("Send the account name and the password to JMComic."),
         tr("Test connection"): tr("Run the test now."),
         tr("Test this comic's connection"): tr("Run the test now, with this comic's pictures."),
@@ -8119,6 +7991,8 @@ ttk.Label(order_controls,text=tr("View:")).pack(side="right",padx=(12,4))
 view_box.bind("<<ComboboxSelected>>",choose_view)
 filter_controls=ttk.Frame(search_row)
 filter_controls.pack(side="right")
+tag_panel=TagPanel(root,library,TagOptions(tag_filter,hidden_tags,tag_counts,hidden_counts),
+                   lambda:len(sort_data),toggle_tag,toggle_hidden,clear_tags,natural,hint)
 tags_button=ttk.Button(filter_controls,text=tr("Tags"),command=lambda:tag_panel.show(),width=0)
 tags_button.pack(side="left",padx=(12,0))
 column_controls=ttk.Frame(filter_controls)
@@ -8757,6 +8631,7 @@ def remember_window():
     if SELF_TEST or SELF_TEST_CHILD:
         return
     task_list.remember()
+    tag_panel.remember()
     try:
         if root.state()=="withdrawn":
             return

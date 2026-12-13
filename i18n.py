@@ -397,18 +397,41 @@ ZH = {
     "(no tags)": "（无标签）",
     "Tag": "标签",
     "Comics": "作品数",
-    "Clear": "清除",
     "Clear tags": "清除标签",
-    "Find a tag:": "查找标签：",
+    "Filter by tags": "标签筛选",
+    "Include": "包含",
+    "Show books with all selected tags.": "只显示同时包含所有已选标签的作品。",
+    "Hide books with this tag, even after restarting.": "隐藏带该标签的作品，重启后仍然生效。",
+    "Search tags…": "搜索标签…",
+    "Clear the tag search.": "清空标签搜索框。",
+    "Selected tags {count} · Matching books {matches}": "已选 {count} 个标签 · 匹配 {matches} 部作品",
+    "Click a tag name or its left box to include it.": "点击标签名或左侧方框即可筛选。",
+    "Clear filter": "清除筛选",
+    "Remove all included tags. Hidden tags stay hidden.": "清除已选标签，保留屏蔽设置。",
+    "Hidden tags": "已屏蔽的标签",
+    "Hidden ({count})": "已屏蔽 ({count})",
+    "All tags": "全部标签",
+    "No hidden tags.": "还没有屏蔽的标签。",
+    "No tags match this search.": "没有找到匹配的标签。",
+    "No tags to show.": "暂无可显示的标签。",
+    "{count} more": "还有 {count} 个",
+    "Collapse": "收起",
+    "Sort by tag name.": "按标签名排序。",
+    "Sort by the current number of matching books.": "按当前匹配的作品数从多到少重新排序。",
+    "Books excluded by this tag.": "因屏蔽此标签而隐藏的作品数。",
+    "Books that match the current filters and also have this tag.": "符合当前筛选条件且带此标签的作品数。",
+    "Books without tags cannot be hidden here.": "不能屏蔽「无标签」。",
+    "Unhide “{tag}”": "解除对「{tag}」的屏蔽",
+    "Hide “{tag}” in the library and supported JM keyword searches. This setting is saved.":
+        "在书库和支持排除该标签的 JM 关键词搜索中屏蔽「{tag}」。此设置会保留。",
+    "Uncheck Hide before including “{tag}”.": "要筛选「{tag}」，请先取消勾选右侧的「屏蔽」。",
+    "Remove “{tag}” from this filter": "移除筛选条件「{tag}」",
+    "Include “{tag}” in this filter": "筛选带有「{tag}」的作品",
     "Remove this tag from the filter": "不再按这个标签筛选",
     "Show only the comics that have the tags you choose, or hide the comics with tags you do not want.":
         "只显示带有所选标签的作品，或者屏蔽带有不想看的标签的作品。",
     "Tags filter your library. A search on JMComic also leaves out the comics with hidden tags.":
         "标签筛选的是本地书库。在 JM 搜索时，带屏蔽标签的作品也会被排除。",
-    "Click a tag to show only the comics that have it. With several tags chosen, a comic must have them all.":
-        "点一个标签，只显示带这个标签的作品。选了多个标签时，作品要同时带有它们。",
-    "Tick Hide to leave out every comic that has the tag, in your library and in searches on JMComic. Hidden tags stay hidden after a restart.":
-        "勾选「屏蔽」，书库里和 JM 搜索结果里带这个标签的作品都不显示。屏蔽的标签在重新打开 JMFolio 后仍然有效。",
     "Hide": "屏蔽",
     "Hidden:": "已屏蔽：",
     "Show the comics with this tag again": "取消屏蔽，重新显示带这个标签的作品",
@@ -1240,8 +1263,6 @@ ZH = {
         "这部作品正在下载到书库。",
     "This comic is in your library now.":
         "这部作品已经在书库里了。",
-    "Take out every chosen tag.":
-        "去掉所有已选的标签。",
     "No tag is chosen.":
         "还没有选标签。",
     "Send the account name and the password to JMComic.":

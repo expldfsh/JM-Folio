@@ -1,0 +1,459 @@
+"""Live library tag filters. Only explicit searches and sorts change the order of the tag list."""
+import tkinter as tk
+from tkinter import font as tkfont, ttk
+
+import dialogs
+import theme
+from card_view import clip
+from i18n import tr
+from library_store import read_settings, write_settings
+from tags import NONE
+from theme import color, px
+
+
+def tag_label(key, spelling=""):
+    return tr("(no tags)") if key == NONE else spelling or key
+
+
+class RowTip(dialogs.Tooltip):
+    def place(self):
+        return self.widget.winfo_pointerx() + 12, self.widget.winfo_pointery() + 18
+
+
+class TagTable(ttk.Frame):
+    """Paint only the visible rows. Focus, inclusion and hiding are three distinct states."""
+
+    def __init__(self, parent, options, select, hide, sort):
+        super().__init__(parent)
+        self.options, self.select, self.hide = options, select, hide
+        self.font = tkfont.nametofont("TkDefaultFont")
+        self.bold = self.font.copy()
+        self.bold.configure(weight="bold")
+        self.height = max(px(34), self.bold.metrics("linespace") + px(10))
+        self.keys = []
+        self.current = self.hover = self.pressed = None
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure(1, weight=1)
+        self.headings = []
+        for i, (text, role) in enumerate(((tr("Include"), "accent"), (tr("Tag"), "text"),
+                                         (tr("Comics"), "text"), (tr("Hide"), "error"))):
+            label = tk.Label(self, text=text, font=self.bold, background=color("lighter"), foreground=color(role),
+                             padx=px(8), pady=px(7), anchor="w" if i == 1 else "center")
+            label.grid(row=0, column=i, sticky="nsew")
+            self.headings.append(label)
+            if i != 1:
+                width = self.bold.measure(text + (" ▼" if i == 2 else "")) + px(24)
+                self.columnconfigure(i, minsize=max(px(64), width))
+            if i in (1, 2):
+                label.configure(cursor="hand2", takefocus=True, highlightthickness=1,
+                                highlightcolor=color("focus"), highlightbackground=color("lighter"))
+                for key in ("<Button-1>", "<Return>", "<space>"):
+                    label.bind(key, lambda _, by_name=i == 1: sort(by_name))
+        dialogs.Tooltip(self.headings[1], tr("Sort by tag name."))
+        dialogs.Tooltip(self.headings[2], tr("Sort by the current number of matching books."))
+        self.canvas = c = tk.Canvas(self, width=1, height=1, highlightthickness=0, borderwidth=0,
+                                    background=color("window"), takefocus=True, yscrollincrement=1)
+        c.grid(row=1, column=0, columnspan=4, sticky="nsew")
+        self.bar = ttk.Scrollbar(self, command=c.yview)
+        self.bar.grid(row=1, column=4, sticky="ns")
+        c.configure(yscrollcommand=self.scrolled)
+        self.tip = RowTip(c, self.help)
+        c.bind("<Configure>", self.layout)
+        c.bind("<Motion>", self.motion)
+        c.bind("<Leave>", self.leave, add="+")
+        c.bind("<ButtonPress-1>", self.press, add="+")
+        c.bind("<ButtonRelease-1>", self.release)
+        c.bind("<FocusIn>", self.draw)
+        c.bind("<FocusOut>", self.draw)
+        c.bind("<MouseWheel>", self.wheel)
+        if tk.TkVersion >= 9:
+            c.bind("<TouchpadScroll>", self.touchpad)
+        elif c.tk.call("tk", "windowingsystem") == "x11":
+            c.bind("<Button-4>", lambda _: self.scroll(-3 * self.height))
+            c.bind("<Button-5>", lambda _: self.scroll(3 * self.height))
+        for key in ("Up", "Down", "Home", "End", "Prior", "Next"):
+            c.bind(f"<{key}>", self.move)
+        for key in ("<space>", "<Return>"):
+            c.bind(key, lambda _: self.activate(self.current))
+        c.bind("<Shift-space>", lambda _: self.activate(self.current, hide=True))
+
+    def set_rows(self, keys, empty_text, reset=False):
+        self.empty_text = empty_text
+        if reset or self.current not in keys:
+            self.current = keys[0] if keys else None
+        if reset or keys != self.keys:
+            self.leave()
+            self.keys = keys
+            self.layout()
+            if reset:
+                self.canvas.yview_moveto(0)
+        self.draw()
+
+    def layout(self, _=None):
+        self.canvas.configure(scrollregion=(0, 0, self.canvas.winfo_width(), len(self.keys) * self.height))
+        self.draw()
+
+    def scrolled(self, first, last):
+        self.bar.set(first, last)
+        self.leave()
+        self.draw()
+
+    def scroll(self, pixels):
+        self.canvas.yview_scroll(pixels, "units")
+        return "break"
+
+    def wheel(self, event):
+        mac = tk.TkVersion < 9 and self.tk.call("tk", "windowingsystem") == "aqua"
+        return self.scroll(round(-event.delta * self.height * (1 if mac else 3 / 120)))
+
+    def touchpad(self, event):
+        _, dy = self.tk.splitlist(self.tk.call("tk::PreciseScrollDeltas", event.delta))
+        return self.scroll(round(-float(dy) * float(self.tk.call("tk", "scaling")) * 0.75))
+
+    def cell(self, event):
+        index = int(self.canvas.canvasy(event.y) // self.height)
+        if not 0 <= index < len(self.keys) or not 0 <= event.x < self.canvas.winfo_width():
+            return None
+        column = "hide" if event.x >= self.headings[3].winfo_x() else (
+            "count" if event.x >= self.headings[2].winfo_x() else "include")
+        return self.keys[index], column
+
+    def motion(self, event):
+        cell = self.cell(event)
+        if cell == self.hover:
+            return
+        self.hover = cell
+        self.tip.schedule()
+        self.canvas.configure(cursor="hand2" if cell and self.enabled(*cell) else "")
+        self.draw()
+
+    def leave(self, _=None):
+        self.tip.hide()
+        if self.hover is not None:
+            self.hover = None
+            self.canvas.configure(cursor="")
+            self.draw()
+
+    def enabled(self, key, column):
+        return key != NONE if column == "hide" else column == "include" and key not in self.options.hidden
+
+    def help(self):
+        if not self.hover:
+            return ""
+        key, column = self.hover
+        hidden = key in self.options.hidden
+        label = tag_label(key, self.options.names[key])
+        if column == "count":
+            return (tr("Books excluded by this tag.") if hidden else
+                    tr("Books that match the current filters and also have this tag."))
+        if column == "hide":
+            if key == NONE:
+                return tr("Books without tags cannot be hidden here.")
+            return (tr("Unhide “{tag}”", tag=label) if hidden else
+                    tr("Hide “{tag}” in the library and supported JM keyword searches. This setting is saved.", tag=label))
+        if hidden:
+            return tr("Uncheck Hide before including “{tag}”.", tag=label)
+        return (tr("Remove “{tag}” from this filter", tag=label) if key in self.options.included else
+                tr("Include “{tag}” in this filter", tag=label))
+
+    def press(self, event):
+        self.pressed = self.cell(event)
+        if self.pressed:
+            self.current = self.pressed[0]
+            self.canvas.focus_set()
+            self.draw()
+
+    def release(self, event):
+        cell, self.pressed = self.pressed, None
+        if cell and cell == self.cell(event):
+            self.hover = cell
+            if self.enabled(*cell):
+                self.activate(cell[0], cell[1] == "hide")
+            else:
+                self.tip.schedule()
+
+    def activate(self, key, hide=False):
+        if key is not None and self.enabled(key, "hide" if hide else "include"):
+            self.tip.hide()
+            (self.hide if hide else self.select)(key, self.options.names[key])
+        return "break"
+
+    def move(self, event):
+        if self.keys:
+            c, h = self.canvas, self.height
+            page = max(1, c.winfo_height() // h)
+            step = {"Up": -1, "Down": 1, "Home": -len(self.keys), "End": len(self.keys),
+                    "Prior": -page, "Next": page}[event.keysym]
+            index = max(0, min(len(self.keys) - 1, self.keys.index(self.current) + step))
+            self.current = self.keys[index]
+            top = c.canvasy(0)
+            if index * h < top:
+                c.yview_moveto(index / len(self.keys))
+            elif (index + 1) * h > top + c.winfo_height():
+                c.yview_moveto(((index + 1) * h - c.winfo_height()) / (len(self.keys) * h))
+            self.draw()
+        return "break"
+
+    def checkbox(self, x, y, role):
+        r = px(7)
+        self.canvas.create_rectangle(x - r, y - r, x + r, y + r, outline=color(role or "muted"),
+                                     fill=color(role) if role else "")
+        if role:
+            self.canvas.create_line(x - .6*r, y, x - .15*r, y + .45*r, x + .65*r, y - .5*r,
+                                    fill=color("window"), width=px(2), joinstyle="round")
+
+    def draw(self, _=None):
+        c, h = self.canvas, self.height
+        c.delete("all")
+        width = c.winfo_width()
+        if not self.keys:
+            c.create_text(width // 2, c.winfo_height() // 2, text=getattr(self, "empty_text", ""),
+                          font=self.font, fill=color("muted"))
+            return
+        first = max(0, int(c.canvasy(0) // h))
+        last = min(len(self.keys), int(c.canvasy(c.winfo_height()) // h) + 1)
+        left, count_x, right = (label.winfo_x() for label in self.headings[1:])
+        focused = c.focus_get() is c
+        for index in range(first, last):
+            key = self.keys[index]
+            top, y = index * h, index * h + h // 2
+            selected, hidden = key in self.options.included, key in self.options.hidden
+            count = self.options.count(key)
+            if self.hover and self.hover[0] == key:
+                c.create_rectangle(0, top, width, top + h, outline="", fill=color("lighter"))
+            if focused and self.current == key:
+                c.create_rectangle(1, top + 1, width - 1, top + h - 1, outline=color("focus"))
+            if not hidden:
+                self.checkbox(left // 2, y, "accent" if selected else None)
+            if key != NONE:
+                self.checkbox((right + width) // 2, y, "error" if hidden else None)
+            font = self.bold if selected else self.font
+            label = clip(tag_label(key, self.options.names[key]), font, count_x - left - px(12))
+            role = "accent" if selected else "muted" if hidden or not count else "text"
+            c.create_text(left + px(8), y, anchor="w", text=label, font=font, fill=color(role))
+            c.create_text(right - px(15), y, anchor="e", text=str(count), font=self.font, fill=color(role))
+
+
+class SelectedTags(ttk.Frame):
+    """One reserved line, with a bounded, scrollable expansion for a long selection."""
+
+    def __init__(self, parent, remove):
+        super().__init__(parent)
+        self.remove = remove
+        self.buttons = {}
+        self.expanded = False
+        self.more = ttk.Button(self, command=self.expand, style="Chip.TButton")
+        self.line = self.more.winfo_reqheight() + px(4)
+        self.canvas = tk.Canvas(self, width=1, height=self.line, background=color("frame"),
+                                highlightthickness=0, borderwidth=0, yscrollincrement=self.line)
+        self.bar = ttk.Scrollbar(self, command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.bar.set)
+        self.canvas.pack(fill="both", expand=True)
+        self.bind("<Configure>", self.layout)
+
+    def update_tags(self, selected):
+        for key in self.buttons.keys() - selected.keys():
+            self.buttons.pop(key).destroy()
+        for key, spelling in selected.items():
+            if key not in self.buttons:
+                label = tag_label(key, spelling)
+                button = ttk.Button(self.canvas, text=label + " ×", style="Chip.TButton",
+                                    command=lambda key=key: self.remove(key))
+                dialogs.Tooltip(button, tr("Remove “{tag}” from this filter", tag=label))
+                self.buttons[key] = button
+        self.layout()
+
+    def expand(self):
+        self.expanded = not self.expanded
+        self.layout()
+
+    def layout(self, _=None):
+        width = self.winfo_width()
+        if width <= 1:
+            return
+        c, gap = self.canvas, px(5)
+        c.delete("all")
+        self.bar.place_forget()
+        self.more.place_forget()
+        overflow = sum(b.winfo_reqwidth() + gap for b in self.buttons.values()) > width + gap
+        if not overflow:
+            self.expanded = False
+        if overflow:
+            self.more.configure(text=tr("Collapse") if self.expanded else tr("{count} more", count=len(self.buttons)))
+            self.more.place(relx=1, y=0, anchor="ne")
+            width -= self.more.winfo_reqwidth() + gap
+        if self.expanded:
+            self.bar.place(relx=1, y=self.line, anchor="ne", height=2*self.line)
+        x = y = 0
+        for i, button in enumerate(self.buttons.values()):
+            w = min(width, button.winfo_reqwidth())
+            if x and x + w > width:
+                if not self.expanded:
+                    self.more.configure(text=tr("{count} more", count=len(self.buttons) - i))
+                    break
+                x, y = 0, y + self.line
+            c.create_window(x, y, anchor="nw", window=button, width=w)
+            x += w + gap
+        if not self.buttons:
+            c.create_text(0, self.line // 2, anchor="w", text=tr("Click a tag name or its left box to include it."),
+                          fill=color("muted"), font="TkDefaultFont")
+        height = 3*self.line if self.expanded else self.line
+        c.configure(height=height, scrollregion=(0, 0, width, max(height, y + self.line)))
+        if not self.expanded:
+            c.yview_moveto(0)
+
+
+class TagPanel:
+    """A nonmodal filter window. The catalog owns the filters and refreshes their counts."""
+
+    def __init__(self, root, library, options, matches, select, hide, clear, natural, hint):
+        self.root, self.library, self.options = root, library, options
+        self.matches, self.select, self.hide, self.clear = matches, select, hide, clear
+        self.natural, self.hint = natural, hint
+        self.window = None
+        self.by_name = False
+        theme.listeners.append(self.recolor)
+
+    def open(self):
+        return self.window is not None and self.window.winfo_exists()
+
+    def show(self, *, hidden_only=False):
+        if self.open():
+            if hidden_only and not self.hidden_only:
+                self.switch()
+            self.window.lift()
+            self.entry.focus_set()
+            return
+        self.options.names.clear()
+        self.hidden_only = hidden_only
+        self.views = {}
+        self.switching = False
+        window = self.window = dialogs.Window(self.root)
+        window.title(tr("Filter by tags"))
+        window.transient(self.root)
+        window.protocol("WM_DELETE_WINDOW", self.close)
+        window.bind("<Escape>", lambda _: self.close())
+        frame = ttk.Frame(window, padding=px(14))
+        frame.pack(fill="both", expand=True)
+
+        actions = ttk.Frame(frame)
+        actions.pack(side="bottom", fill="x", pady=(px(10), 0))
+        self.clear_button = ttk.Button(actions, text=tr("Clear filter"), width=0, command=self.clear)
+        self.clear_button.pack(side="left")
+        self.hint(self.clear_button, tr("Remove all included tags. Hidden tags stay hidden."),
+                  lambda: tr("No tag is chosen."))
+        self.hidden_button = ttk.Button(actions, width=0, command=self.switch)
+        self.hidden_button.pack(side="left", padx=px(8))
+        ttk.Button(actions, text=tr("Close"), width=8, command=self.close).pack(side="right")
+
+        guide = ttk.Frame(frame)
+        guide.pack(fill="x")
+        for i, (title, role, help_text) in enumerate((
+                (tr("Include"), "accent", tr("Show books with all selected tags.")),
+                (tr("Hide"), "error", tr("Hide books with this tag, even after restarting.")))):
+            ttk.Label(guide, text=title, foreground=color(role), font="TkHeadingFont").grid(
+                row=i, column=0, sticky="w", padx=(0, px(10)), pady=px(2))
+            ttk.Label(guide, text=help_text).grid(row=i, column=1, sticky="w")
+
+        search = ttk.Frame(frame)
+        search.pack(fill="x", pady=px(10))
+        self.find = tk.StringVar(master=window)
+        self.entry = ttk.Entry(search, textvariable=self.find, style="Search.TEntry")
+        self.entry.pack(fill="x", expand=True)
+        dialogs.set_placeholder(self.entry, self.find, tr("Search tags…"))
+        self.clear_search = ttk.Button(search, text="×", width=2, command=self.reset_search, style="Chip.TButton")
+        self.hint(self.clear_search, tr("Clear the tag search."))
+        self.summary = ttk.Label(frame, font="TkHeadingFont")
+        self.summary.pack(anchor="w")
+        self.chips = SelectedTags(frame, self.select)
+        self.chips.pack(fill="x", pady=(px(5), px(8)))
+        self.table = TagTable(frame, self.options, self.select, self.hide, self.sort)
+        self.table.pack(fill="both", expand=True)
+        self.entry.bind("<Down>", lambda _: self.table.canvas.focus_set())
+        self.find.trace_add("write", self.search)
+        self.fill(reorder=True, reset=True)
+        min_width = max(px(380), guide.winfo_reqwidth() + px(32), actions.winfo_reqwidth() + px(46))
+        dialogs.fit_saved_window(window, self.root, read_settings(self.library).get("tag_window"),
+                                 (px(490), px(590)), (min_width, px(400)))
+        self.entry.focus_set()
+
+    def remember(self):
+        if not self.open():
+            return
+        window = self.window
+        try:
+            if not window.winfo_viewable() or window.state() != "normal":
+                return
+            if window.tk.call("tk", "windowingsystem") == "x11" and window.tk.getboolean(window.attributes("-zoomed")):
+                return
+            bounds = dict(x=window.winfo_x(), y=window.winfo_y(), width=window.winfo_width(), height=window.winfo_height())
+            settings = read_settings(self.library)
+            if settings.get("tag_window") != bounds:
+                write_settings(self.library, {**settings, "tag_window": bounds})
+        except (OSError, tk.TclError):
+            pass
+
+    def close(self):
+        if self.open():
+            self.remember()
+            self.window.destroy()
+        self.window = None
+        self.options.names.clear()
+
+    def recolor(self):
+        if self.open():
+            self.chips.layout()
+            self.table.draw()
+
+    def reset_search(self):
+        self.find.set("")
+        self.entry.focus_set()
+
+    def search(self, *_):
+        if self.find.get():
+            self.clear_search.pack(side="right", before=self.entry, padx=(px(5), 0))
+        else:
+            self.clear_search.pack_forget()
+        self.fill(reorder=not self.switching, reset=True)
+
+    def switch(self):
+        # Each view keeps its own search and scroll position. Filtering hidden tags
+        # must also work when the search in All tags would exclude every one.
+        c = self.table.canvas
+        self.views[self.hidden_only] = self.find.get(), c.canvasy(0), self.table.current
+        self.hidden_only = not self.hidden_only
+        text, top, current = self.views.get(self.hidden_only, ("", 0, None))
+        self.switching = True
+        try:
+            self.find.set(text)
+        finally:
+            self.switching = False
+        if current in self.table.keys:
+            self.table.current = current
+        c.yview_moveto(top / max(1, len(self.table.keys) * self.table.height))
+        self.table.draw()
+
+    def sort(self, by_name):
+        self.by_name = by_name
+        self.fill(reorder=True, reset=True)
+
+    def fill(self, *, reorder=False, reset=False):
+        if not self.open():
+            return
+        options = self.options
+        options.update()
+        if reorder:
+            options.sort(self.by_name, self.natural)
+        keys = options.matching(self.find.get(), self.hidden_only, tag_label(NONE))
+        empty = (tr("No tags match this search.") if self.find.get() else
+                 tr("No hidden tags.") if self.hidden_only else tr("No tags to show."))
+        self.table.set_rows(keys, empty, reset)
+        self.table.headings[1].configure(text=tr("Tag") + (" ▲" if self.by_name else ""))
+        self.table.headings[2].configure(text=tr("Comics") + ("" if self.by_name else " ▼"))
+        self.summary.configure(text=tr("Selected tags {count} · Matching books {matches}",
+                                       count=len(options.included), matches=self.matches()))
+        self.chips.update_tags(options.included)
+        self.clear_button.configure(state="normal" if options.included else "disabled")
+        self.hidden_button.configure(text=tr("All tags") if self.hidden_only else
+                                     tr("Hidden ({count})", count=len(options.hidden)))
+        self.window.title(tr("Hidden tags") if self.hidden_only else tr("Filter by tags"))
