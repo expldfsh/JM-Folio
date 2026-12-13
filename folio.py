@@ -1772,7 +1772,7 @@ def refresh(*_,announce=True,notice=True):
     old=selected_keys(); tree.delete(*tree.get_children())
     q=query.get().strip().casefold()
     sort_data.clear(); tag_counts.clear(); hidden_counts.clear(); filter_rows.clear()
-    where,which=location_filter.get(),status_filter.get()
+    wanted_location,wanted_status=location_filter.get(),status_filter.get()
     total=0
     local_rows = {row[0]: row[1:] for row in db.execute(
             "SELECT b.id,b.meta,b.rowid,b.added,max(e.read_at),b.cover FROM books b "
@@ -1785,11 +1785,11 @@ def refresh(*_,announce=True,notice=True):
         tags=split_tags(data.get("Tags")) or {NO_TAGS:""}
         if any(name not in tags for name in tag_filter): continue
         hiding=[name for name in tags if name in hidden_tags]
-        location=cloud_location(key)
+        location=cloud_location(key,listed=True)
         caption,group=row_status(key)
         if not hiding:
             filter_rows[key]=(location,group)
-        if (where and location!=where) or (which and group!=which):
+        if (wanted_location and location!=wanted_location) or (wanted_status and group!=wanted_status):
             continue
         if hiding:
             for name in hiding:
@@ -4370,11 +4370,14 @@ def import_bucket_archives():
     cloud.background(scan,preview_rows)
 
 
-def cloud_location(key):
+def cloud_location(key, *, listed=None):
     readable()
     local = availability["hashes"].get(key, set())
     doc = cloud.books.get(key, {})
-    return r2_library.location(local, set(doc.get("editions", {})), in_library(key), cloud.identifier, cloud.verified)
+    # Library rows are already known to be listed. Only online results need a separate lookup.
+    if listed is None:
+        listed = in_library(key)
+    return r2_library.location(local, set(doc.get("editions", {})), listed, cloud.identifier, cloud.verified)
 
 
 def public_fields(meta):
@@ -5798,7 +5801,9 @@ def clear_tags():
 def apply_column_filters():
     show_tag_row()
     refresh(notice=False)
-    if not tree.selection():
+    if tree.selection():
+        tree.see(tree.selection()[0])
+    else:
         list_area().yview_moveto(0)
 
 def clear_column_filters(*variables):
@@ -5853,7 +5858,7 @@ def show_tag_row():
         for name,spelling in tag_filter.items():
             chip=ttk.Button(tag_row,text=tag_label(name,spelling)+" ×",style="Chip.TButton",command=lambda name=name:toggle_tag(name))
             hint(chip,tr("Remove this tag from the filter"))
-        ttk.Button(tag_row,text=tr("Clear"),style="Chip.TButton",command=clear_tags)
+        ttk.Button(tag_row,text=tr("Clear tags"),style="Chip.TButton",command=clear_tags)
     # The hidden tags always show here, so that no comic is left out without a word.
     if hidden_tags:
         ttk.Label(tag_row,text=tr("Hidden:"))
@@ -6031,9 +6036,9 @@ def go_to_library(key=None):
     search_mode.set("library")
     query.set("")
     # "Show in library" should reveal this book without dropping unrelated filters or hidden tags.
-    if key in filter_rows:
+    if key and key in filter_rows:
         for variable,value in zip((location_filter,status_filter),filter_rows[key]):
-            if variable.get()!=value:
+            if variable.get() and variable.get()!=value:
                 variable.set("")
     set_search_mode()
     if key and tree.exists(key):
@@ -6629,8 +6634,8 @@ def update_download_panel():
         selection = selection_for(key)
         if set(availability.get("hashes", {}).get(key, ())) != selection.local:
             forget_readable()
-            refresh(announce=False)
-            return
+            # The selection itself may disappear under a filter. Finish drawing it before relisting.
+            root.after_idle(lambda:refresh(announce=False))
         task, progress, choices = None, "", ()
         if not selection.local and selection.transfer in ("running", "waiting", "cancelling", "failed"):
             task = library_transfer(key)
@@ -8097,13 +8102,18 @@ multi_select=tk.BooleanVar(value=False)
 multi_button=ttk.Checkbutton(order_controls,text=tr("Multi-select"),variable=multi_select,command=show_checkboxes)
 multi_button.pack(side="right",padx=(12,0))
 sort_choice=tk.StringVar()
-sort_font=tkfont.nametofont("TkTextFont")
-sort_width=max(14,-(-sort_font.measure(tr("Storage location")+" ▼")//max(sort_font.measure("0"),1)))
+def choice_width(labels,minimum,suffix=""):
+    """ttk measures a combobox in digits, so include room for translated labels and the sort arrow."""
+    font=tkfont.nametofont("TkTextFont")
+    widest=max(font.measure(tr(label)+suffix) for label in labels)
+    return max(minimum,-(-widest//max(font.measure("0"),1)))
+sort_width=choice_width(SORTS.values(),14," ▼")
 sort_box=ttk.Combobox(order_controls,textvariable=sort_choice,values=[tr(label) for label in SORTS.values()],state="readonly",width=sort_width)
 sort_box.pack(side="right")
 ttk.Label(order_controls,text=tr("Sort:")).pack(side="right",padx=(12,4))
 view_choice=tk.StringVar(value=tr(VIEW_LABELS[view_mode]))
-view_box=ttk.Combobox(order_controls,textvariable=view_choice,values=[tr(label) for label in VIEW_LABELS.values()],state="readonly",width=8)
+view_box=ttk.Combobox(order_controls,textvariable=view_choice,values=[tr(label) for label in VIEW_LABELS.values()],
+                      state="readonly",width=choice_width(VIEW_LABELS.values(),8))
 view_box.pack(side="right")
 ttk.Label(order_controls,text=tr("View:")).pack(side="right",padx=(12,4))
 view_box.bind("<<ComboboxSelected>>",choose_view)
