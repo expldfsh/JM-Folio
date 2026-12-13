@@ -38,3 +38,37 @@ def split_tags(text):
     """The tags in text as {key: spelling}, in order."""
     text = str(text or "")
     return {key: " ".join(text[start:end].split()) for start, end, key in tag_spans(text)}
+
+
+class TagOptions:
+    """The tags offered while one filter window is open, in display order.
+
+    Counts follow the library's current result. Names stay even when a combination
+    leaves no matches, and newly available names go at the end until an explicit sort.
+    """
+
+    def __init__(self, included, hidden, counts, hidden_counts):
+        self.included, self.hidden = included, hidden
+        self.counts, self.hidden_counts = counts, hidden_counts
+        self.names = {}
+
+    def update(self):
+        self.names.update((key, label) for key, (label, _) in self.counts.items())
+        self.names.update(self.included)
+        self.names.update(self.hidden)
+
+    def count(self, key):
+        if key in self.hidden:
+            return self.hidden_counts.get(key, 0)
+        return self.counts.get(key, ("", 0))[1]
+
+    def sort(self, by_name, natural):
+        def order(key):
+            return key == NONE, 0 if by_name else -self.count(key), natural(key)
+
+        self.names = {key: self.names[key] for key in sorted(self.names, key=order)}
+
+    def matching(self, text, hidden_only, no_tags):
+        wanted = tag_key(text)
+        return [key for key in self.names if (not hidden_only or key in self.hidden)
+                and (not wanted or wanted in (key if key != NONE else tag_key(no_tags)))]
