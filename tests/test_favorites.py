@@ -48,7 +48,8 @@ class FavoritesTests(unittest.TestCase):
                      "favorite_text", "favorite_refresh", "favorite_more", "favorite_relogin", "result_state", "offer"):
             self.ui[name] = Mock()
         self.ui.update(result_status=str, cloud_location=str, cloud=SimpleNamespace(books={}), in_library=lambda key: False,
-                       readable=dict, result_actions=None, result_choices=[], task_text=str)
+                       readable=dict, result_actions=None, result_choices=[], library_transfer=lambda key: None,
+                       show_result_transfer=Mock())
         self.ui["query"].get.return_value = ""
         self.ui["tree"].get_children.return_value = ()
         self.ui["favorite_relogin"].winfo_manager.return_value = ""

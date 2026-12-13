@@ -36,6 +36,31 @@ def with_percent(task, text):
     return text if value is None else f"{text} · {value}%"
 
 
+def reader_caption(task, ready):
+    """The button doubles as a transfer status, even if the library window is behind the reader."""
+    if task:
+        state = task["state"]
+        if state == "waiting":
+            return tr("Waiting to download"), "warning"
+        if state == "cancelling":
+            return tr("Canceling…"), "warning"
+        if state == "running":
+            report = task.get("report")
+            if task["kind"] == "cloud":
+                return with_percent(task, tr("Saving…")), "transfer"
+            if report and report["step"] == "packing":
+                return tr("Packing the pages…"), "transfer"
+            if report and report["step"] == "upload":
+                return with_percent(task, tr("Uploading…")), "transfer"
+            value = progress(task)
+            return (tr("Downloading · {value}%", value=value) if value is not None else tr("Downloading…")), "transfer"
+        if state == "failed" and (not ready or task.get("local_saved")):
+            return (tr("Upload failed · Retry") if task.get("local_saved") else tr("Download failed · Retry")), "error"
+    if ready:
+        return tr("In library"), "success"
+    return tr("Download to library"), ""
+
+
 class ProgressBar(ttk.Progressbar):
     """A busy indicator until the page or byte count is known. Never animate a hidden bar."""
     def __init__(self, parent):
@@ -141,6 +166,8 @@ def describe(active, failed, paused, notice, status, operation):
         if notice:
             text, recent, _ = notice
             if recent["state"] in ("waiting", "running") or notice[2] != "transfer":
+                if recent is not task or len(active) > 1:
+                    title += " · " + name(task)
                 detail = f"{text} · {name(recent)}"
         return Message(task, title, detail, "transfer", progress(task), counts)
     if failed:
@@ -236,7 +263,7 @@ class TaskStrip(tk.Canvas):
         y1, y2 = (h - line) * .27, (h - line) * .73
         right = w - pad
         action = tr("View tasks") + " ›"
-        if w < theme.px(360):
+        if w < theme.px(320):
             action = "›"
         self.create_text(right, y1, anchor="e", text=action, font=self.bold, fill=color)
         right -= self.bold.measure(action) + pad

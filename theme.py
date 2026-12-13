@@ -237,6 +237,8 @@ def extras(root):
     style.map("Read.TButton", background=fill, lightcolor=fill, darkcolor=fill, bordercolor=fill,
               foreground=[("disabled", color("disabledfg")), ("!disabled", color("read_fg"))])
     style.map("Delete.TButton", foreground=[("disabled", color("disabledfg")), ("active", color("error"))])
+    for role in ("transfer", "success", "warning", "error"):
+        style.map(f"{role}.Reader.TButton", foreground=[("disabled", color(role)), ("!disabled", color(role))])
 
 
 def start(root):

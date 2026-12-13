@@ -5,6 +5,7 @@ from tkinter import ttk
 
 import dialogs
 import menus
+import task_feedback
 import theme
 
 from i18n import tr
@@ -131,6 +132,7 @@ class LibraryPanel(ttk.Frame):
         self.menu.add_command(label=tr("Check for updates on JM"), command=commands["verify"])
         self.notice = dialogs.WrapLabel(self, wrap, justify="left", foreground=theme.color("muted"))
         self.status = dialogs.WrapLabel(self, wrap, justify="left")
+        self.bar = task_feedback.ProgressBar(self)
         self.transfer = ttk.Frame(self)
         self.choices = ()
         self.controls = [ttk.Button(self.transfer, width=1, command=lambda i=i: self.choices[i][1]())
@@ -144,15 +146,18 @@ class LibraryPanel(ttk.Frame):
                                          tr("Check details and comic files. Matching ZIPs are updated automatically.")))
         menu.mark(0)
 
-    def show(self, selection, *, busy=False, pending=False, progress="", choices=()):
+    def show(self, selection, *, busy=False, pending=False, progress="", choices=(), task=None):
         buttons = self.buttons
         buttons["read"].configure(text=selection.read_label)
         if selection.reviews:
             buttons["review"].configure(text=tr("Review recognition ({count})", count=selection.reviews))
         rows = selection.rows(pending)
         self.choices = choices
+        show_bar = ("transfer",) in rows and selection.transfer == "running"
+        self.bar.show(task if show_bar else None)
         if ("transfer",) in rows:
-            self.status.configure(text=progress, foreground=theme.color("error" if selection.transfer == "failed" else "muted"))
+            role = {"failed": "error", "waiting": "warning", "cancelling": "warning"}.get(selection.transfer, "transfer")
+            self.status.configure(text=progress, foreground=theme.color(role), font="TkHeadingFont")
             for button, (label, _) in zip(self.controls, choices):
                 button.configure(text=label, state="disabled" if busy else "normal")
         notice = selection.cloud_block if not selection.listed else ""
@@ -160,7 +165,7 @@ class LibraryPanel(ttk.Frame):
         for button in buttons.values():
             button.configure(state="disabled" if busy else "normal")
         # Progress ticks only replace text. Keep keyboard focus and geometry between ticks.
-        layout = rows, len(choices), bool(notice)
+        layout = rows, len(choices), bool(notice), show_bar
         if layout == self.layout:
             return
         self.layout = layout
@@ -173,8 +178,11 @@ class LibraryPanel(ttk.Frame):
         row = 0
         for names in rows:
             if names == ("transfer",):
-                self.status.grid(row=row, columnspan=2, sticky="w", pady=self.gap)
+                self.status.grid(row=row, columnspan=2, sticky="w", pady=self.gap if show_bar else 3 * self.gap)
                 row += 1
+                if show_bar:
+                    self.bar.grid(row=row, columnspan=2, sticky="ew", pady=(0, self.gap))
+                    row += 1
                 if choices:
                     self.transfer.grid(row=row, columnspan=2, sticky="ew", pady=self.gap)
                     row += 1

@@ -3455,6 +3455,9 @@ def task_status(task,positions=None):
         if state in RESULTS:
             return tr(RESULTS[state][0])+" · "+task["report"]
         return task["report"]
+    if state=="waiting":
+        position=(positions[task["id"]] if positions is not None else tasks.waiting(task["kind"]).index(task)+1)
+        return tr("Waiting, number {position} in line",position=position)
     if task["kind"]=="cloud":
         if state in RESULTS:
             return tr(RESULTS[state][0]) + (f" · {task['error']}" if task.get('error') else "")
@@ -3462,9 +3465,6 @@ def task_status(task,positions=None):
             done,total=task["report"]
             return f"{done / 1048576:.1f} / {total / 1048576:.1f} MiB"
         return tr("Canceling…") if state=="cancelling" else task["operation"]
-    if state=="waiting":
-        position=(positions[task["id"]] if positions is not None else tasks.waiting(task["kind"]).index(task)+1)
-        return tr("Waiting, number {position} in line",position=position)
     if state=="cancelling":
         return tr("Canceling…")
     if state=="running":
@@ -3587,10 +3587,8 @@ def row_status(key):
     if cloud_status:
         return cloud_status
     state=tasks.state(key)
-    if state=="running":
-        return tr("Downloading…")
-    if state=="waiting":
-        return tr("Waiting to download")
+    if state in ("running","waiting","cancelling"):
+        return task_feedback.reader_caption(tasks.of(key),False)[0]
     if readable().get(key) or cloud.books.get(key, {}).get("editions") and cloud.verified:
         return tr("Ready")
     return tr("Download failed") if state=="failed" else tr("No file")
@@ -4979,13 +4977,15 @@ def open_reader(volume):
         if awaited is not None:
             # Goes there when the chapters before it are counted, and says how far the counting is until then.
             go_to_chapter(awaited)
-        state=tasks.state(volume.key)
-        if state in ("running","waiting"):
-            download_button.configure(text=tr("Downloading…"),state="disabled")
-        elif readable().get(volume.key):
-            download_button.configure(text=tr("In library"),state="disabled")
-        else:
-            download_button.configure(text=tr("Download to library"),state="disabled" if switch_pending or tasks.stopping else "normal")
+        task=library_transfer(volume.key)
+        ready=readable().get(volume.key) or (task and task["state"]=="done" and task.get("destination")=="cloud"
+                                            and task.get("target")==cloud.identifier and cloud.books.get(volume.key,{}).get("editions"))
+        caption,role=task_feedback.reader_caption(task,ready)
+        disabled=switch_pending or tasks.stopping or role not in ("","error")
+        download_button.configure(text=caption,state="disabled" if disabled else "normal",
+                                  style=f"{role}.Reader.TButton" if role else "Reader.TButton")
+        online_note.configure(text=tr("Reading online") if role or in_library(volume.key) else
+                              tr("Reading online · not in your library"))
         if volume.problem and not volume.complete:
             page_hint.configure(text=tr("The later chapters could not be counted: {reason} Click here to try again.",reason=volume.problem))
         elif page_hint.cget("text") and not typing_page() and volume.counting:
@@ -5247,20 +5247,41 @@ def open_reader(volume):
                     with db:
                         track_edition(db, volume.key, volume.fingerprint, volume.manifest)
                 refresh(announce=False)
-            keep.configure(state="disabled")
+            keep.configure(state="disabled",text=tr("In library"),style="success.Reader.TButton")
         keep=ttk.Button(tools_bar,style="Reader.TButton",text=tr("Save to this device"),command=keep_cloud_volume)
         keep.pack(side="right",padx=(8,8))
     if volume.online:
-        # What is read online is not in the library; from here it can be downloaded into it.
-        download_button=ttk.Button(tools_bar,style="Reader.TButton",text=tr("Download to library"),
-                                   command=lambda:(tasks.download([volume.key]),watch_now())[1])
-        download_button.pack(side="right",padx=(8,8))
-        ttk.Label(tools_bar,style="Reader.TLabel",text=tr("Reading online · not in your library")).pack(side="right")
-        page_hint.bind("<Button-1>",lambda _:volume.count() if volume.problem else None)
-        def watch_now():
+        def download_from_reader():
+            task=library_transfer(volume.key)
+            if task and task["state"]=="failed":
+                tasks.retry(task)
+            elif not transfer_pending(volume.key):
+                tasks.download([volume.key])
             if watch_job is not None:
                 win.after_cancel(watch_job)
             watch()
+        # Reserve the retry label's full width even while the button has a shorter caption.
+        # A narrow reader wraps once on resize, never on page progress.
+        tools=tools_bar.pack_slaves()
+        online_tools=ttk.Frame(tools_bar,style="Reader.TFrame")
+        download_button=ttk.Button(online_tools,style="Reader.TButton",text=tr("Download failed · Retry"),
+                                   command=download_from_reader)
+        download_button.pack(side="right",padx=(8,8))
+        online_note=ttk.Label(online_tools,style="Reader.TLabel")
+        online_note.pack(side="right")
+        minimum=sum(widget.winfo_reqwidth() for widget in tools)+download_button.winfo_reqwidth()+theme.px(96)
+        def arrange_download(event):
+            narrow=event.width<minimum
+            side="bottom" if narrow else "right"
+            if online_tools.winfo_manager() and online_tools.pack_info()["side"]==side:
+                return
+            online_tools.pack_forget()
+            if narrow:
+                online_tools.pack(side="bottom",fill="x",before=tools[0],pady=(theme.px(4),0))
+            else:
+                online_tools.pack(side="right")
+        tools_bar.bind("<Configure>",arrange_download,add="+")
+        page_hint.bind("<Button-1>",lambda _:volume.count() if volume.problem else None)
         watch()
     for key_event in ("plus","equal","KP_Add"):
         win.bind(f"<{MOD}-{key_event}>",lambda _:zoom_step(1))
@@ -5389,8 +5410,7 @@ def card_about(row):
         about.update(tags=jm_results.get("index",{}).get(row[3:],{}).get("category",""),usual=False)
     else:
         about.update(tags=sort_data.get(row,{}).get("tags",""),usual=about["status"]==tr("Ready"))
-    if tasks.state(about["number"]) in ("running","waiting"):
-        # A card has the room to say how far the download is.
+    if tasks.state(about["number"]) in ("running","waiting") and view_mode=="cards":
         about["status"]=task_text(about["number"]) or about["status"]
     return about
 
@@ -5635,10 +5655,8 @@ def result_status(key):
     if cloud_status:
         return cloud_status
     state=tasks.state(key)
-    if state=="running":
-        return tr("Downloading…")
-    if state=="waiting":
-        return tr("Waiting to download")
+    if state in ("running","waiting","cancelling"):
+        return task_feedback.reader_caption(tasks.of(key),False)[0]
     listed=in_library(key)
     if listed and readable().get(key):
         return tr("In library")
@@ -6496,19 +6514,30 @@ def show_info(key,text,cover=None,load_cover=None,note="",links=()):
     info.update(shown=signature,key=key,photo=photo)
     info_text.yview_moveto(top)
 
+def transfer_text(task):
+    if task["state"]=="waiting":
+        if tasks.paused and task["kind"]=="download":
+            return tr("Queue paused")+" · "+tasks.paused
+        return tr("In download queue · No. {position}",position=tasks.waiting(task["kind"]).index(task)+1)
+    text=task_status(task)
+    if task["kind"]=="cloud" and task["state"]=="running" and task["report"]:
+        text=task["operation"]+" · "+text
+    return task_feedback.with_percent(task,text)
+
+
 def task_text(key):
     """What the download of key is doing or how it ended; "" without one."""
     task=tasks.of(key)
     if task is None or (task["state"]=="done" and not readable().get(key)):
         # Added once, but its ZIP is gone again: the download says nothing about the comic as it is now.
         return ""
-    return task_detail(task)
+    return transfer_text(task) if task["state"]=="running" else task_detail(task)
 
 def download_choices_for(key,first):
     """The buttons for a comic without a ZIP, by its download: (text, command) pairs. first is the text of
     the button that starts a download."""
     task=tasks.of(key)
-    if task is None or task["state"] not in ("running","waiting","failed"):
+    if task is None or task["state"] not in ("running","waiting","cancelling","failed"):
         return [(first,lambda:tasks.download([key]))]
     return task_choices(task)
 
@@ -6521,12 +6550,12 @@ def update_download_panel():
             forget_readable()
             tree.set(key, "Status", row_status(key))
             tree.set(key, "Location", cloud_location(key))
-        progress, choices = "", ()
+        task, progress, choices = None, "", ()
         if not selection.local and selection.transfer in ("running", "waiting", "cancelling", "failed"):
             task = library_transfer(key)
-            progress, choices = task_status(task), task_choices(task)
+            progress, choices = transfer_text(task), task_choices(task)
         single_panel.show(selection, busy=import_running or switch_pending or tasks.stopping,
-                          pending=tasks.pending(key), progress=progress, choices=choices)
+                          pending=tasks.pending(key), progress=progress, choices=choices, task=task)
     selected = tree.selection()
     if len(selected) == 1 and selected[0].startswith("jm:"):
         update_result_actions(selected[0][3:])
@@ -6546,26 +6575,55 @@ def save_one():
         receive_cloud(key, cloud.books[key])
 
 
+def show_result_transfer(key,task):
+    active=task and task["state"] in ("running","waiting","cancelling","failed")
+    transfer_bar.show(task if active else None)
+    if active:
+        role={"failed":"error","waiting":"warning","cancelling":"warning"}.get(task["state"],"transfer")
+        transfer_label.configure(foreground=theme.color(role))
+        result_state.set(transfer_text(task))
+        if task["state"]=="running":
+            transfer_bar.pack(fill="x",pady=(theme.px(4),theme.px(8)))
+        else:
+            transfer_bar.pack_forget()
+    else:
+        transfer_bar.pack_forget()
+        transfer_label.configure(foreground=theme.color("success" if task and task["state"]=="done" else "muted"))
+        result_state.set(task_text(key))
+    if result_state.get():
+        if not result_feedback.winfo_manager():
+            result_feedback.pack(fill="x",before=result_actions)
+    else:
+        result_feedback.pack_forget()
+
+
 def update_result_actions(number):
     key="JM"+number
-    state=tasks.state(key)
-    if in_library(key) and state not in ("running","waiting"):
+    task=library_transfer(key)
+    active=task and task["state"] in ("running","waiting","cancelling")
+    if active:
+        choices=[]
+    elif in_library(key):
         choices=[(tr("Show in library"),lambda:go_to_library(key))]
         if not readable().get(key):
             choices+=download_choices_for(key,tr("Download to library"))
     else:
         choices=download_choices_for(key,tr("Download and add"))
-        if state not in ("running","waiting"):
-            # Kept in the library without its file: it is read online from there, and downloaded when wanted.
-            choices.append((tr("Add to library"),lambda:add_to_library(number)))
+        choices.append((tr("Add to library"),lambda:add_to_library(number)))
     # What has its ZIP is read from the library; anything else can be read online without downloading it.
     if readable().get(key):
         choices.append((tr("Read"),lambda:read(key)))
         choices.append((tr("Upload to cloud"),lambda:upload_selected([key])))
-    elif cloud.books.get(key,{}).get("editions"):
-        choices=[(tr("Show in library"),lambda:go_to_library(key)),(tr("Save to this device"),lambda:receive_cloud(key,cloud.books[key]))]
+    elif not active and cloud.books.get(key,{}).get("editions"):
+        choices=[(tr("Show in library"),lambda:go_to_library(key))]
+        if task and task["kind"]=="cloud" and task["state"]=="failed":
+            choices+=task_choices(task)
+        else:
+            choices.append((tr("Save to this device"),lambda:receive_cloud(key,cloud.books[key])))
     choices.append((tr("Read online"),lambda:read_online(number)))
     choices.append((tr("Comments"),lambda:show_comments(number,comic_title(key))))
+    if active:
+        choices.extend(task_choices(task))
     offer(result_actions,result_choices,choices)
     for button,(text,_) in zip(result_choices,choices):
         if text==tr("Upload to cloud") and not cloud.writable:
@@ -6577,7 +6635,7 @@ def update_result_actions(number):
         button.configure(state="disabled" if text not in (tr("Show in library"),tr("Cancel this download"),tr("Test connection…"),
                                                            tr("Read"),tr("Read online"),tr("Comments"))
                          and (switch_pending or tasks.stopping) else "normal")
-    result_state.set(task_text(key))
+    show_result_transfer(key,task)
 
 # The JM numbers of the comics being added to the library without their files, while JMComic is asked.
 adding=set()
@@ -6695,7 +6753,8 @@ def show_multi_progress(keys):
     multi_text.set(tr("{count} comics selected",count=len(keys))+"\n\n"+
                    tr("{readable} can be read · {missing} without a ZIP · {queued} downloading or waiting",
                       readable=can_read,missing=missing,queued=queued))
-    multi_download.configure(text=tr("Download the missing ones ({count})",count=missing),
+    multi_download.configure(text=tr("{count} downloads in progress or queued",count=queued) if queued and not missing else
+                             tr("Download the missing ones ({count})",count=missing),
                              state="normal" if missing and not (switch_pending or tasks.stopping) else "disabled")
 
 
@@ -8045,7 +8104,10 @@ result_panel=ttk.Frame(panels)
 result_actions=ttk.Frame(result_panel); result_actions.pack(fill="x")
 result_choices=[ttk.Button(result_actions) for _ in range(8)]
 result_state=tk.StringVar(); result_details=tk.StringVar()
-WrapLabel(result_panel,PANEL_WRAP,textvariable=result_state,justify="left").pack(anchor="w",pady=(6,0))
+result_feedback=ttk.Frame(result_panel)
+transfer_label=WrapLabel(result_feedback,PANEL_WRAP,textvariable=result_state,justify="left",font="TkHeadingFont")
+transfer_label.pack(anchor="w",pady=(theme.px(4),theme.px(4)))
+transfer_bar=task_feedback.ProgressBar(result_feedback)
 # The panels stay at the top of the text, as wide as it; show_info replaces what follows the mark details.
 info_text.configure(state="normal")
 info_text.window_create("1.0",window=panels)
