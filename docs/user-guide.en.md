@@ -22,7 +22,7 @@ Get the file for your computer from [GitHub Releases](https://github.com/expldfs
 If your system asks about the app on first launch, make sure you downloaded your copy from this project's release page. On Windows, SmartScreen shows launch options under **More info**. On macOS, after trying to open the app, look in **System Settings → Privacy & Security**. [Apple's guide to opening apps](https://support.apple.com/en-us/102445)
 
 1. In **Choose a location**, check the folder and available space. Click **Use this location**, or click **Change…** to pick another folder.
-2. Drag a comic ZIP into the window, or click **Import files…**. Tick the ZIP in the preview and click **Import selected**. On an Intel Mac, use **Import files…**.
+2. Drag a comic ZIP into the window, or click **Import → Import files…**. Tick the ZIP in the preview and click **Import selected**. On an Intel Mac, use **Import → Import files…**.
 3. Select the book in **My library** and click **Read**. Next time, that edition opens where you left it.
 
 To try a comic, open the [sample ZIP for After Hours (6 pages in Japanese)](examples/JM9900000101.zip), click **Download raw file** on its GitHub page and import it into your library.
@@ -43,7 +43,7 @@ You can drop several ZIPs, an Excel catalog and listing screenshots together. Th
 
 ## Read details from a screenshot
 
-1. Copy a screenshot of a listing that includes the title, JM number and the details you want. Click **Recognize clipboard screenshot** or press Ctrl+V in the main window (Command+V on Mac). You can also drop a saved PNG, JPEG or WebP into the import preview.
+1. Copy a screenshot of a listing that includes the title, JM number and the details you want. Click **Import → Recognize clipboard screenshot** or press Ctrl+V in the main window (Command+V on Mac). You can also drop a saved PNG, JPEG or WebP into the import preview.
 2. Open the entry for that number in **My library**. JMFolio reads the text on your device and fills in details such as the title and author. When it recognizes the layout, it also crops the cover.
 3. If the new text and an existing entry disagree, use **Review recognition** in the details panel to decide what to keep. To check both the details and the comic files online, choose **Update details… → Check for updates on JM**.
 
@@ -120,13 +120,13 @@ Double-click a book or press Enter in any of the three views to open a local ZIP
 
 ## Organize your library
 
-In **My library**, you can filter the list, cards or large icons directly. For example, select **Storage location → Cloud only** to see just the books stored in the cloud. Use **Status** to find books that are ready to read, have no file, have a queued or active transfer, or failed to download. Each menu shows the count for each available choice. A selected choice stays visible even if its count drops to zero.
+In **My library**, you can filter the list, cards or large icons directly. For example, select **Filter → Storage location → Cloud only** to see just the books stored in the cloud. Use **Status** to find books that are ready to read, have no file, have a queued or active transfer, or failed to download. Each menu shows the count for each available choice. A selected choice stays visible even if its count drops to zero.
 
-Combine these filters with search terms and tags. Switching views keeps your choices. Click the × beside a filter under the search box to remove it. Storage and status filters apply only to **My library** for this session. They leave **Explore JMComic** and **My favorites** unchanged.
+Combine these filters with search terms and tags. Switching views keeps your choices. Click the × beside a filter under the search box to remove it. Choose **Filter → Clear filters (keep hidden tags)** to remove included tags, storage and status filters together. The search text and saved hidden tags stay in place. Storage and status filters apply only to **My library** for this session. They leave **Explore JMComic** and **My favorites** unchanged.
 
-In all three views, sort by date added, date updated, last read, JM number, title, author, status or storage location. Select the same sort again to reverse it. In list view you can also click column headings to sort and drag the dividers to resize columns. The **Added on** line in book details shows local time down to the second. Other dates still show just the calendar day.
+Choose **View & sort** to switch between the list, cards and large icons. In all three views, sort by date added, date updated, last read, JM number, title, author, status or storage location. Select the same sort again to reverse it. In list view you can also click column headings to sort and drag the dividers to resize columns. The **Added on** line in book details shows local time down to the second. Other dates still show just the calendar day.
 
-Click **Tags** to open **Filter by tags**. Included tags appear in green and hidden tags in red at the top, even while you search the tag list. Click × beside a tag to remove it.
+Click **Filter → Tags…** to open **Filter by tags**. Included tags appear in green and hidden tags in red at the top, even while you search the tag list. Click × beside a tag to remove it.
 
 - **Include** a tag by clicking its name, the box on the left or a tag in a book’s details. Select both **Chinese** and **Full color** to see books with both tags. **Clear included** removes your selections and keeps hidden tags hidden. Included tags reset when you restart.
 - **Hide** a tag by checking the box on the right, or right-click it in the details panel and choose to hide it. This removes it from your included tags and hides books with that tag across restarts. To remove every exclusion in this library, click **Unhide all…** and confirm. Your included tags stay selected.
@@ -139,7 +139,7 @@ Use **Multi-select**, Ctrl / Command or Shift to select several books.
 
 - **Files and covers.** In **Manage files…**, rename editions, change the cover, replace a ZIP, or move a misplaced edition or screenshot to the right JM number. The reading position follows the edition.
 - **Edit a title or write a note.** Select a book and choose **Update details… → Edit manually**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
-- **Check a book or the entire library.** **Update details… → Check for updates on JM** checks the book's details and files online and automatically updates matching ZIPs. **Check library for updates** includes books hidden by the current filter. Follow the results in the task list. An updated ZIP is checked before it replaces the old one, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
+- **Check a book or the entire library.** **Update details… → Check for updates on JM** checks the book's details and files online and automatically updates matching ZIPs. **Library tools → Update all comics from JM…** shows the number of books before starting, including books hidden by filters and excluded tags. A writable cloud library can also receive updated details and matching files. Follow progress in the task list. To update the app itself, use **Check for updates** at the bottom right. An updated ZIP is checked before it replaces the old local copy, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
 - **Remove a book.** Select one book and choose **Delete…** or press Delete. **Remove local files only** moves the ZIPs to Recently Deleted and keeps the catalog entry and cover. **Remove from this library** moves the entry, local reading progress and files together. Choose one local action. If you keep the cloud copy, the book still appears in your library.
 - **Restore a file or free up space.** In **Library → Recently Deleted…**, select the books or files to restore. **Delete permanently…** removes the selected copies from disk after confirmation.
 - **Appearance and shortcuts.** Change the language or light/dark appearance at the bottom right. Changing language or interface zoom reopens the window. Changing the appearance takes effect immediately. The main window opens at the size it had when you last closed it, maximized if it was. Hover over a disabled button to see what it needs.
@@ -213,5 +213,5 @@ For **Cloud unverified**, refresh the catalog. If the connection fails, compare 
 ## Updates and troubleshooting
 
 - **How do I update the app?** **Check for updates** at the bottom right downloads a release. It installs on the next launch, or you can choose **Restart and update**. You can turn off the startup check in the same window. The project can also publish a separate JM component update. It waits for the current download to finish or for a signed-in session to end. When the program folder is read-only, use the releases page. On Windows, install over the old copy. When moving portable versions, keep the library and `.folio-library`.
-- **Local reading works but JM does not load.** **Test JMComic connection…** checks the catalog and image services separately. If a book requires an account, log in and retry. A failed page in the online reader has its own retry action. JMFolio checks the JM connection on startup. You can still read local books offline.
+- **Local reading works but JM does not load.** **Library tools → Test JMComic connection…** checks the catalog and image services separately. If a book requires an account, log in and retry. A failed page in the online reader has its own retry action. JMFolio checks the JM connection on startup. You can still read local books offline.
 - **Do I need extra software?** The release packages include their runtime. The install and screenshot sections cover Intel Mac file import and Linux clipboard support. To run from source, test or build a package, see the [developer notes](development.md).

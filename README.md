@@ -10,11 +10,19 @@
 </p>
 
 <a id="english"></a>
-<p align="center"><a href="https://github.com/expldfsh/JM-Folio/releases"><b>下载 JMFolio</b></a> · <a href="#start">第一次使用</a> · <a href="#examples">功能演示</a> · <a href="docs/user-guide.md">使用指南</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://github.com/expldfsh/JM-Folio/releases"><b>下载 JMFolio</b></a> · <a href="#start">第一次使用</a> · <a href="#examples">功能演示</a> · <a href="docs/user-guide.md">使用指南</a> · <a href="CONTRIBUTING.md">参与贡献</a> · <a href="README.en.md">English</a></p>
 
 JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可以导入电脑里的 ZIP，粘贴作品页截图补全资料，也可以到 JM 搜索、在线阅读或下载。漫画、阅读进度和记住的登录信息都放在你选的书库文件夹里。
 
 ![JMFolio 主窗口，左侧是六部漫画的封面，右侧是《加班后的她》的详情](docs/media/library-zh.png)
+
+## 1.0.3 的书库操作
+
+- **找到想读的作品。** 在任意视图打开「筛选」，按存储位置、状态和标签组合查找。「视图与排序」可切换列表、卡片和大图标。已屏蔽的标签显示在搜索框下方。
+- **从上次的位置继续。** 双击本地作品直接阅读，有多个版本时先选版本。文件不在本机时，按 Enter 接受在线阅读，或点右侧的「在线阅读」直接打开。
+- **查看后台进度。** 开始下载时，按钮和底栏立即显示状态。点底栏查看任务、重试失败项。要核对整库的资料和漫画文件，打开「书库工具 → 从 JM 更新全库作品…」。
+
+[查看 1.0.3 的全部改动](docs/releases/1.0.3.md)
 
 <a id="start"></a>
 
@@ -27,14 +35,14 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 | `windows-x64-setup.exe` | `macos-arm64.dmg` | `macos-x86_64.dmg` | `linux-x64.tar.gz` |
 
 1. 打开 JMFolio，选一个存漫画的文件夹。
-2. 把漫画 ZIP 拖进窗口，在预览里勾选它，点「导入所选」。也可以点「导入文件…」，Intel Mac 请用这个入口。[试读《加班后的她》（6 页，日文）](docs/examples/JM9900000101.zip)
+2. 把漫画 ZIP 拖进窗口，在预览里勾选它，点「导入所选」。也可以点「导入 → 导入文件…」，Intel Mac 请用这个入口。[试读《加班后的她》（6 页，日文）](docs/examples/JM9900000101.zip)
 3. 在「我的书库」选中作品，点「阅读」。下次会从读过的那一页继续。[各平台安装方法](docs/user-guide.md#install)
 
 <a id="examples"></a>
 
 ## 识别作品页截图
 
-手边只有一张作品页截图，也可以先把这本加到目录。复制截图，点「识别剪贴板截图」，JMFolio 会在本机读出 JM 号、标题和作者等信息。在这个例子里，JMFolio 识别出了《加班后的她》的英文标题 *After Hours* 和作者 Mori，还从左边裁出了封面。
+手边只有一张作品页截图，也可以先把这本加到目录。复制截图，点「导入 → 识别剪贴板截图」，JMFolio 会在本机读出 JM 号、标题和作者等信息。在这个例子里，JMFolio 识别出了《加班后的她》的英文标题 *After Hours* 和作者 Mori，还从左边裁出了封面。
 
 ![左侧是示例作品页，右侧是 JMFolio 实际识别出的书库详情](docs/media/ocr-zh.png)
 
@@ -65,6 +73,12 @@ JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可�
 [查看账号和签到日历](docs/user-guide.md#account) · [校验和更新作品](docs/user-guide.md#organize) · [在软件里检查更新](docs/user-guide.md#help)
 
 截图和动图录自 JMFolio。示例 ZIP 可以离线阅读，截图和 Excel 也可以直接导入。示例中的作品、作者署名、账号和 JM 号均为虚构，封面和内页由 AI 生成。在线演示使用模拟数据，试下载时请换成自己能在 JM 访问的作品。
+
+## 参与贡献
+
+欢迎[反馈问题或提出建议](https://github.com/expldfsh/JM-Folio/issues/new/choose)，也欢迎改进翻译、文档、测试和代码。日常开发请从 **dev** 创建分支，并向 **dev** 提交 PR。**main** 保留稳定版本。
+
+[贡献指南](CONTRIBUTING.md) · [运行、测试与项目结构](docs/development.md) · [适合新贡献者的问题](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
 
 ## 开源致谢
 
