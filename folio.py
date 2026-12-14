@@ -14,9 +14,12 @@ def main():
             raise SystemExit(str(error)) from error
         return
 
+    from jmfolio.desktop.bootstrap import create_root
+
+    root = create_root()
     from jmfolio.desktop.app import run
 
-    run()
+    run(root)
 
 
 if __name__ == "__main__":

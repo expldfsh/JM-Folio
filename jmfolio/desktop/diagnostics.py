@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import tkinter as tk
+import traceback
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -480,7 +481,11 @@ class SelfTest(Controller):
             try:
                 checks[name] = {"ok": True, "detail": step()}
             except Exception as error:
-                checks[name] = {"ok": False, "detail": f"{type(error).__name__}: {error}"}
+                checks[name] = {
+                    "ok": False,
+                    "detail": f"{type(error).__name__}: {error}",
+                    "traceback": traceback.format_exc(),
+                }
         report = {
             "version": VERSION,
             "frozen": FROZEN,

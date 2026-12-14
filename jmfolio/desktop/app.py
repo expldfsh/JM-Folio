@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from jmfolio import i18n
 from jmfolio.app_paths import (
-    LINUX_WINDOW_CLASS,
     VERSION,
     pointer_file,
     program_dir,
@@ -52,7 +51,12 @@ from jmfolio.desktop.remote import CloudActions
 from jmfolio.desktop.review import Review
 from jmfolio.desktop.selection import SelectionActions
 from jmfolio.desktop.session import JMSession
-from jmfolio.desktop.startup import Startup, fit_window, reply_to_switch, window_title
+from jmfolio.desktop.startup import (
+    Startup,
+    fit_window,
+    reply_to_switch,
+    window_title,
+)
 from jmfolio.desktop.task_window import TaskList
 from jmfolio.desktop.viewer import ReaderWindow
 from jmfolio.desktop.window import MainWindow
@@ -102,7 +106,6 @@ def open_desktop(app: Application):
     app.jm_source, app.jm_component = components.load()
     app.JM = app.jm_source.Source()
 
-    app.root = tk.Tk(className=LINUX_WINDOW_CLASS if sys.platform.startswith("linux") else "Tk")
     # Every window, the system's message boxes and file dialogs among them, opens in the middle of the screen.
     dialogs.center_system_dialogs(app.root)
     # Until a library is open, the interface follows the system language and the system's light or dark colors.
@@ -391,8 +394,9 @@ def shutdown(app: Application):
     app.library_lock.release()
 
 
-def run():
+def run(root):
     app = Application()
+    app.root = root
     settings = open_desktop(app)
     init_services(app, settings)
     try:
