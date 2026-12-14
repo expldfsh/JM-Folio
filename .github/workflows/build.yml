@@ -44,11 +44,7 @@ jobs:
           python-version: "3.15"
 
       - name: Install dependencies
-        run: >
-          python -m pip install --no-cache-dir --only-binary=:all:
-          "Pillow>=10,<14" "openpyxl>=3.1,<4" "tesserocr>=2.13,<3" "tkinterdnd2>=0.7,<1" "pycryptodome>=3.15,<5"
-          "jmcomic==2.7.12" "boto3>=1.38,<2" "keyring>=25,<27"
-          "pyinstaller>=6.22.3"
+        run: python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt "pyinstaller>=6.22.3"
 
       - name: Unit tests
         run: python -m unittest discover -s tests
@@ -57,7 +53,7 @@ jobs:
         id: name
         run: |
           version=$(python -c "from jmfolio.app_paths import VERSION; print(VERSION)")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* ]]; then
             if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
               echo "::error::Tag $GITHUB_REF_NAME does not match app_paths.VERSION ($version)"
               exit 1
@@ -209,7 +205,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -235,17 +231,42 @@ jobs:
 
       # The signed update list lets installed copies update themselves. Without the
       # UPDATE_SIGNING_KEY secret (see tools/make_update_key.py) nothing is written.
+      - name: Install signing dependencies
+        run: python -m pip install --no-cache-dir "pycryptodome>=3.15,<5"
+
       - name: Sign the update list
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          python -m pip install --no-cache-dir "pycryptodome>=3.15,<5"
           python tools/make_update_manifest.py packages "${GITHUB_REF_NAME#v}" \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+
+      - name: Verify the signed update list against the public key shipped with JMFolio
+        shell: python
+        run: |
+          from pathlib import Path
+          import sys
+
+          sys.path.insert(0, str(Path.cwd()))
+          from jmfolio.app_paths import VERSION
+          from jmfolio.updates.updater import check_list
+
+          path = Path("packages/update.json")
+          if path.exists():
+              manifest = check_list(url=path.resolve().as_uri())
+              if manifest["version"] != VERSION:
+                  raise SystemExit("Wrong update manifest version")
+          else:
+              print("::warning::No signing key configured. Only manual downloads will be available.")
 
       - name: Create a draft release with all packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" packages/*
-          --repo "$GITHUB_REPOSITORY" --draft --title "JMFolio ${GITHUB_REF_NAME#v}" --generate-notes
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME#v}.md"
+          args=(--generate-notes)
+          if [[ -s "$notes" ]]; then
+            args=(--notes-file "$notes")
+          fi
+          gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "JMFolio ${GITHUB_REF_NAME#v}" "${args[@]}"
