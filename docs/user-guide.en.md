@@ -47,12 +47,12 @@ You can drop several ZIPs, an Excel catalog and screenshots of JMComic listings 
 ## Connect to JMComic manually
 
 1. Open **Explore JMComic**, or click **JM disconnected · Open Explore** at the top right. Opening the page leaves JMComic disconnected.
-2. Click **Connect to JMComic**. JMFolio checks the site and then checks any saved session according to your [login settings](#account). You can connect without an account. If the connection fails, choose **Retry connection** or return to **My library** to read a local file.
+2. Click **Connect to JMComic** and read the 18+ warning. If you meet the requirements and want to proceed, choose **Continue to JMComic**. JMFolio checks the site and then checks any saved session according to your [login settings](#account). You can connect without an account. If the connection fails, choose **Retry connection** or return to **My library** to read a local file.
 3. Once you see **Connected to JMComic**, enter a JM number or keywords and press Enter, or choose a list. Connecting alone loads no books.
 
 **Starting from the library.** While disconnected, a JM search, online read, comment lookup, download, book update or connection test opens a prompt explaining what needs JMComic. For example, **Connect and read** continues opening the selected comic after connecting. Choose **Cancel** to stay disconnected. ZIP import, screenshot recognition, local filtering and local reading all work without JMComic.
 
-**Disconnecting and reconnecting.** Choose **Disconnect from JMComic** in Explore. Close any JM online readers first. Let queued or active JM downloads and checks finish, or cancel them in **Library → Task list…**. Disconnecting clears the online results and keeps your library and saved login. Connect manually after each restart or library switch.
+**Disconnecting and reconnecting.** The 18+ warning appears each time you reconnect or retry a failed connection. It stays out of the way while connected. Choose **Disconnect from JMComic** in Explore. Close any JM online readers first. Let queued or active JM downloads and checks finish, or cancel them in **Library → Task list…**. Disconnecting clears the online results and keeps your library and saved login. Connect manually after each restart or library switch.
 
 **Other connections.** [App updates](#help) and [R2](#r2) use separate settings. An enabled startup update check and a configured R2 refresh can still run while JM is disconnected. Some earlier recordings below omit the manual connection step.
 

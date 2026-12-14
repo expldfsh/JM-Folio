@@ -95,7 +95,8 @@ class LibraryUpdateTests(unittest.TestCase):
     @patch("jmfolio.desktop.review.dialogs.confirm_action", return_value=True)
     def test_offline_whole_check_has_one_prompt_and_waits_for_connection(self, ask):
         self.app.session.connected = False
-        self.app.session.connect = Mock()
+        self.app.tasks.stopping = False
+        self.app.session._start_connection = Mock()
         self.app.review.verify_selected(whole=True, fresh=True)
         ask.assert_called_once()
         self.assertIn("3 comics", ask.call_args.args[2])
@@ -103,7 +104,8 @@ class LibraryUpdateTests(unittest.TestCase):
         self.assertEqual(ask.call_args.args[3], "Connect and check")
         self.app.tasks.verify.assert_not_called()
         self.app.session.connected = True
-        self.app.session.connect.call_args.args[0]()
+        self.assertIn("18+", ask.call_args.args[2])
+        self.app.session._start_connection.call_args.args[0]()
         self.app.tasks.verify.assert_called_once_with(["JM1", "JM2", "JM3"], whole=True, local_only=False)
 
     @patch("jmfolio.desktop.review.dialogs.confirm_action")

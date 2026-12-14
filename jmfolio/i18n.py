@@ -1087,12 +1087,15 @@ ZH = {
     "JMComic is still connecting. Try this action again once connected.": "正在连接 JMComic，请在连接完成后再试一次。",
     "A JMComic reader is opening. Close it before disconnecting.": "正在打开 JM 在线阅读窗口，请等待窗口打开并关闭它，再断开连接。",
     "Connect to JMComic": "连接 JMComic",
-    "Connect to JMComic?": "要连接 JMComic 吗？",
+    "18+ content warning": "18+ 内容提示",
+    "Continue to JMComic": "继续连接 JMComic",
+    "JMComic may contain adult content (18+). Continue only if you are at least 18 and local law allows access.":
+        "JMComic 可能包含成人内容（18+）。如果你未满 18 岁，或当地法律不允许访问，请取消。",
     "Connected to JMComic": "已连接 JMComic",
     "Disconnect from JMComic": "断开 JMComic 连接",
     "Retry connection": "重新连接 JMComic",
     "Disconnected from JMComic. Saved login settings have not changed.": "已断开 JMComic 连接。书库里保存的登录设置不变。",
-    "Open Explore to connect to JMComic. This does not send a request.": "打开「探索 JMComic」。点「连接 JMComic」后才会访问站点。",
+    "Open Explore to connect to JMComic. This does not send a request.": "打开「探索 JMComic」。确认连接后才会访问站点。",
     "Close the JMComic readers before disconnecting.": "请先关闭正在从 JMComic 读取书页的阅读窗口，再断开连接。",
     "JM downloads or checks are still active. Wait for them to finish or cancel them in the task list.":
         "还有 JM 下载或核对任务。请等待任务完成，或在任务列表中取消任务后再断开连接。",

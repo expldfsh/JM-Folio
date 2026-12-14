@@ -18,23 +18,33 @@ class JMSession(Controller):
         self.connecting = False
         self.error = ""
 
-    def request(self, action, reason, then, *, neutral=False):
-        """For a specific action outside Explore. Resume it only after an explicit connection."""
-        if self.connected:
-            then()
-        elif self.connecting:
-            self.app.footer.say(tr("JMComic is still connecting. Try this action again once connected."))
-        elif dialogs.confirm_action(
-            self.app.root, tr("Connect to JMComic?"), reason + "\n\n" + tr(
-                "JMFolio will contact JMComic directly. A saved login will be checked after connecting."
-            ), action, primary=not neutral, neutral=neutral,
-        ):
-            self.connect(then)
-
     def connect(self, then=None):
+        """Explore and its Retry button use the same prompt as action-specific connections."""
+        self.request(tr("Continue to JMComic"), "", then)
+
+    def request(self, action, reason, then):
+        """Ask once per connection, before reading a saved login or making any JM request."""
         app = self.app
-        if self.connected or self.connecting or app.switch_pending or app.tasks.stopping:
+        if app.switch_pending or app.tasks.stopping:
             return
+        if self.connected:
+            if then is not None:
+                then()
+            return
+        if self.connecting:
+            app.footer.say(tr("JMComic is still connecting. Try this action again once connected."))
+            return
+
+        warning = tr(
+            "JMComic may contain adult content (18+). Continue only if you are at least 18 and local law allows access."
+        )
+        if reason:
+            warning += "\n\n" + reason
+        if dialogs.confirm_action(app.root, tr("18+ content warning"), warning, action, neutral=True):
+            self._start_connection(then)
+
+    def _start_connection(self, then):
+        app = self.app
         self.connecting, self.error = True, ""
         app.account.update_login_button()
         app.browser.show_connection()

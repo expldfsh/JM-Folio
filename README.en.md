@@ -86,7 +86,7 @@ Connect your own Cloudflare R2 bucket to read the same books on multiple compute
 
 ## Connect to JMComic when you need it
 
-After each launch or library switch, open **Explore JMComic** and click **Connect to JMComic**. JMFolio checks the site and any saved login. It waits for you to search or choose a list before loading books.
+After each launch or library switch, open **Explore JMComic** and click **Connect to JMComic**. Read the prompt and choose whether to continue. Once you confirm, JMFolio checks the site and any saved login. It waits for you to search or choose a list before loading books.
 
 If you start an online read, download, comment lookup or book update while disconnected, a prompt explains what needs JMComic. Confirm to connect and continue, or cancel to stay disconnected.
 

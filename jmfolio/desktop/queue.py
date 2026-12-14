@@ -265,7 +265,7 @@ class Tasks:
                 tr("Connect and check"),
                 tr("Check {key} against JMComic and update matching details and files?", key=keys[0]) if len(keys) == 1
                 else tr("Check {count} comics against JMComic and update matching details and files?", count=len(keys)),
-                lambda: self.verify(keys, whole=whole, local_only=local_only), neutral=True,
+                lambda: self.verify(keys, whole=whole, local_only=local_only),
             )
             return 0
         if whole:

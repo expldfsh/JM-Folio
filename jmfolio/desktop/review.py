@@ -431,6 +431,6 @@ class Review(Controller):
             return
         prompt = question + "\n\n" + explanation
         if not app.session.connected:
-            app.session.request(tr("Connect and check"), prompt, queue, neutral=True)
+            app.session.request(tr("Connect and check"), prompt, queue)
         elif dialogs.confirm_action(app.root, title, prompt, tr("Check and update"), neutral=True):
             queue()

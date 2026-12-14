@@ -123,6 +123,7 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.ui.browser.online_tab = Mock(return_value=False)
         self.ui.switch_pending = False
         self.ui.tasks = Mock(stopping=False)
+        self.confirm = patch_for_test(self, "jmfolio.desktop.session.dialogs.confirm_action", Mock(return_value=True))
         self.ui.jm_pool = Mock()
         self.ui.jm_futures = set()
         self.future = Future()
@@ -229,10 +230,30 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.assertIsNone(self.ui.JM.user)
         self.assertIsNone(read_session(self.library))
 
+    def test_explore_warns_before_reading_a_saved_login_or_contacting_jm(self):
+        self.confirm.return_value = False
+        with patch("jmfolio.desktop.session.read_session") as read:
+            self.ui.session.connect()
+            read.assert_not_called()
+        self.confirm.assert_called_once()
+        _, title, prompt, _ = self.confirm.call_args.args
+        self.assertIn("18+", title)
+        self.assertIn("18+", prompt)
+        self.assertIn("JMComic", prompt)
+        self.assertTrue(self.confirm.call_args.kwargs["neutral"])
+        self.ui.jm_pool.submit.assert_not_called()
+        self.assertFalse(self.ui.session.connected)
+        self.assertFalse(self.ui.session.connecting)
+
     def test_declining_an_action_does_not_check_saved_login_or_contact_jm(self):
         resume = Mock()
-        with patch("jmfolio.desktop.session.dialogs.confirm_action", return_value=False):
-            self.ui.session.request("Connect and read", "Read?", resume)
+        self.confirm.return_value = False
+        self.ui.session.request("Connect and read", "Read?", resume)
+        self.confirm.assert_called_once()
+        _, _, prompt, action = self.confirm.call_args.args
+        self.assertIn("18+", prompt)
+        self.assertIn("Read?", prompt)
+        self.assertEqual(action, "Connect and read")
         self.ui.jm_pool.submit.assert_not_called()
         self.connect.assert_not_called()
         self.account.assert_not_called()
@@ -243,6 +264,10 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.run_connection()
         self.finish_request()
         self.assertEqual(self.ui.JM.user, "reader")
+        resume = Mock()
+        self.ui.session.request("Connect and read", "Read?", resume)
+        resume.assert_called_once_with()
+        self.confirm.assert_called_once()
         self.ui.online_opening, self.ui.online_volumes = set(), set()
         self.ui.tasks.rows = {}
         self.ui.comment_windows = {}
@@ -257,6 +282,11 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.assertEqual(read_session(self.library), self.saved)
         with self.assertRaises(RuntimeError):
             self.ui.session.jm_call(self.ui.JM.account)
+        self.confirm.return_value = False
+        self.ui.session.connect()
+        self.assertEqual(self.confirm.call_count, 2)
+        self.ui.jm_pool.submit.assert_called_once()
+        self.assertFalse(self.ui.session.connected)
 
     def test_failed_probe_stays_offline_and_manual_retry_resumes_once(self):
         resume = Mock()
@@ -276,6 +306,7 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.finish_request()
         self.assertTrue(self.ui.session.connected)
         self.assertFalse(self.ui.session.error)
+        self.assertEqual(self.confirm.call_count, 2)
         resume.assert_called_once_with()
 
 
