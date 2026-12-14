@@ -1,0 +1,55 @@
+name: 报告问题 / Bug report
+description: 程序报错、崩溃或结果异常 / Something failed or behaved unexpectedly.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        可用中文或英文。请先给截图和日志打码，使用虚构示例。请勿上传账号、Cookie、R2 密钥、凭证文件或真实书库。
+
+        Chinese and English are welcome. Use fictional examples and redact screenshots and logs. Never include logins, cookies, R2 keys, credentials or a real library.
+  - type: input
+    id: version
+    attributes:
+      label: JMFolio 版本 / Version
+      placeholder: 1.0.3 or dev + commit
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 操作系统 / Platform
+      options:
+      - Windows
+      - macOS (Apple Silicon)
+      - macOS (Intel)
+      - Linux
+      - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: 系统版本和安装方式 / OS version and installation
+      placeholder: Windows 11, portable ZIP
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 请写明所处的视图，以及作品是否有本地或云端文件。 / Include the view and where the files are stored.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 / Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual result
+      description: 可附已打码的报错或截图。 / Include a redacted message or screenshot if useful.
+    validations:
+      required: true

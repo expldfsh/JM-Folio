@@ -1,0 +1,48 @@
+name: 界面与交互 / Interface feedback
+description: 操作不顺手、提示不清楚或布局异常 / Share a confusing interaction or layout issue.
+labels:
+  - enhancement
+  - ui/ux
+body:
+  - type: markdown
+    attributes:
+      value: |
+        可用中文或英文。请先给截图和日志打码，使用虚构示例。请勿上传账号、Cookie、R2 密钥、凭证文件或真实书库。
+
+        Chinese and English are welcome. Use fictional examples and redact screenshots and logs. Never include logins, cookies, R2 keys, credentials or a real library.
+  - type: input
+    id: version
+    attributes:
+      label: JMFolio 版本 / Version
+      placeholder: 1.0.3 or dev + commit
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 操作系统 / Platform
+      options:
+      - Windows
+      - macOS (Apple Silicon)
+      - macOS (Intel)
+      - Linux
+      - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: 界面设置 / Display settings
+      placeholder: 中文 · 深色 · 125% · 1440 × 900
+  - type: textarea
+    id: where
+    attributes:
+      label: 哪个操作让你感到困惑？ / Where did you get stuck?
+      description: 请写明入口和操作顺序。 / Include the screen and action sequence.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 期望的交互 / What would make it easier?
+      description: 可附打码截图或草图。 / Redacted screenshots or sketches are welcome.
