@@ -14,7 +14,9 @@ def main():
             raise SystemExit(str(error)) from error
         return
 
-    from jmfolio.desktop import app
+    from jmfolio.desktop.app import run
+
+    run()
 
 
 if __name__ == "__main__":

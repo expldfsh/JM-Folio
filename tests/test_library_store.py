@@ -1,4 +1,3 @@
-import ast
 import hashlib
 import os
 import sqlite3
@@ -11,10 +10,26 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from desktop_support import patch_for_test
+
+from jmfolio.desktop.app import Application
 from jmfolio.library import library_store
-from jmfolio.library.library_store import (CATALOG, CHECK_PREFIX, TEMP, LibraryError, LibraryLock, check_catalog, library_file,
-                           open_catalog, read_pointer, read_settings, remove_abandoned_check_copies, stored_path,
-                           write_pointer, write_settings)
+from jmfolio.library.library_store import (
+    CATALOG,
+    CHECK_PREFIX,
+    TEMP,
+    LibraryError,
+    LibraryLock,
+    check_catalog,
+    library_file,
+    open_catalog,
+    read_pointer,
+    read_settings,
+    remove_abandoned_check_copies,
+    stored_path,
+    write_pointer,
+    write_settings,
+)
 
 # Dirty more pages than SQLite's cache, then end the writer without a commit.
 WRITE_AND_EXIT = """
@@ -30,8 +45,7 @@ def interrupt_a_write(folder):
     """Leave a hot rollback journal, as a crash in the middle of a large write does."""
     path = Path(folder) / CATALOG
     with closing(open_catalog(folder, create=True)) as db, db:
-        db.executemany("INSERT INTO books(id,meta) VALUES(?,?)",
-                       ((str(i), "a" * 800) for i in range(500)))
+        db.executemany("INSERT INTO books(id,meta) VALUES(?,?)", ((str(i), "a" * 800) for i in range(500)))
     assert subprocess.run([sys.executable, "-B", "-c", WRITE_AND_EXIT, str(path)]).returncode == 7
     return path, path.with_name(CATALOG + "-journal")
 
@@ -67,11 +81,15 @@ class LibraryStoreTests(unittest.TestCase):
             root = Path(folder)
             with closing(open_catalog(root, create=True, initialize_temp=True)) as db, db:
                 db.execute("INSERT INTO books(id) VALUES ('JM1')")
-                db.execute("INSERT INTO editions(id,hash,path,pages) VALUES ('JM1',?,?,'[]')",
-                           (hashlib.sha256(b"kept").hexdigest(), r"Books\JM1\kept.zip"))
+                db.execute(
+                    "INSERT INTO editions(id,hash,path,pages) VALUES ('JM1',?,?,'[]')",
+                    (hashlib.sha256(b"kept").hexdigest(), r"Books\JM1\kept.zip"),
+                )
                 # A repair moved a second copy, but the catalog still points at the old path.
-                db.execute("INSERT INTO editions(id,hash,path,pages) VALUES ('JM1',?,?,'[]')",
-                           (hashlib.sha256(b"orphan").hexdigest(), "Books/JM1/original.zip"))
+                db.execute(
+                    "INSERT INTO editions(id,hash,path,pages) VALUES ('JM1',?,?,'[]')",
+                    (hashlib.sha256(b"orphan").hexdigest(), "Books/JM1/original.zip"),
+                )
             (root / "Books" / "JM1").mkdir()
             files = {}
             for name, data in (("kept", b"kept"), ("orphan", b"orphan"), ("other", b"other")):
@@ -159,10 +177,6 @@ class LibraryStoreTests(unittest.TestCase):
             self.assertEqual(list(root.iterdir()), [pointer])
 
     def test_fresh_install_ignores_the_old_home_pointer(self):
-        # folio.py creates the desktop at import time. Run its startup handler up to the folder picker.
-        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
-        tree = ast.parse(source.read_text(encoding="utf-8"))
-        tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "open_library"]
         with tempfile.TemporaryDirectory() as home:
             program = Path(home) / "program"
             program.mkdir()
@@ -172,12 +186,20 @@ class LibraryStoreTests(unittest.TestCase):
             default = program / "Data"
             reader, root, dialogs = Mock(wraps=read_pointer), Mock(), Mock()
             dialogs.choose_first_library.return_value = None
-            ui = dict(vars(library_store), POINTER=pointer, LEGACY_POINTER=old, read_pointer=reader,
-                      requested_library=lambda: (None, False), default_library=lambda: default,
-                      offered_library=lambda: default, root=root, dialogs=dialogs)
-            exec(compile(tree, str(source), "exec"), ui)
+            ui = Application()
+            ui.POINTER = pointer
+            self.mock_read_pointer = patch_for_test(self, "jmfolio.desktop.startup.read_pointer", reader)
+            ui.startup.requested_library = lambda: (None, False)
+            self.mock_default_library = patch_for_test(
+                self, "jmfolio.desktop.startup.default_library", lambda: default
+            )
+            self.mock_offered_library = patch_for_test(
+                self, "jmfolio.desktop.startup.offered_library", lambda: default
+            )
+            ui.root = root
+            self.mock_dialogs = patch_for_test(self, "jmfolio.desktop.startup.dialogs", dialogs)
             with patch.object(Path, "home", return_value=Path(home)), self.assertRaises(SystemExit):
-                ui["open_library"]()
+                ui.startup.open_library()
             reader.assert_called_once_with(pointer)
             dialogs.choose_first_library.assert_called_once_with(root, default)
             self.assertTrue(old.exists())
@@ -222,8 +244,7 @@ class LibraryStoreTests(unittest.TestCase):
             self.assertEqual(conflict.read_bytes(), b"keep me")
 
     def test_foreign_catalogs_are_untouched(self):
-        for schema in ("", "CREATE TABLE books(title TEXT)",
-                       "CREATE TABLE books(id TEXT, meta TEXT, cover TEXT)"):
+        for schema in ("", "CREATE TABLE books(title TEXT)", "CREATE TABLE books(id TEXT, meta TEXT, cover TEXT)"):
             with self.subTest(schema=schema), tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / CATALOG
                 with closing(sqlite3.connect(path)) as db:
@@ -254,8 +275,10 @@ class LibraryStoreTests(unittest.TestCase):
                 inspected.append(Path(path))
                 return real_inspect(path, mode)
 
-            with patch.object(tempfile, "tempdir", system_temp), \
-                    patch.object(library_store, "inspect_catalog_file", spy):
+            with (
+                patch.object(tempfile, "tempdir", system_temp),
+                patch.object(library_store, "inspect_catalog_file", spy),
+            ):
                 check_catalog(folder)
             snapshots = [path for path in inspected if path.parent != Path(folder)]
             self.assertTrue(snapshots)

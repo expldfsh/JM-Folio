@@ -1,22 +1,30 @@
 """Download acknowledgments, transfer progress and explicit task-window activation."""
-import ast
+
 import errno
-from pathlib import Path
-import threading
 import tkinter as tk
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock
 
+from desktop_support import patch_for_test
+
 from jmfolio import i18n
+from jmfolio.desktop.app import Application
+from jmfolio.desktop.queue import Tasks
 from jmfolio.jm import jm_source
 from jmfolio.ui import task_feedback as ui
 from jmfolio.ui import theme
 
 
 def download(number=1, **changes):
-    task = dict(id=number, title=f"Book {number}", key=f"JM{number}", kind="download",
-                state="running", report={"step": "pages", "pages": 32, "total": 120})
+    task = dict(
+        id=number,
+        title=f"Book {number}",
+        key=f"JM{number}",
+        kind="download",
+        state="running",
+        report={"step": "pages", "pages": 32, "total": 120},
+    )
     task.update(changes)
     return task
 
@@ -46,15 +54,21 @@ class FeedbackTests(unittest.TestCase):
     def test_cloud_size_keeps_small_archives_and_unknown_lengths_legible(self):
         self.assertEqual(ui.byte_counts(42, 100), "42 / 100 B")
         self.assertEqual(ui.byte_counts(2048, None), "2.0 KiB transferred")
-        self.assertEqual(ui.byte_counts(2 ** 19, 2 ** 20), "0.5 / 1.0 MiB")
+        self.assertEqual(ui.byte_counts(2**19, 2**20), "0.5 / 1.0 MiB")
 
     def test_reader_wait_cancel_retry_and_local_success_with_cloud_failure(self):
-        for state, label in (("waiting", "Waiting to download"), ("cancelling", "Canceling…"),
-                             ("failed", "Download failed · Retry"), ("cancelled", "Download to library")):
+        for state, label in (
+            ("waiting", "Waiting to download"),
+            ("cancelling", "Canceling…"),
+            ("failed", "Download failed · Retry"),
+            ("cancelled", "Download to library"),
+        ):
             self.assertEqual(ui.reader_caption(download(state=state), False)[0], label)
         self.assertEqual(ui.reader_caption(download(state="done"), True), ("In library", "success"))
-        self.assertEqual(ui.reader_caption(download(state="failed", local_saved="hash"), True),
-                         ("Upload failed · Retry", "error"))
+        self.assertEqual(
+            ui.reader_caption(download(state="failed", local_saved="hash"), True),
+            ("Upload failed · Retry", "error"),
+        )
 
     def test_new_queue_entry_does_not_replace_the_running_progress(self):
         for language, label in (("en", "Added to download queue"), ("zh", "已加入下载队列")):
@@ -99,8 +113,10 @@ class FeedbackTests(unittest.TestCase):
 
     def test_paused_queue_and_failure_remain_actionable_after_notices_expire(self):
         failed, queued = download(state="failed"), download(2, state="waiting")
+
         def message(active, errors, reason):
             return ui.describe(active, errors, reason, None, lambda t: "Failed · offline", lambda t: "Download")
+
         paused = message([queued], [failed], "offline")
         self.assertEqual((paused.tone, paused.detail, paused.task), ("warning", "offline", failed))
         failure = message([], [failed], "")
@@ -119,89 +135,95 @@ class FeedbackTests(unittest.TestCase):
 
 
 class QueueTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # Use the app's real queue handlers without importing the desktop or accessing a library.
-        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
-        tree = ast.parse(source.read_text(encoding="utf-8"))
-        names = {"Tasks", "show_tasks", "task_counts", "row_status", "cloud_task_status", "library_transfer", "transfer_pending",
-                 "download_selected", "receive_cloud", "transfer_text", "failure_reason"}
-        tree.body = [n for n in tree.body if getattr(n, "name", None) in names or
-                     (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "RESULTS")]
-        cls.handlers = compile(tree, str(source), "exec")
-
     def setUp(self):
         self.cloud = SimpleNamespace(identifier="test", books={}, writable=True, pending=False)
-        self.app = dict(tr=i18n.tr, task_feedback=ui, root=Mock(), task_list=Mock(), task_summary=Mock(),
-                        threading=threading, jm_source=jm_source, cloud=self.cloud, errno=errno, readable=dict,
-                        library_check_button=Mock(), library_check_reason=lambda: "", update_download_panel=Mock(),
-                        tree=Mock(), search_mode=Mock(), online_tab=lambda: False, switch_pending=False,
-                        comic_title=str, result_of=lambda key: {}, r2_ui=Mock(), say=Mock())
-        exec(self.handlers, self.app)
-        self.tasks = self.app["tasks"] = self.app["Tasks"]()
+        self.app = Application()
+        self.app.root = Mock()
+        self.app.task_list = Mock()
+        self.app.task_summary = Mock()
+        self.app.jm_source = jm_source
+        self.app.cloud = self.cloud
+        self.app.catalog.readable = dict
+        self.app.help_text.library_check_reason = lambda: ""
+        self.app.selection.update_download_panel = Mock()
+        self.app.tree = Mock()
+        self.app.search_mode = Mock()
+        self.app.browser.online_tab = lambda: False
+        self.app.switch_pending = False
+        self.app.catalog.comic_title = str
+        self.app.catalog.result_of = lambda key: {}
+        self.mock_r2_ui = patch_for_test(self, "jmfolio.desktop.selection.r2_ui", Mock())
+        self.app.footer.say = Mock()
+        self.tasks = self.app.tasks = Tasks(self.app)
+
         def run(task):
             self.tasks.running[task["kind"]] = task
             task["state"] = "running"
+
         self.tasks.run_download = self.tasks.run_cloud = self.tasks.run_verify = run
 
     def test_immediate_refresh_on_download_retry_and_check_without_a_window(self):
         tasks = self.tasks
         self.assertEqual(tasks.download(["JM1", "JM1", "JM2"], "local"), 2)
-        self.app["task_summary"].set.assert_called_once()
-        self.app["update_download_panel"].assert_called_once()
+        self.app.task_summary.set.assert_called_once()
+        self.app.selection.update_download_panel.assert_called_once()
         self.assertEqual(tasks.state("JM1"), "running")
-        self.assertEqual(self.app["transfer_text"](tasks.of("JM2")), "In download queue · No. 1")
+        self.assertEqual(self.app.progress.transfer_text(tasks.of("JM2")), "In download queue · No. 1")
         self.assertEqual(tasks.download(["JM2"], "local"), 0)
         tasks.paused = "offline"
-        self.assertIn("offline", self.app["transfer_text"](tasks.of("JM2")))
+        self.assertIn("offline", self.app.progress.transfer_text(tasks.of("JM2")))
         tasks.cancel(tasks.of("JM2"))
         tasks.retry(tasks.of("JM2"))
         self.assertEqual(tasks.state("JM2"), "waiting")
         tasks.verify(["JM3"])
-        self.app["task_list"].show.assert_not_called()
-        self.assertGreater(self.app["task_list"].refresh.call_count, 1)
+        self.app.task_list.show.assert_not_called()
+        self.assertGreater(self.app.task_list.refresh.call_count, 1)
 
     def test_mixed_selection_refreshes_once_and_skips_duplicates(self):
         self.cloud.books = {"JM1": {"editions": {"a": {}, "b": {}}}}
-        self.app.update(selected_keys=lambda: ["JM1", "JM2", "JM3"], readable=lambda: {"JM3": True})
-        self.app["r2_ui"].destination.return_value = "local"
-        self.app["download_selected"]()
-        self.app["task_summary"].set.assert_called_once()
+        self.app.catalog.selected_keys = lambda: ["JM1", "JM2", "JM3"]
+        self.app.catalog.readable = lambda: {"JM3": True}
+        self.mock_r2_ui.destination.return_value = "local"
+        self.app.selection.download_selected()
+        self.app.task_summary.set.assert_called_once()
         self.assertEqual([t["kind"] for t in self.tasks.rows.values()], ["cloud", "cloud", "download"])
-        self.assertTrue(self.app["transfer_pending"]("JM1"))
-        self.app["download_selected"]()
+        self.assertTrue(self.app.progress.transfer_pending("JM1"))
+        self.app.selection.download_selected()
         self.assertEqual(len(self.tasks.rows), 3)
-        self.app["task_list"].show.assert_not_called()
-        self.assertFalse(self.app["say"].call_args.kwargs["notice"])
+        self.app.task_list.show.assert_not_called()
+        self.assertFalse(self.app.footer.say.call_args.kwargs["notice"])
 
     def test_filtered_tasks_relist_on_category_change_but_not_percentage_ticks(self):
         filters = {"JM1": ("Catalog only", "No file")}
-        self.app.update(filter_rows=filters, status_filter=Mock(), sort_column="added", refresh=Mock())
-        self.app["search_mode"].get.return_value = "library"
-        self.app["status_filter"].get.return_value = "Transfers"
-        self.app["tree"].exists.return_value = False
+        self.app.filter_rows = filters
+        self.app.status_filter = Mock()
+        self.app.sort_column = "added"
+        self.app.catalog.refresh = Mock()
+        self.app.search_mode.get.return_value = "library"
+        self.app.status_filter.get.return_value = "Transfers"
+        self.app.tree.exists.return_value = False
         self.tasks.download(["JM1"], "local")
-        self.app["refresh"].assert_called_once_with(announce=False)
+        self.app.catalog.refresh.assert_called_once_with(announce=False)
         self.assertEqual(filters["JM1"][1], "Transfers")
-        self.app["tree"].exists.return_value = True
+        self.app.tree.exists.return_value = True
         task = self.tasks.of("JM1")
         task.update(report={"step": "pages", "pages": 8, "total": 10})
-        self.app["show_tasks"]()
-        self.app["tree"].set.assert_called_with("JM1", "Status", "Downloading · 80%")
-        self.assertEqual(self.app["refresh"].call_count, 1)
+        self.app.progress.show_tasks()
+        self.app.tree.set.assert_called_with("JM1", "Status", "Downloading · 80%")
+        self.assertEqual(self.app.catalog.refresh.call_count, 1)
         task["state"] = "failed"
-        self.app["show_tasks"]()
-        self.assertEqual(self.app["refresh"].call_count, 2)
-        self.app["status_filter"].get.return_value = "Download failed"
+        self.app.progress.show_tasks()
+        self.assertEqual(self.app.catalog.refresh.call_count, 2)
+        self.app.status_filter.get.return_value = "Download failed"
         self.tasks.remove([task])
         self.assertEqual(filters["JM1"][1], "No file")
-        self.assertEqual(self.app["refresh"].call_count, 3)
+        self.assertEqual(self.app.catalog.refresh.call_count, 3)
 
     def test_disk_full_is_actionable_and_localized(self):
         for lang, words in (("zh", "磁盘空间不足"), ("en", "disk space")):
             i18n.set_language(lang)
             self.addCleanup(i18n.set_language, "en")
-            self.assertIn(words, self.app["failure_reason"](OSError(errno.ENOSPC, "no space")))
+            self.assertIn(words, self.app.progress.failure_reason(OSError(errno.ENOSPC, "no space")))
 
 
 class FooterWidgetTests(unittest.TestCase):

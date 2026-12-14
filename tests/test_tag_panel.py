@@ -1,27 +1,30 @@
 """Exercise real filter commands without starting the application or opening a user's library."""
-import ast
-from pathlib import Path
+
 import tempfile
 import tkinter as tk
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
+from desktop_support import patch_for_test
+
 from jmfolio import i18n
+from jmfolio.desktop.app import Application
 from jmfolio.library.library_store import read_settings, write_settings
-from jmfolio.ui.tag_panel import TagPanel
 from jmfolio.library.tags import NONE, TagOptions
 from jmfolio.ui import theme
+from jmfolio.ui.tag_panel import TagPanel
 
 
 def tag_handlers(library, options):
-    path = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    names = {"toggle_tag", "toggle_hidden", "set_hidden_tags", "clear_tags", "search_exclusions"}
-    tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
-    ui = dict(library=library, tag_filter=options.included, hidden_tags=options.hidden, tag_counts=options.counts,
-              NO_TAGS=NONE, HIDDEN_SETTING="hidden_tags", read_settings=read_settings, write_settings=write_settings,
-              tr=i18n.tr, show_tag_row=Mock(), refresh=Mock(), say=Mock())
-    exec(compile(tree, str(path), "exec"), ui)
+    ui = Application()
+    ui.library = library
+    ui.tag_filter = options.included
+    ui.hidden_tags = options.hidden
+    ui.tag_counts = options.counts
+    ui.filters.show_tag_row = Mock()
+    ui.catalog.refresh = Mock()
+    ui.footer.say = Mock()
     return ui
 
 
@@ -36,45 +39,51 @@ class TagCommandTests(unittest.TestCase):
     def test_hiding_is_explicit_persistent_and_mutually_exclusive(self):
         ui = self.ui
         write_settings(self.library, {"theme": "dark"})
-        ui["toggle_tag"]("aa")
-        ui["refresh"].assert_called_once_with(notice=False)
-        ui["toggle_hidden"]("aa")
+        ui.filters.toggle_tag("aa")
+        ui.catalog.refresh.assert_called_once_with(notice=False)
+        ui.filters.toggle_hidden("aa")
         self.assertEqual(self.options.included, {})
         self.assertEqual(self.options.hidden, {"aa": "Aa"})
-        ui["toggle_tag"]("aa")
-        ui["toggle_tag"]("bb", "Bb")
+        ui.filters.toggle_tag("aa")
+        ui.filters.toggle_tag("bb", "Bb")
         self.assertEqual(self.options.included, {"bb": "Bb"})
-        ui["clear_tags"]()
+        ui.filters.clear_tags()
         self.assertEqual(self.options.included, {})
-        self.assertEqual(ui["search_exclusions"](), ["Aa"])
+        self.assertEqual(ui.filters.search_exclusions(), ["Aa"])
         self.assertEqual(read_settings(self.library), {"theme": "dark", "hidden_tags": ["Aa"]})
-        ui["toggle_hidden"]("aa")
+        ui.filters.toggle_hidden("aa")
         self.assertEqual(read_settings(self.library)["hidden_tags"], [])
         self.assertEqual(self.options.hidden, {})
-        self.assertTrue(all(call.kwargs == {"notice": False} for call in ui["refresh"].call_args_list))
+        self.assertTrue(all(call.kwargs == {"notice": False} for call in ui.catalog.refresh.call_args_list))
 
     def test_save_failure_does_not_remove_an_included_tag(self):
         self.options.included["aa"] = "Aa"
-        self.ui["write_settings"] = Mock(side_effect=OSError("read-only"))
-        self.ui["toggle_hidden"](NONE)
-        self.ui["write_settings"].assert_not_called()
-        self.ui["toggle_hidden"]("aa")
-        self.ui["say"].assert_called_once()
-        self.ui["refresh"].assert_not_called()
+        self.mock_write_settings = patch_for_test(
+            self, "jmfolio.desktop.filters.write_settings", Mock(side_effect=OSError("read-only"))
+        )
+        self.ui.filters.toggle_hidden(NONE)
+        self.mock_write_settings.assert_not_called()
+        self.ui.filters.toggle_hidden("aa")
+        self.ui.footer.say.assert_called_once()
+        self.ui.catalog.refresh.assert_not_called()
         self.assertEqual(self.options.included, {"aa": "Aa"})
         self.assertEqual(self.options.hidden, {})
 
     def test_unhide_all_saves_once_and_keeps_the_original_state_if_saving_fails(self):
         self.options.included["aa"] = "Aa"
         self.options.hidden.update({"b": "B", "c": "C"})
-        self.ui["write_settings"] = Mock(side_effect=OSError("read-only"))
-        self.ui["set_hidden_tags"]({})
-        self.ui["refresh"].assert_not_called()
+        self.mock_write_settings = patch_for_test(
+            self, "jmfolio.desktop.filters.write_settings", Mock(side_effect=OSError("read-only"))
+        )
+        self.ui.filters.set_hidden_tags({})
+        self.ui.catalog.refresh.assert_not_called()
         self.assertEqual(self.options.hidden, {"b": "B", "c": "C"})
-        self.ui["write_settings"] = Mock(wraps=write_settings)
-        self.ui["set_hidden_tags"]({})
-        self.ui["write_settings"].assert_called_once()
-        self.ui["refresh"].assert_called_once_with(notice=False)
+        self.mock_write_settings = patch_for_test(
+            self, "jmfolio.desktop.filters.write_settings", Mock(wraps=write_settings)
+        )
+        self.ui.filters.set_hidden_tags({})
+        self.mock_write_settings.assert_called_once()
+        self.ui.catalog.refresh.assert_called_once_with(notice=False)
         self.assertEqual(self.options.included, {"aa": "Aa"})
         self.assertEqual(self.options.hidden, {})
         self.assertEqual(read_settings(self.library)["hidden_tags"], [])
@@ -97,11 +106,21 @@ class TagWidgetTests(unittest.TestCase):
         counts = {f"tag {n:03}": [f"Tag {n:03}", 200 - n] for n in range(200)}
         self.options = TagOptions({}, {}, counts, {})
         ui = tag_handlers(self.library, self.options)
-        self.panel = TagPanel(self.root, self.library, self.options, lambda: 7, ui["toggle_tag"],
-                              ui["toggle_hidden"], ui["clear_tags"], lambda: ui["set_hidden_tags"]({}), str, Mock())
+        self.panel = TagPanel(
+            self.root,
+            self.library,
+            self.options,
+            lambda: 7,
+            ui.filters.toggle_tag,
+            ui.filters.toggle_hidden,
+            ui.filters.clear_tags,
+            lambda: ui.filters.set_hidden_tags({}),
+            str,
+            Mock(),
+        )
         self.addCleanup(theme.listeners.remove, self.panel.recolor)
         self.addCleanup(self.panel.close)
-        ui["refresh"].side_effect = lambda **kw: self.panel.fill()
+        ui.catalog.refresh.side_effect = lambda **kw: self.panel.fill()
         self.panel.show()
         self.root.update()
         self.table = self.panel.table
@@ -116,7 +135,7 @@ class TagWidgetTests(unittest.TestCase):
         panel, t, c = self.panel, self.table, self.canvas
         panel.find.set("tag 0")
         self.root.update()
-        c.yview_moveto(.54)
+        c.yview_moveto(0.54)
         self.root.update()
         keys, top, origin = list(t.keys), c.canvasy(0), c.winfo_rooty()
         y = c.winfo_height() // 2
@@ -164,8 +183,10 @@ class TagWidgetTests(unittest.TestCase):
         self.assertTrue(panel.hidden.chips.buttons["old"].winfo_ismapped())
         self.assertTrue(panel.included.chips.buttons["tag 003"].winfo_ismapped())
         self.assertEqual(panel.hidden.title.cget("text"), i18n.tr("Hidden ({count})", count=1))
-        self.assertEqual(panel.summary.cget("text"), i18n.tr("Showing {matches} · {excluded} hidden by tags",
-                                                            matches=7, excluded=4))
+        self.assertEqual(
+            panel.summary.cget("text"),
+            i18n.tr("Showing {matches} · {excluded} hidden by tags", matches=7, excluded=4),
+        )
         before = list(panel.table.keys)
         panel.hidden.chips.buttons["old"].invoke()
         self.root.update()

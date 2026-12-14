@@ -1,103 +1,125 @@
 """Single selection and reading paths without opening a real library or contacting JM/R2."""
-import ast
-from collections import Counter
-from dataclasses import replace
+
 import datetime
 import json
-from pathlib import Path
 import sqlite3
 import tempfile
 import tkinter as tk
-from types import SimpleNamespace
-from tkinter import ttk
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from tkinter import ttk
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from jmfolio.ui import dialogs
-from jmfolio import i18n
-from jmfolio.jm import jm_source
-from jmfolio.cloud import r2_library
-from jmfolio.library.library_files import comic_day, restore, trash_comic, trash_file, trash_items
-from jmfolio.library.library_store import SCHEMA, library_file, open_catalog
-from jmfolio.library.tags import NONE, split_tags
-from jmfolio.ui import theme
-from jmfolio.ui import toolbar
-from jmfolio.ui.library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
+from desktop_support import patch_for_test
 
+from jmfolio import i18n
+from jmfolio.desktop.app import Application
+from jmfolio.jm import jm_source
+from jmfolio.library.library_files import (
+    restore,
+    trash_items,
+)
+from jmfolio.library.library_store import SCHEMA, open_catalog
+from jmfolio.ui import dialogs, theme, toolbar
+from jmfolio.ui.library_panel import (
+    LibraryPanel,
+    Selection,
+    choose_deletion,
+    choose_editions,
+    edition_choices,
+)
 
 CATALOG = Selection("JM123", True, frozenset(), frozenset())
-
-
-def handlers(names, **context):
-    # Importing folio opens a library. Run just the handlers against the fixture.
-    file = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
-    tree = ast.parse(file.read_text(encoding="utf-8"))
-    tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
-    exec(compile(tree, str(file), "exec"), context)
-    return context
 
 
 class ReadingTests(unittest.TestCase):
     def test_prompt_priorities(self):
         cloud = replace(CATALOG, connection="r2", verified=True, remote=frozenset({"zip"}))
-        for selection, title in ((CATALOG, "Not downloaded"), (cloud, "Cloud only"),
-                                 (replace(cloud, verified=False), "Cloud unverified"),
-                                 (replace(cloud, missing=True), "Local file missing"),
-                                 (replace(cloud, transfer="waiting"), "Waiting to download"),
-                                 (replace(cloud, transfer="running"), "Downloading…")):
+        for selection, title in (
+            (CATALOG, "Not downloaded"),
+            (cloud, "Cloud only"),
+            (replace(cloud, verified=False), "Cloud unverified"),
+            (replace(cloud, missing=True), "Local file missing"),
+            (replace(cloud, transfer="waiting"), "Waiting to download"),
+            (replace(cloud, transfer="running"), "Downloading…"),
+        ):
             self.assertEqual(selection.online_prompt()[0], title)
 
     def setUp(self):
-        self.ui = handlers({"open_selected", "read", "offer_online"}, root=Mock(), dialogs=Mock(),
-                           current=lambda: "JM123", selection_for=lambda *args: CATALOG,
-                           tree=Mock(), readable=dict, readable_editions=Mock(return_value=[]),
-                           import_running=False, switch_pending=False, read_online=Mock(), tr=i18n.tr,
-                           ask_number=Mock(return_value=2), edition_label=lambda p, h: p, json=json, readers={},
-                           library=Mock(), library_file=Mock(), LibraryVolume=Mock(), open_reader=Mock(),
-                           online_positions={})
-        self.ui["tree"].selection.return_value = ("JM123",)
+        self.ui = Application()
+        self.ui.root = Mock()
+        self.mock_dialogs = patch_for_test(self, "jmfolio.desktop.reading.dialogs", Mock())
+        self.ui.catalog.current = lambda: "JM123"
+        self.ui.catalog.selection_for = lambda *args: CATALOG
+        self.ui.tree = Mock()
+        self.ui.catalog.readable = dict
+        self.ui.catalog.readable_editions = Mock(return_value=[])
+        self.ui.import_running = False
+        self.ui.switch_pending = False
+        self.ui.reading.read_online = Mock()
+        self.mock_ask_number = patch_for_test(self, "jmfolio.desktop.reading.ask_number", Mock(return_value=2))
+        self.mock_edition_label = patch_for_test(self, "jmfolio.desktop.reading.edition_label", lambda p, h: p)
+        self.ui.readers = {}
+        self.ui.library = Mock()
+        self.mock_library_file = patch_for_test(self, "jmfolio.desktop.reading.library_file", Mock())
+        self.mock_LibraryVolume = patch_for_test(self, "jmfolio.desktop.reading.LibraryVolume", Mock())
+        self.ui.viewer.open_reader = Mock()
+        self.ui.online_positions = {}
+        self.ui.tree.selection.return_value = ("JM123",)
 
     def test_activation_asks_once_and_explicit_action_is_direct(self):
-        ask = self.ui["dialogs"].confirm_action
+        ask = self.mock_dialogs.confirm_action
         ask.return_value = False
-        self.ui["open_selected"]()
-        self.ui["read_online"].assert_not_called()
-        self.ui["read"]()
-        self.ui["read_online"].assert_called_once_with("123")
+        self.ui.reading.open_selected()
+        self.ui.reading.read_online.assert_not_called()
+        self.ui.reading.read()
+        self.ui.reading.read_online.assert_called_once_with("123")
         ask.assert_called_once()
         ask.return_value = True
-        self.ui["open_selected"]()
-        self.assertEqual(self.ui["read_online"].call_count, 2)
-        self.ui["tree"].selection.return_value = ("jm:123",)
-        self.ui["open_selected"]()
+        self.ui.reading.open_selected()
+        self.assertEqual(self.ui.reading.read_online.call_count, 2)
+        self.ui.tree.selection.return_value = ("jm:123",)
+        self.ui.reading.open_selected()
         self.assertEqual(ask.call_count, 2)
 
     def test_local_edition_choice_and_independent_positions(self):
         editions = [("a", "one.zip", '["1","2"]', 1), ("b", "two.zip", '["1"]', 0)]
-        self.ui["readable_editions"].return_value = editions
-        self.ui["open_selected"]()
-        self.assertIn("Continue · page 2", self.ui["ask_number"].call_args.args[2])
-        self.assertEqual(self.ui["LibraryVolume"].call_args.args[1], "b")
-        self.ui["read_online"].assert_not_called()
-        self.ui["dialogs"].confirm_action.assert_not_called()
+        self.ui.catalog.readable_editions.return_value = editions
+        self.ui.reading.open_selected()
+        self.assertIn("Continue · page 2", self.mock_ask_number.call_args.args[2])
+        self.assertEqual(self.mock_LibraryVolume.call_args.args[2], "b")
+        self.ui.reading.read_online.assert_not_called()
+        self.mock_dialogs.confirm_action.assert_not_called()
 
 
 class LayoutTests(unittest.TestCase):
     def test_compact_layout_tracks_real_editions(self):
-        self.assertEqual(CATALOG.rows(), [("read",), ("download", "import"), ("comments", "update"), ("manage", "delete")])
+        self.assertEqual(
+            CATALOG.rows(), [("read",), ("download", "import"), ("comments", "update"), ("manage", "delete")]
+        )
         saved = replace(CATALOG, local=frozenset({"a"}), position=31)
         self.assertEqual(saved.rows(), [("read",), ("comments", "update"), ("manage", "delete")])
         self.assertEqual(saved.read_label, "Continue · page 32")
         self.assertEqual(replace(saved, local=frozenset({"a", "b"})).read_label, "Read")
         self.assertEqual(CATALOG.read_label, "Read online")
         self.assertIn(("review",), replace(saved, reviews=1).rows())
-        self.assertEqual(replace(CATALOG, transfer="running").rows(pending=True),
-                         [("read",), ("transfer",), ("comments", "update")])
+        self.assertEqual(
+            replace(CATALOG, transfer="running").rows(pending=True),
+            [("read",), ("transfer",), ("comments", "update")],
+        )
         self.assertEqual(replace(CATALOG, transfer="done").rows(), CATALOG.rows())
 
     def test_one_sided_difference_only_describes_actual_changes(self):
-        extra = replace(CATALOG, local=frozenset({"a", "b"}), remote=frozenset({"a"}),
-                        connection="r2", verified=True, writable=True)
+        extra = replace(
+            CATALOG,
+            local=frozenset({"a", "b"}),
+            remote=frozenset({"a"}),
+            connection="r2",
+            verified=True,
+            writable=True,
+        )
         cloud, local = edition_choices(extra)
         self.assertEqual(cloud[2], "Move 1 edition to Recently Deleted.")
         self.assertEqual(local[2], "Upload 1 edition.")
@@ -129,80 +151,126 @@ class CatalogTests(unittest.TestCase):
         self.db.executescript(SCHEMA)
         self.stamp = "2026-01-12T00:23:45.456789+00:00"
         for key, tags in (("JM1", "A"), ("JM2", "A, B"), ("JM3", "A, Hidden"), ("JM4", "C")):
-            self.db.execute("INSERT INTO books(id,meta,added,updated) VALUES(?,?,?,?)",
-                            (key, json.dumps({"Tags": tags}), self.stamp, self.stamp))
+            self.db.execute(
+                "INSERT INTO books(id,meta,added,updated) VALUES(?,?,?,?)",
+                (key, json.dumps({"Tags": tags}), self.stamp, self.stamp),
+            )
         self.db.execute("INSERT INTO editions(id,hash,pages,read_at) VALUES('JM1','a','[]',?)", (self.stamp,))
 
     def test_only_the_addition_time_in_details_includes_seconds(self):
         tree = Mock()
         tree.selection.return_value = ("JM1",)
-        app = handlers({"detail", "local_date", "selected_keys", "current"}, db=self.db, tree=tree,
-                       datetime=datetime, result_selected=Mock(), show_panel=Mock(), set_actions=Mock(),
-                       single_panel=Mock(), book=lambda key: {}, readable_editions=lambda key: [],
-                       availability={"hashes": {}}, cloud=SimpleNamespace(books={}), tr=i18n.tr,
-                       details=Mock(), show_info=Mock())
-        app["detail"]()
+        app = Application()
+        app.db = self.db
+        app.tree = tree
+        app.selection.result_selected = Mock()
+        app.selection.show_panel = Mock()
+        app.window.set_actions = Mock()
+        app.single_panel = Mock()
+        app.catalog.book = lambda key: {}
+        app.catalog.readable_editions = lambda key: []
+        app.availability = {"hashes": {}}
+        app.cloud = SimpleNamespace(books={})
+        app.details = Mock()
+        app.selection.show_info = Mock()
+        app.catalog.detail()
         moment = datetime.datetime.fromisoformat(self.stamp).astimezone()
-        self.assertEqual(app["details"].set.call_args.args[0].splitlines(), [
-            f"Added on {moment:%Y-%m-%d %H:%M:%S}", f"Details last changed on {moment:%Y-%m-%d}",
-            f"Last read on {moment:%Y-%m-%d}"])
+        self.assertEqual(
+            app.details.set.call_args.args[0].splitlines(),
+            [
+                f"Added on {moment:%Y-%m-%d %H:%M:%S}",
+                f"Details last changed on {moment:%Y-%m-%d}",
+                f"Last read on {moment:%Y-%m-%d}",
+            ],
+        )
 
     def test_filters_count_alternatives_and_never_include_hidden_books(self):
         tree = Mock()
-        tree.get_children.side_effect = lambda: tuple(app["sort_data"])
+        tree.get_children.side_effect = lambda: tuple(app.sort_data)
         tree.selection.return_value = ()
         query, location, status = Mock(), Mock(), Mock()
         query.get.return_value = location.get.return_value = status.get.return_value = ""
-        cloud = SimpleNamespace(identifier="r2", verified=True, books={
-            "JM4": {"editions": {"b": {}}}, "JM5": {"editions": {"c": {}}, "meta": {"Tags": "A"}}})
-        app = handlers({"refresh", "selected_keys", "column_counts", "cloud_location", "row_status"},
-                       tree=tree, query=query, online_tab=lambda: False, db=self.db, cloud=cloud, json=json,
-                       r2_library=r2_library, availability={"hashes": {"JM1": {"a"}}}, readable=lambda: {"JM1": True},
-                       tasks=Mock(), cloud_task_status=lambda key: "", location_filter=location, status_filter=status,
-                       filter_rows={}, Counter=Counter, tr=i18n.tr, split_tags=split_tags, NO_TAGS=NONE,
-                       hidden_tags={"hidden": "Hidden"}, tag_filter={}, tag_counts={}, hidden_counts={},
-                       sort_data={}, comic_day=comic_day, sort_catalog=Mock(), list_boxes=Mock(),
-                       detail=Mock(), show_empty_state=Mock(), tag_panel=Mock())
-        app["refresh"](announce=False)
-        self.assertEqual(app["column_counts"](location), {"Local only": 1, "Cloud only": 2, "Catalog only": 1})
-        app["tag_panel"].fill.assert_called_with(excluded=1)
+        cloud = SimpleNamespace(
+            identifier="r2",
+            verified=True,
+            books={"JM4": {"editions": {"b": {}}}, "JM5": {"editions": {"c": {}}, "meta": {"Tags": "A"}}},
+        )
+        app = Application()
+        app.tree = tree
+        app.query = query
+        app.browser.online_tab = lambda: False
+        app.db = self.db
+        app.cloud = cloud
+        app.availability = {"hashes": {"JM1": {"a"}}}
+        app.catalog.readable = lambda: {"JM1": True}
+        app.tasks = Mock()
+        app.progress.cloud_task_status = lambda key: ""
+        app.location_filter = location
+        app.status_filter = status
+        app.filter_rows = {}
+        app.hidden_tags = {"hidden": "Hidden"}
+        app.tag_filter = {}
+        app.tag_counts = {}
+        app.hidden_counts = {}
+        app.sort_data = {}
+        app.catalog.sort_catalog = Mock()
+        app.list_boxes = Mock()
+        app.catalog.detail = Mock()
+        app.catalog.show_empty_state = Mock()
+        app.tag_panel = Mock()
+        app.catalog.refresh(announce=False)
+        self.assertEqual(
+            app.filters.column_counts(location), {"Local only": 1, "Cloud only": 2, "Catalog only": 1}
+        )
+        app.tag_panel.fill.assert_called_with(excluded=1)
         query.get.return_value = "JM3"
-        app["hidden_tags"]["a"] = "A"
-        app["refresh"](announce=False)
-        self.assertEqual(app["hidden_counts"], {"a": 1, "hidden": 1})
-        app["tag_panel"].fill.assert_called_with(excluded=1)
-        del app["hidden_tags"]["a"]
+        app.hidden_tags["a"] = "A"
+        app.catalog.refresh(announce=False)
+        self.assertEqual(app.hidden_counts, {"a": 1, "hidden": 1})
+        app.tag_panel.fill.assert_called_with(excluded=1)
+        del app.hidden_tags["a"]
         query.get.return_value = ""
         location.get.return_value = "Cloud only"
-        app["tag_filter"]["a"] = "A"
-        app["refresh"](announce=False)
+        app.tag_filter["a"] = "A"
+        app.catalog.refresh(announce=False)
         self.assertEqual(tree.get_children(), ("JM5",))
-        app["tag_panel"].fill.assert_called_with(excluded=0)
-        self.assertEqual(app["column_counts"](status), {"Ready": 1})
-        self.assertEqual(app["tag_counts"], {"a": ["A", 1]})
+        app.tag_panel.fill.assert_called_with(excluded=0)
+        self.assertEqual(app.filters.column_counts(status), {"Ready": 1})
+        self.assertEqual(app.tag_counts, {"a": ["A", 1]})
         status.get.return_value = "Ready"
         query.get.return_value = "JM1"
-        app["refresh"](announce=False)
+        app.catalog.refresh(announce=False)
         self.assertFalse(tree.get_children())
-        self.assertEqual(app["column_counts"](location), {"Cloud only": 0, "Local only": 1})
+        self.assertEqual(app.filters.column_counts(location), {"Cloud only": 0, "Local only": 1})
         query.get.return_value = ""
         cloud.verified = False
         location.get.return_value = status.get.return_value = ""
-        app["refresh"](announce=False)
-        self.assertEqual(app["column_counts"](location), {"Local · cloud unverified": 1, "Cloud unverified": 2})
+        app.catalog.refresh(announce=False)
+        self.assertEqual(
+            app.filters.column_counts(location), {"Local · cloud unverified": 1, "Cloud unverified": 2}
+        )
 
     def test_empty_library_explains_a_hidden_match_before_offering_to_clear_other_filters(self):
-        app = handlers({"show_empty_state"}, tree=Mock(), search_mode=Mock(), query=Mock(),
-                       location_filter=Mock(), status_filter=Mock(), tag_filter={"a": "A"},
-                       hidden_tags={"hidden": "Hidden"}, hidden_counts={"hidden": 1},
-                       empty_label=Mock(), jm_hint=Mock(), tag_panel=Mock(), list_area=Mock(), tr=i18n.tr)
-        app["tree"].get_children.return_value = ()
-        app["search_mode"].get.return_value = "library"
-        app["location_filter"].get.return_value = "Catalog only"
-        app["show_empty_state"]()
-        self.assertIn("Hidden", app["empty_label"].configure.call_args.kwargs["text"])
-        app["jm_hint"].configure.call_args.kwargs["command"]()
-        app["tag_panel"].show.assert_called_once_with(hidden_only=True)
+        app = Application()
+        app.tree = Mock()
+        app.search_mode = Mock()
+        app.query = Mock()
+        app.location_filter = Mock()
+        app.status_filter = Mock()
+        app.tag_filter = {"a": "A"}
+        app.hidden_tags = {"hidden": "Hidden"}
+        app.hidden_counts = {"hidden": 1}
+        app.empty_label = Mock()
+        app.jm_hint = Mock()
+        app.tag_panel = Mock()
+        app.catalog.list_area = Mock()
+        app.tree.get_children.return_value = ()
+        app.search_mode.get.return_value = "library"
+        app.location_filter.get.return_value = "Catalog only"
+        app.catalog.show_empty_state()
+        self.assertIn("Hidden", app.empty_label.configure.call_args.kwargs["text"])
+        app.jm_hint.configure.call_args.kwargs["command"]()
+        app.tag_panel.show.assert_called_once_with(hidden_only=True)
 
 
 class DeletionTests(unittest.TestCase):
@@ -221,50 +289,73 @@ class DeletionTests(unittest.TestCase):
         self.cover.write_bytes(b"cover")
         with self.db:
             self.db.execute("INSERT INTO books(id,cover) VALUES(?,?)", (self.key, "Books/JM123/cover.jpg"))
-            self.db.execute("INSERT INTO editions(id,hash,path,pages,position) VALUES(?,?,?,?,?)",
-                            (self.key, "a" * 64, "Books/JM123/copy.zip", '["1","2"]', 1))
-        cloud = SimpleNamespace(identifier="r2", verified=True, store=Mock(), writable=True, pending=False,
-                                books={self.key: {"editions": {"b" * 64: {}}, "etag": "old"}}, updated=Mock())
+            self.db.execute(
+                "INSERT INTO editions(id,hash,path,pages,position) VALUES(?,?,?,?,?)",
+                (self.key, "a" * 64, "Books/JM123/copy.zip", '["1","2"]', 1),
+            )
+        cloud = SimpleNamespace(
+            identifier="r2",
+            verified=True,
+            store=Mock(),
+            writable=True,
+            pending=False,
+            books={self.key: {"editions": {"b" * 64: {}}, "etag": "old"}},
+            updated=Mock(),
+        )
         self.tasks = Mock(stopping=False)
         self.tasks.cloud_job.return_value = {}
         self.tasks.pending.return_value = False
         root = Mock()
         root.grab_current.return_value = None
         self.choose = Mock()
-        self.ui = handlers({"delete_selection", "delete_entry", "selection_for", "readable_editions", "has_edition",
-                            "trash_one", "delete_cloud_editions"}, selected_keys=lambda: [self.key], root=root, cloud=cloud,
-                           current=lambda: self.key, readers={}, tasks=self.tasks, db=self.db, library=self.library,
-                           library_transfer=lambda key: None, library_file=library_file,
-                           book=lambda key: {}, ocr_reviews={}, tr=i18n.tr, Selection=Selection, trash_file=trash_file,
-                           trash_comic=trash_comic, choose_deletion=self.choose, confirm_cloud_deletion=Mock(return_value=True),
-                           import_running=False, switch_pending=False, messagebox=Mock(), refresh=Mock(), say=Mock(),
-                           jm_source=jm_source, sqlite3=sqlite3)
+        self.ui = Application()
+        self.ui.catalog.selected_keys = lambda: [self.key]
+        self.ui.root = root
+        self.ui.cloud = cloud
+        self.ui.catalog.current = lambda: self.key
+        self.ui.readers = {}
+        self.ui.tasks = self.tasks
+        self.ui.db = self.db
+        self.ui.library = self.library
+        self.ui.progress.library_transfer = lambda key: None
+        self.ui.catalog.book = lambda key: {}
+        self.ui.ocr_reviews = {}
+        self.mock_choose_deletion = patch_for_test(self, "jmfolio.desktop.files.choose_deletion", self.choose)
+        self.mock_confirm_cloud_deletion = patch_for_test(
+            self, "jmfolio.desktop.files.confirm_cloud_deletion", Mock(return_value=True)
+        )
+        self.ui.import_running = False
+        self.ui.switch_pending = False
+        self.mock_messagebox = patch_for_test(self, "jmfolio.desktop.files.messagebox", Mock())
+        self.ui.catalog.refresh = Mock()
+        self.ui.footer.say = Mock()
+        self.ui.jm_source = jm_source
 
     def test_remove_only_files_keeps_cover_and_restores_progress(self):
         self.choose.return_value = {"files"}
-        self.assertEqual(self.ui["delete_selection"](), "break")
+        self.assertEqual(self.ui.files.delete_selection(), "break")
         self.assertFalse(self.zip.exists())
         self.assertTrue(self.cover.exists())
-        self.assertTrue(self.ui["selection_for"](self.key).listed)
+        self.assertTrue(self.ui.catalog.selection_for(self.key).listed)
         self.tasks.cloud_job.assert_not_called()
-        item, = trash_items(self.library)
+        (item,) = trash_items(self.library)
         restore(self.db, self.library, item["path"])
         self.assertTrue(self.zip.exists())
-        self.assertEqual(self.ui["selection_for"](self.key).position, 1)
+        self.assertEqual(self.ui.catalog.selection_for(self.key).position, 1)
 
     def test_combined_deletion_retries_only_the_cloud_step(self):
         self.choose.return_value = {"entry", "cloud"}
-        self.ui["delete_selection"]()
+        self.ui.files.delete_selection()
         self.assertFalse(self.zip.exists())
-        self.assertFalse(self.ui["selection_for"](self.key).listed)
+        self.assertFalse(self.ui.catalog.selection_for(self.key).listed)
         self.assertEqual(len(trash_items(self.library)), 1)
         key, _, work, done, failed = self.tasks.cloud_job.call_args.args
         failed(OSError("offline"))
-        self.assertIn("did not finish", self.ui["say"].call_args.args[0])
+        self.assertIn("did not finish", self.ui.footer.say.call_args.args[0])
         retry = self.tasks.cloud_job.return_value["confirm_retry"]
         self.assertTrue(retry())
-        self.ui["confirm_cloud_deletion"].assert_called_once()
-        cloud = self.ui["cloud"]
+        self.mock_confirm_cloud_deletion.assert_called_once()
+        cloud = self.ui.cloud
         cloud.store.remove.return_value = {"deleted": True}
         done(work(cloud.store, self.library, Mock(), Mock()))
         cloud.store.remove.assert_called_once_with(key, cloud.books[key])
@@ -273,30 +364,32 @@ class DeletionTests(unittest.TestCase):
 
     def test_cloud_only_deletion_keeps_local_zip_and_will_not_retry_after_remote_change(self):
         self.choose.return_value = {"cloud"}
-        self.ui["delete_selection"]()
+        self.ui.files.delete_selection()
         self.assertTrue(self.zip.exists())
-        self.ui["cloud"].books[self.key] = {"editions": {}, "etag": "other"}
+        self.ui.cloud.books[self.key] = {"editions": {}, "etag": "other"}
         self.assertFalse(self.tasks.cloud_job.return_value["confirm_retry"]())
 
     def test_changed_selection_or_open_file_cannot_start_deletion(self):
         self.choose.return_value = {"files", "cloud"}
-        self.ui["readers"][(self.key, "a" * 64)] = object()
-        self.ui["delete_selection"]()
-        self.ui["readers"].clear()
+        self.ui.readers[(self.key, "a" * 64)] = object()
+        self.ui.files.delete_selection()
+        self.ui.readers.clear()
 
         def changed(*args):
-            self.ui["cloud"].verified = False
+            self.ui.cloud.verified = False
             return {"entry", "cloud"}
 
         self.choose.side_effect = changed
-        self.ui["delete_selection"]()
+        self.ui.files.delete_selection()
         self.assertTrue(self.zip.exists())
         self.tasks.cloud_job.assert_not_called()
 
     def test_local_failure_stops_permanent_deletion(self):
         self.choose.return_value = {"files", "cloud"}
-        self.ui["trash_file"] = Mock(side_effect=OSError("disk full"))
-        self.ui["delete_selection"]()
+        self.mock_trash_file = patch_for_test(
+            self, "jmfolio.desktop.files.trash_file", Mock(side_effect=OSError("disk full"))
+        )
+        self.ui.files.delete_selection()
         self.tasks.problem.assert_called_once()
         self.tasks.cloud_job.assert_not_called()
         self.assertTrue(self.zip.exists())
@@ -318,16 +411,23 @@ class PanelWidgetTests(unittest.TestCase):
         self.root.update()
 
     def test_keyboard_defaults_and_escape(self):
-        for primary, key, expected in [(True, "<Return>", True), (True, "<Escape>", False),
-                                       (False, "<Return>", False)]:
+        for primary, key, expected in [
+            (True, "<Return>", True),
+            (True, "<Escape>", False),
+            (False, "<Return>", False),
+        ]:
+
             def respond():
                 window = self.root.grab_current()
                 window.focus_force()
                 window.event_generate(key)
+
             self.root.after(40, respond)
             # A broken key binding should fail the test without blocking the rest of the suite.
             timeout = self.root.after(1500, lambda: self.root.grab_current().destroy())
-            self.assertEqual(dialogs.confirm_action(self.root, "Title", "Body", "Action", primary=primary), expected)
+            self.assertEqual(
+                dialogs.confirm_action(self.root, "Title", "Body", "Action", primary=primary), expected
+            )
             self.root.after_cancel(timeout)
 
     def test_all_locations_clears_only_location_in_a_real_tk_menu(self):
@@ -335,12 +435,14 @@ class PanelWidgetTests(unittest.TestCase):
         menu = button.menu
         location, status = tk.StringVar(self.root), tk.StringVar(self.root, "Ready")
         apply = Mock()
-        app = handlers({"column_counts", "clear_column_filters"},
-                       location_filter=location, status_filter=status, Counter=Counter,
-                       filter_rows={"JM1": ("Local only", "Ready")}, apply_column_filters=apply)
-        columns = [(location, app["column_counts"](location), "Location", "All locations")]
+        app = Application()
+        app.location_filter = location
+        app.status_filter = status
+        app.filter_rows = {"JM1": ("Local only", "Ready")}
+        app.filters.apply_column_filters = apply
+        columns = [(location, app.filters.column_counts(location), "Location", "All locations")]
         with patch.object(toolbar.menus, "popup"):
-            toolbar.filters(button, columns, "Tags", Mock(), apply, app["clear_column_filters"])
+            toolbar.filters(button, columns, "Tags", Mock(), apply, app.filters.clear_column_filters)
         menu.invoke("Local only")
         self.assertEqual(location.get(), "Local only")
         menu.invoke("All locations")
@@ -352,8 +454,16 @@ class PanelWidgetTests(unittest.TestCase):
         view = tk.StringVar(self.root, "tiles")
         view_changed, sort_changed = Mock(), Mock()
         with patch.object(toolbar.menus, "popup"), patch.object(toolbar, "_fits", return_value=True):
-            toolbar.display(button, {"tiles": "Large icons", "list": "List"}, view, view_changed,
-                            {"added": "Date added"}, "added", sort_changed, direction=" ▼")
+            toolbar.display(
+                button,
+                {"tiles": "Large icons", "list": "List"},
+                view,
+                view_changed,
+                {"added": "Date added"},
+                "added",
+                sort_changed,
+                direction=" ▼",
+            )
         button.menu.invoke("List")
         view_changed.assert_called_once_with("list")
         button.menu.invoke("Date added ▼")
@@ -361,17 +471,35 @@ class PanelWidgetTests(unittest.TestCase):
 
     def test_reset_preserves_saved_exclusions(self):
         included, hidden = {"a": "A"}, {"b": "B"}
-        app = handlers({"clear_filters", "clear_column_filters", "filter_count"}, tag_filter=included,
-                       hidden_tags=hidden, location_filter=tk.StringVar(self.root, "Cloud only"),
-                       status_filter=tk.StringVar(self.root, "Ready"), apply_column_filters=Mock())
-        self.assertEqual(app["filter_count"](), 3)
-        app["clear_filters"]()
-        self.assertEqual((app["filter_count"](), hidden), (0, {"b": "B"}))
-        app["apply_column_filters"].assert_called_once()
+        app = Application()
+        app.tag_filter = included
+        app.hidden_tags = hidden
+        app.location_filter = tk.StringVar(self.root, "Cloud only")
+        app.status_filter = tk.StringVar(self.root, "Ready")
+        app.filters.apply_column_filters = Mock()
+        self.assertEqual(app.filters.filter_count(), 3)
+        app.filters.clear_filters()
+        self.assertEqual((app.filters.filter_count(), hidden), (0, {"b": "B"}))
+        app.filters.apply_column_filters.assert_called_once()
 
     def panel(self):
-        actions = {name: Mock() for name in ("read", "download", "save", "import", "upload", "compare", "comments",
-                                             "manage", "delete", "edit", "verify", "review")}
+        actions = {
+            name: Mock()
+            for name in (
+                "read",
+                "download",
+                "save",
+                "import",
+                "upload",
+                "compare",
+                "comments",
+                "manage",
+                "delete",
+                "edit",
+                "verify",
+                "review",
+            )
+        }
         panel = LibraryPanel(self.root, actions, 320)
         self.root.geometry("330x400")
         panel.pack(fill="x")
@@ -384,11 +512,15 @@ class PanelWidgetTests(unittest.TestCase):
         self.assertEqual(len(panel.grid_slaves()), 7)
         self.assertGreater(panel.buttons["read"].winfo_height(), panel.buttons["comments"].winfo_height())
         self.assertEqual(panel.buttons["delete"].grid_info()["column"], 1)
-        panel.show(replace(CATALOG, transfer="running"), progress="1 / 7", choices=[("Cancel", actions["download"])])
+        panel.show(
+            replace(CATALOG, transfer="running"), progress="1 / 7", choices=[("Cancel", actions["download"])]
+        )
         self.assertTrue(panel.transfer.winfo_manager())
         self.assertTrue(panel.bar.winfo_manager())
         self.assertFalse(panel.buttons["download"].winfo_manager())
-        panel.show(replace(CATALOG, transfer="waiting"), progress="Queued", choices=[("Cancel", actions["download"])])
+        panel.show(
+            replace(CATALOG, transfer="waiting"), progress="Queued", choices=[("Cancel", actions["download"])]
+        )
         self.assertFalse(panel.bar.winfo_manager())
         panel.show(replace(CATALOG, local=frozenset({"a"}), position=2))
         self.assertFalse(panel.status.winfo_manager())
@@ -427,21 +559,32 @@ class PanelWidgetTests(unittest.TestCase):
             self.assertIn("cannot be undone", confirm.call_args.args[2])
 
     def test_deletion_scopes_start_empty_and_cloud_confirmation_can_cancel_everything(self):
-        both = replace(CATALOG, local=frozenset({"a"}), remote=frozenset({"b"}), connection="r2",
-                       verified=True, writable=True)
+        both = replace(
+            CATALOG, local=frozenset({"a"}), remote=frozenset({"b"}), connection="r2", verified=True, writable=True
+        )
         states = []
 
         def select():
             dialog = self.root.grab_current()
-            frame, = dialog.winfo_children()
+            (frame,) = dialog.winfo_children()
             checks = [c for c in frame.winfo_children() if isinstance(c, ttk.Checkbutton)]
             buttons = next(c for c in frame.winfo_children() if isinstance(c, ttk.Frame))
             confirm = buttons.winfo_children()[-1]
-            warning = next(c for c in frame.winfo_children() if isinstance(c, dialogs.WrapLabel)
-                           and "still appear" in c.cget("text"))
+            warning = next(
+                c
+                for c in frame.winfo_children()
+                if isinstance(c, dialogs.WrapLabel) and "still appear" in c.cget("text")
+            )
+
             def inspect():
-                states.append(([c.instate(["selected"]) for c in checks], confirm.instate(["disabled"]),
-                               bool(warning.winfo_manager())))
+                states.append(
+                    (
+                        [c.instate(["selected"]) for c in checks],
+                        confirm.instate(["disabled"]),
+                        bool(warning.winfo_manager()),
+                    )
+                )
+
             inspect()
             checks[0].invoke()
             checks[1].invoke()
@@ -456,17 +599,31 @@ class PanelWidgetTests(unittest.TestCase):
             self.assertFalse(choose_deletion(self.root, both, "Book"))
             self.root.after_cancel(timeout)
             confirm.assert_called_once()
-        self.assertEqual(states, [([False, False, False], True, False), ([False, True, False], False, True),
-                                  ([False, True, True], False, False)])
+        self.assertEqual(
+            states,
+            [
+                ([False, False, False], True, False),
+                ([False, True, False], False, True),
+                ([False, True, True], False, False),
+            ],
+        )
 
     def test_read_only_version_choice_never_offers_writing_to_cloud(self):
-        different = replace(CATALOG, local=frozenset({"a"}), remote=frozenset({"b","c"}), connection="r2",
-                            verified=True, writable=False)
+        different = replace(
+            CATALOG,
+            local=frozenset({"a"}),
+            remote=frozenset({"b", "c"}),
+            connection="r2",
+            verified=True,
+            writable=False,
+        )
         labels = []
+
         def dismiss():
             dialog = self.root.grab_current()
             labels.extend(c.cget("text") for c in dialog.winfo_children()[0].winfo_children())
             dialog.destroy()
+
         self.root.after(40, dismiss)
         self.assertIsNone(choose_editions(self.root, different))
         self.assertIn("Use cloud editions", labels)
