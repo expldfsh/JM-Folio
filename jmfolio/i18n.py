@@ -1129,10 +1129,10 @@ ZH = {
     "Some failed downloads or checks need JMComic. Retry all failed tasks?": "部分下载或核对任务需要连接 JMComic。要重试所有失败的任务吗？",
     "Test the JMComic catalog and, if selected, this comic’s images.": "将测试 JMComic 的目录服务。如果选中了一部漫画，还会测试它的图片能否加载。",
     "No copy of {key} was found in R2. Read it from JMComic?": "R2 中没有找到 {key} 的文件。要改从 JMComic 在线阅读吗？",
-    "Usage notice…": "使用说明与免责声明…",
-    "Usage notice": "使用说明与免责声明",
-    "JMFolio is an independent comic reader. It does not host JMComic content. Follow local laws and site terms. Only access and save content you have permission to use.":
-        "JMFolio 是独立开发的漫画阅读器，不托管 JMComic 的作品。请遵守当地法律法规和网站使用条款，仅访问和保存你有权使用的内容。",
+    "About JMFolio…": "关于 JMFolio…",
+    "About JMFolio": "关于 JMFolio",
+    "JMFolio is an independent, open-source comic reader. We share this project solely for learning, discussion and technical exploration. Please respect creators’ rights and follow local laws and the terms of the sites you use.":
+        "JMFolio 是一款独立开发的开源漫画阅读器。我们分享这个项目，仅为学习交流与技术探索。使用时请尊重创作者的权益，遵守当地法律法规和相关网站的使用条款。",
     "Connecting to JMComic…": "正在连接 JMComic…",
     "Could not connect to JMComic": "无法连接至 JMComic",
     "Test connection": "测试连接",

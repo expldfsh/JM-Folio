@@ -51,10 +51,16 @@ def build_menus(app: Application):
     app.library_menu.add_command(label=tr("Show in folder"), command=lambda: app.files.open_folder(app.library))
     app.library_menu.add_separator()
     app.library_menu.add_command(
-        label=tr("Usage notice…"),
+        label=tr("About JMFolio…"),
         command=lambda: messagebox.showinfo(
-            tr("Usage notice"),
-            tr("JMFolio is an independent comic reader. It does not host JMComic content. Follow local laws and site terms. Only access and save content you have permission to use."),
+            tr("About JMFolio"),
+            tr(
+                "JMFolio is an independent, open-source comic reader. "
+                "We share this project solely for learning, discussion and technical exploration. "
+                "Please respect creators’ rights and follow local laws and the terms of the sites you use."
+            )
+            + "\n\n"
+            + tr("Version {version}", version=VERSION),
             parent=app.root,
         ),
     )

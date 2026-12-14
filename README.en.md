@@ -118,13 +118,13 @@ Click **JM account** to see your level, experience, coins and monthly check-in c
 
 [Contribution guide](CONTRIBUTING.md#english) · [Setup, tests and project structure](docs/development.md) · [Good first issues](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
 
-## Examples and demos
+<a id="about"></a>
+
+## About JMFolio
+
+JMFolio is an independent, open-source comic reader. We share this project solely for learning, discussion and technical exploration. Please respect creators’ rights and follow local laws and the terms of the sites you use.
 
 The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated. Online demos use simulated data. Some recordings show an earlier version and omit the manual connection step. You can read the sample ZIP offline.
-
-## ⚠️ Disclaimer
-
-JMFolio is an independent open-source comic reader unaffiliated with JMComic. It does not host or distribute works from that site. Follow local laws and site terms, access and save only content you have permission to use, and take responsibility for your use of the software.
 
 ## Acknowledgements
 

@@ -2,7 +2,7 @@
 
 [Home](../README.en.md) · [简体中文](user-guide.md)
 
-JMFolio is a desktop comic reader. Choose a library folder and [import a ZIP](#import) to read offline. A JM number groups editions of a book in your library.
+JMFolio is an [open-source desktop comic reader](../README.en.md#about). Choose a library folder and [import a ZIP](#import) to read offline. A JM number groups editions of a book in your library.
 
 **Online features require a manual connection.** Choose **Explore JMComic → Connect to JMComic**. Starting JMFolio, switching libraries and opening Explore leave JMComic disconnected. [When does JMFolio go online?](#online)
 
