@@ -2,9 +2,9 @@
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-import menus
-from dialogs import screen_at
-from i18n import tr
+from jmfolio.ui import menus
+from jmfolio.ui.dialogs import screen_at
+from jmfolio.i18n import tr
 
 
 def button(parent, title, show):

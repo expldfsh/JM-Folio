@@ -56,7 +56,7 @@ jobs:
       - name: Name the package
         id: name
         run: |
-          version=$(python -c "import app_paths; print(app_paths.VERSION)")
+          version=$(python -c "from jmfolio.app_paths import VERSION; print(VERSION)")
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
               echo "::error::Tag $GITHUB_REF_NAME does not match app_paths.VERSION ($version)"
@@ -120,7 +120,7 @@ jobs:
           }
           Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS' -Wait
           $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'
-          $version = python -c "import app_paths; print(app_paths.VERSION)"
+          $version = python -c "from jmfolio.app_paths import VERSION; print(VERSION)"
           $name = "${{ steps.name.outputs.file }}-setup"
           New-Item -ItemType Directory -Force upload | Out-Null
           & $iscc /Q "/DAppVersion=$version" "/DSourceDir=..\dist\JMFolio" "/DOutputDir=..\upload" "/DOutputName=$name" installer\JMFolio.iss

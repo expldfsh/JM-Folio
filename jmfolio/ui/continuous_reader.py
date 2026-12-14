@@ -4,7 +4,7 @@ from bisect import bisect_right
 
 from PIL import ImageTk
 
-from i18n import tr
+from jmfolio.i18n import tr
 
 
 GAP = 12

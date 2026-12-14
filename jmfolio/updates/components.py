@@ -17,11 +17,12 @@ import shutil
 import sys
 import zipfile
 
-from app_paths import program_data_dir
+from jmfolio.app_paths import program_data_dir
 
 # The jm_source interface this JMFolio was built for.
 INTERFACE = 7
 NAMES = ("jm_source", "jmcomic")
+BUILTIN_SOURCE = "jmfolio.jm.jm_source"
 
 
 class ComponentError(Exception):
@@ -75,7 +76,7 @@ class Finder(importlib.abc.MetaPathFinder):
 
 def forget_modules():
     for name in list(sys.modules):
-        if name.split(".")[0] in NAMES:
+        if name == BUILTIN_SOURCE or name.split(".")[0] in NAMES:
             del sys.modules[name]
 
 
@@ -86,7 +87,7 @@ def use(component_folder):
     importlib.invalidate_caches()
     if component_folder is not None:
         sys.meta_path.insert(0, Finder(component_folder))
-    module = importlib.import_module("jm_source")
+    module = importlib.import_module("jm_source" if component_folder is not None else BUILTIN_SOURCE)
     if module.INTERFACE != INTERFACE:
         raise ComponentError(f"interface {module.INTERFACE}, expected {INTERFACE}")
     # A component must bring a jmcomic that loads; the built-in copy may lack it in a source run.

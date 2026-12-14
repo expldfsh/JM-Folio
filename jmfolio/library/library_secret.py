@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import sys
 
-from library_store import atomic
+from jmfolio.library.library_store import atomic
 
 HEADER = b"JMFolio-LibrarySecret/1\n"
 MAX_FILE = 65536

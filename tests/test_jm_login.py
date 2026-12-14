@@ -11,11 +11,11 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import dialogs
-import jm_source
-from jm_login import JMLoginCredentials
-from library_secret import MAX_FILE
-from library_store import read_session, write_session
+from jmfolio.ui import dialogs
+from jmfolio.jm import jm_source
+from jmfolio.jm.jm_login import JMLoginCredentials
+from jmfolio.library.library_secret import MAX_FILE
+from jmfolio.library.library_store import read_session, write_session
 
 
 class IsolatedLoginTests(unittest.TestCase):
@@ -75,20 +75,20 @@ class CredentialsTests(IsolatedLoginTests):
 
     def test_unwritable_library_does_not_fall_back_to_another_folder(self):
         saved = JMLoginCredentials(self.library)
-        with patch("library_secret.atomic", side_effect=PermissionError):
+        with patch("jmfolio.library.library_secret.atomic", side_effect=PermissionError):
             with self.assertRaises(PermissionError):
                 saved.save("reader", "password")
         self.assertEqual(list(self.library.iterdir()), [])
         self.assertEqual(list(self.base.iterdir()), [self.library])
 
     def test_failed_first_write_removes_its_staged_key(self):
-        from library_store import atomic
+        from jmfolio.library.library_store import atomic
         saved = JMLoginCredentials(self.library)
         def fail_on_ciphertext(path, data):
             if path == saved.secret.file:
                 raise OSError("disk full")
             atomic(path, data)
-        with patch("library_secret.atomic", side_effect=fail_on_ciphertext):
+        with patch("jmfolio.library.library_secret.atomic", side_effect=fail_on_ciphertext):
             with self.assertRaises(OSError):
                 saved.save("reader", "password")
         self.assertEqual(list(self.library.iterdir()), [])
@@ -97,7 +97,7 @@ class CredentialsTests(IsolatedLoginTests):
 class StartupLoginTests(IsolatedLoginTests):
     @classmethod
     def setUpClass(cls):
-        source = Path(__file__).resolve().parents[1] / "folio.py"
+        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
         names = {"check_saved_login", "keep_session", "jm_message", "update_login_button"}
         tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
@@ -219,7 +219,7 @@ class LoginDialogTests(IsolatedLoginTests):
     @classmethod
     def setUpClass(cls):
         # folio.py opens a library at import. Exercise its actual login and logout handlers in isolation.
-        source = Path(__file__).resolve().parents[1] / "folio.py"
+        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
         tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in {"log_in", "log_out"}]
         cls.handlers = compile(tree, str(source), "exec")
@@ -371,7 +371,7 @@ class LoginDialogTests(IsolatedLoginTests):
         self.assertFalse(self.remember.instate(["selected"]))
         self.password.insert(0, "second demo pass")
         self.remember.invoke()
-        with patch("library_secret.atomic", side_effect=OSError("read only")):
+        with patch("jmfolio.library.library_secret.atomic", side_effect=OSError("read only")):
             self.login.invoke()
         self.ui["messagebox"].showwarning.assert_called_once()
         self.assertEqual(self.ui["JM"].session_data()["cookies"], {"AVS": "demo"})

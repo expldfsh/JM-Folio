@@ -14,8 +14,8 @@ import unicodedata
 
 from PIL import Image, ImageOps
 
-from app_paths import FROZEN, resource_dir
-from i18n import tr
+from jmfolio.app_paths import FROZEN, resource_dir
+from jmfolio.i18n import tr
 
 JM = re.compile(r"(?<![A-Z0-9])J\s*M\s*[-:：#]?\s*([0-9]{3,12})(?![0-9])", re.I)
 CJK = r"\u3040-\u30ff\u3400-\u9fff"

@@ -20,8 +20,8 @@ import sqlite3
 import tempfile
 import zipfile
 
-from i18n import tr
-from library_store import LibraryError, library_file, stored_path, timestamp
+from jmfolio.i18n import tr
+from jmfolio.library.library_store import LibraryError, library_file, stored_path, timestamp
 
 BOOKS = "Books"
 TRASH = "Recently Deleted"

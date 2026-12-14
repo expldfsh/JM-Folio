@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import app_paths
-import dialogs
+from jmfolio import app_paths
+from jmfolio.ui import dialogs
 
 SENTENCE = "JMFolio 会把漫画、封面、阅读进度和设置都放在这一个文件夹里，这个文件夹叫「书库」。"
 

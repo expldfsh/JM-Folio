@@ -6,15 +6,15 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-import i18n
-from library_store import read_settings, write_settings
-from tag_panel import TagPanel
-from tags import NONE, TagOptions
-import theme
+from jmfolio import i18n
+from jmfolio.library.library_store import read_settings, write_settings
+from jmfolio.ui.tag_panel import TagPanel
+from jmfolio.library.tags import NONE, TagOptions
+from jmfolio.ui import theme
 
 
 def tag_handlers(library, options):
-    path = Path(__file__).resolve().parents[1] / "folio.py"
+    path = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     names = {"toggle_tag", "toggle_hidden", "set_hidden_tags", "clear_tags", "search_exclusions"}
     tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
@@ -190,7 +190,7 @@ class TagWidgetTests(unittest.TestCase):
         self.assertEqual(read_settings(self.library)["hidden_tags"], ["Tag 002", "Tag 003"])
         self.table.activate("tag 001")
         panel.find.set("002")
-        with patch("tag_panel.dialogs.confirm_action", side_effect=[False, True]) as confirm:
+        with patch("jmfolio.ui.tag_panel.dialogs.confirm_action", side_effect=[False, True]) as confirm:
             panel.hidden.clear.invoke()
             self.assertEqual(len(self.options.hidden), 2)
             panel.hidden.clear.invoke()

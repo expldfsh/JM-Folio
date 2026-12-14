@@ -11,9 +11,9 @@ import sqlite3
 from urllib.parse import urlsplit
 import uuid
 
-from i18n import tr
-from library_secret import LibrarySecret
-from library_store import atomic
+from jmfolio.i18n import tr
+from jmfolio.library.library_secret import LibrarySecret
+from jmfolio.library.library_store import atomic
 
 EXT = ".jmfolio-r2"
 FORMAT = "JMFolio-R2/1"

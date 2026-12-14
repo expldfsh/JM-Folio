@@ -15,7 +15,7 @@ from tkinter import font as tkfont
 
 from PIL import ImageTk
 
-import theme
+from jmfolio.ui import theme
 
 # The ways to show the list: the table, a card to a row, a grid of covers.
 VIEWS = ("list", "cards", "tiles")

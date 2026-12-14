@@ -17,7 +17,7 @@ def resource_dir():
     """Read-only files shipped with the program, such as tessdata."""
     if FROZEN:
         return Path(sys._MEIPASS)
-    return Path(__file__).resolve().parent
+    return Path(__file__).resolve().parents[1]
 
 
 def program_dir():
@@ -28,7 +28,7 @@ def program_dir():
     nothing may be written inside the signed bundle.
     """
     if not FROZEN:
-        return Path(__file__).resolve().parent
+        return Path(__file__).resolve().parents[1]
     executable = Path(sys.executable).resolve()
     if sys.platform == "darwin":
         for parent in executable.parents:

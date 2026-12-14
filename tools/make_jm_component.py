@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import components  # noqa: E402
+from jmfolio.updates import components  # noqa: E402
 
 
 def main(version, output="."):
@@ -20,7 +20,7 @@ def main(version, output="."):
     if version.split("-")[0] != jmcomic.__version__:
         raise SystemExit(f"The installed jmcomic is {jmcomic.__version__}; the component version must start with it.")
     target = Path(output) / f"jm-component-{version}.zip"
-    components.make(Path(jmcomic.__file__).parent, ROOT / "jm_source.py", target, version)
+    components.make(Path(jmcomic.__file__).parent, ROOT / "jmfolio" / "jm" / "jm_source.py", target, version)
     info = components.package_info(target)
     print(f"Wrote {target} (interface {info['interface']}, {target.stat().st_size} bytes).")
     return target

@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from library_sync import Edition
-import r2_library as r2
-from r2_verify import verify_cloud
+from jmfolio.library.library_sync import Edition
+from jmfolio.cloud import r2_library as r2
+from jmfolio.cloud.r2_verify import verify_cloud
 
 
 VALUES = dict(name="我的书库", endpoint="https://"+"0"*32+".r2.cloudflarestorage.com", bucket="books",
@@ -85,7 +85,7 @@ class CloudTests(unittest.TestCase):
         self.client = Objects()
         self.store = r2.Store(VALUES, self.client)
         self.check = lambda: None
-        mock = patch("r2_library.transfer", self.client.upload)
+        mock = patch("jmfolio.cloud.r2_library.transfer", self.client.upload)
         mock.start()
         self.addCleanup(mock.stop)
 
@@ -310,7 +310,7 @@ class CloudTests(unittest.TestCase):
 
 class ConnectionFlowTests(unittest.TestCase):
     def setUp(self):
-        from r2_ui import Cloud
+        from jmfolio.ui.r2_ui import Cloud
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
@@ -331,30 +331,30 @@ class ConnectionFlowTests(unittest.TestCase):
         self.identifier = self.cloud.profiles.keep(r2.pack(VALUES))[0]
 
     def test_remembered_passphrase_stays_with_this_connection_and_is_not_exported(self):
-        from r2_ui import Cloud
+        from jmfolio.ui.r2_ui import Cloud
         raw = r2.pack(VALUES, "demo passphrase")
         identifier, _ = self.cloud.profiles.keep(raw, "demo passphrase")
         saved = self.cloud.profiles.passphrase(identifier)
-        with patch("r2_ui.messagebox.askyesno", return_value=False):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=False):
             self.cloud.remember(identifier, "demo passphrase")
         self.assertIsNone(saved.read())
-        with patch("r2_ui.messagebox.askyesno", return_value=True):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=True):
             self.cloud.remember(identifier, "demo passphrase")
         self.assertTrue(saved.file.parent.samefile(self.folder / "Connections"))
         self.assertTrue(saved.key_file.parent.samefile(self.folder / "Connections"))
         self.assertNotIn(b"demo passphrase", saved.file.read_bytes())
         self.cloud.old_passphrase.assert_not_called()
         reopened = Cloud(self.root, self.folder, Mock(), lambda: "", Mock(), Mock(), Mock())
-        with patch("r2_ui.legacy_keyring", side_effect=AssertionError("unexpected system credential access")):
+        with patch("jmfolio.ui.r2_ui.legacy_keyring", side_effect=AssertionError("unexpected system credential access")):
             self.assertEqual(reopened.password(raw, identifier, prompt=False), "demo passphrase")
         exported = self.folder / "shared.jmfolio-r2"
-        with patch("r2_ui.filedialog.asksaveasfilename", return_value=str(exported)), \
-                patch("r2_ui.dialogs.ask_text", return_value="export password"):
+        with patch("jmfolio.ui.r2_ui.filedialog.asksaveasfilename", return_value=str(exported)), \
+                patch("jmfolio.ui.r2_ui.dialogs.ask_text", return_value="export password"):
             self.cloud.export(identifier)
         self.assertEqual(r2.unpack(exported.read_bytes(), "export password"), r2.credentials(VALUES))
         with self.assertRaises(ValueError):
             r2.unpack(exported.read_bytes(), "demo passphrase")
-        with patch("r2_ui.messagebox.askyesno", return_value=True):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=True):
             self.cloud.remove(identifier)
         self.assertFalse(saved.file.exists() or saved.key_file.exists())
         self.cloud.old_passphrase.assert_not_called()
@@ -362,11 +362,11 @@ class ConnectionFlowTests(unittest.TestCase):
     def test_old_passphrase_moves_only_with_consent_and_after_verification(self):
         raw = r2.pack(VALUES, "old passphrase")
         identifier, _ = self.cloud.profiles.keep(raw, "old passphrase")
-        with patch("r2_ui.messagebox.askyesno", return_value=False):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=False):
             self.cloud.move_old_passphrase(identifier)
         self.cloud.old_passphrase.assert_not_called()
         self.cloud.old_passphrase.return_value = "wrong password"
-        with patch("r2_ui.messagebox.askyesno", return_value=True):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=True):
             self.cloud.move_old_passphrase(identifier)
             self.cloud.old_passphrase.assert_called_once_with(identifier)
             self.cloud.old_passphrase.return_value = "old passphrase"
@@ -375,18 +375,18 @@ class ConnectionFlowTests(unittest.TestCase):
         self.cloud.old_passphrase.assert_called_with(identifier, remove=True)
 
     def test_reopen_displays_cached_books_offline_and_delete_releases_binding(self):
-        from r2_ui import Cloud
+        from jmfolio.ui.r2_ui import Cloud
         store = Mock()
         doc = r2.empty_book("JM7")
         store.probe.return_value = True
         store.catalog.return_value = {"JM7": doc}
-        with patch("r2_ui.Store", return_value=store):
+        with patch("jmfolio.ui.r2_ui.Store", return_value=store):
             self.cloud.connect(self.identifier)
         reopened = Cloud(self.root, self.folder, Mock(), lambda: "", Mock(), Mock(), Mock())
         self.assertEqual(reopened.identifier, self.identifier)
         self.assertEqual(reopened.books, {"JM7":doc})
         self.assertFalse(reopened.verified)
-        with patch("r2_ui.messagebox.askyesno", return_value=True):
+        with patch("jmfolio.ui.r2_ui.messagebox.askyesno", return_value=True):
             self.cloud.remove(self.identifier)
         self.assertFalse(self.cloud.identifier)
         self.assertFalse(self.cloud.books)
@@ -420,12 +420,12 @@ class ConnectionFlowTests(unittest.TestCase):
         first.probe.return_value = False
         first.catalog.return_value = {}
         other_id = self.cloud.profiles.keep(r2.pack(dict(VALUES,name="朋友")))[0]
-        with patch("r2_ui.Store",return_value=first):
+        with patch("jmfolio.ui.r2_ui.Store",return_value=first):
             self.cloud.connect(self.identifier)
             self.cloud.connect(other_id,test=True)
         self.assertFalse(self.cloud.writable)
         self.assertEqual(self.cloud.identifier,self.identifier)
-        with patch("r2_ui.Store",side_effect=OSError("offline")):
+        with patch("jmfolio.ui.r2_ui.Store",side_effect=OSError("offline")):
             self.cloud.connect(other_id)
         self.assertEqual(self.cloud.identifier,self.identifier)
         self.assertIn(other_id,self.cloud.profiles.saved())
@@ -435,7 +435,7 @@ class ConnectionTaskTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # folio builds a desktop at import time. Exercise its task list and footer handlers without opening a window.
-        file = Path(__file__).resolve().parents[1] / "folio.py"
+        file = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(file.read_text(encoding="utf-8"))
         names = {"Tasks", "show_tasks", "task_counts", "task_status", "task_operation", "task_item", "task_choices",
                  "cloud_busy_reason"}
@@ -444,9 +444,9 @@ class ConnectionTaskTests(unittest.TestCase):
         cls.handlers = compile(tree, str(file), "exec")
 
     def setUp(self):
-        from i18n import tr
-        from library_store import write_settings
-        from r2_ui import Cloud
+        from jmfolio.i18n import tr
+        from jmfolio.library.library_store import write_settings
+        from jmfolio.ui.r2_ui import Cloud
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
@@ -467,7 +467,7 @@ class ConnectionTaskTests(unittest.TestCase):
         store = r2.Store(VALUES, Objects())
         for key in ("JM1", "JM2"):
             store.client.put_object(Bucket=store.bucket, Key=store.prefix+"books/"+key+".json", Body=r2.encoded(r2.empty_book(key)))
-        factory = patch("r2_ui.Store", return_value=store)
+        factory = patch("jmfolio.ui.r2_ui.Store", return_value=store)
         self.store = factory.start().return_value
         self.addCleanup(factory.stop)
 
@@ -548,7 +548,7 @@ class ConnectionTaskTests(unittest.TestCase):
 
     def test_locked_startup_offers_an_interactive_retry_and_test_does_not_refresh(self):
         self.cloud.identifier, _ = self.cloud.profiles.keep(r2.pack(VALUES, "passphrase"), "passphrase")
-        with patch("r2_ui.dialogs.ask_text", return_value="passphrase") as prompt:
+        with patch("jmfolio.ui.r2_ui.dialogs.ask_text", return_value="passphrase") as prompt:
             self.cloud.restore()
             task = self.cloud.task
             self.assertEqual(task["state"], "failed")

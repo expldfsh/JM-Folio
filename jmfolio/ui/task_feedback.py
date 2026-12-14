@@ -5,10 +5,10 @@ import time
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-import dialogs
-import theme
-from card_view import clip
-from i18n import tr
+from jmfolio.ui import dialogs
+from jmfolio.ui import theme
+from jmfolio.ui.card_view import clip
+from jmfolio.i18n import tr
 
 
 def transfer(task):

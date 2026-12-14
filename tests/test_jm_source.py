@@ -12,11 +12,11 @@ import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import jm_source
+from jmfolio.jm import jm_source
 # The exceptions of the jmcomic this jm_source was loaded with; other tests load components of their own.
 jm_exception = jm_source.jm_exception
 jmcomic = jm_source.jmcomic
-from library_files import pack_pages
+from jmfolio.library.library_files import pack_pages
 
 
 def timed_out(message="no answer"):

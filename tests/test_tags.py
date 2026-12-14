@@ -1,6 +1,6 @@
 import unittest
 
-from tags import NONE, TagOptions, split_tags, tag_key, tag_spans
+from jmfolio.library.tags import NONE, TagOptions, split_tags, tag_key, tag_spans
 
 
 class TagTests(unittest.TestCase):

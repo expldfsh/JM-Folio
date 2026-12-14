@@ -7,8 +7,8 @@ import tempfile
 import zipfile
 import zlib
 
-from library_files import file_digest
-from library_store import library_file
+from jmfolio.library.library_files import file_digest
+from jmfolio.library.library_store import library_file
 
 
 @dataclass(frozen=True)

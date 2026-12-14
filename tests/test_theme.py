@@ -5,7 +5,7 @@ import unittest
 from tkinter import ttk
 from unittest.mock import patch
 
-import theme
+from jmfolio.ui import theme
 
 LIGHT, DARK = theme.PALETTES["light"], theme.PALETTES["dark"]
 

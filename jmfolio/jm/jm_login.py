@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from library_secret import LibrarySecret
+from jmfolio.library.library_secret import LibrarySecret
 
 
 class JMLoginCredentials:

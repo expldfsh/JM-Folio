@@ -3,12 +3,12 @@ from dataclasses import dataclass
 import tkinter as tk
 from tkinter import ttk
 
-import dialogs
-import menus
-import task_feedback
-import theme
+from jmfolio.ui import dialogs
+from jmfolio.ui import menus
+from jmfolio.ui import task_feedback
+from jmfolio.ui import theme
 
-from i18n import tr
+from jmfolio.i18n import tr
 
 
 @dataclass(frozen=True)

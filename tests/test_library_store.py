@@ -11,8 +11,8 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import library_store
-from library_store import (CATALOG, CHECK_PREFIX, TEMP, LibraryError, LibraryLock, check_catalog, library_file,
+from jmfolio.library import library_store
+from jmfolio.library.library_store import (CATALOG, CHECK_PREFIX, TEMP, LibraryError, LibraryLock, check_catalog, library_file,
                            open_catalog, read_pointer, read_settings, remove_abandoned_check_copies, stored_path,
                            write_pointer, write_settings)
 
@@ -160,7 +160,7 @@ class LibraryStoreTests(unittest.TestCase):
 
     def test_fresh_install_ignores_the_old_home_pointer(self):
         # folio.py creates the desktop at import time. Run its startup handler up to the folder picker.
-        source = Path(__file__).resolve().parents[1] / "folio.py"
+        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
         tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "open_library"]
         with tempfile.TemporaryDirectory() as home:

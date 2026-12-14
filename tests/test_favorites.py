@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-import jm_source
-from library_store import read_session, write_session
+from jmfolio.jm import jm_source
+from jmfolio.library.library_store import read_session, write_session
 
 
 def comic(number):
@@ -19,7 +19,7 @@ class FavoritesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # folio.py builds the desktop at import time. Run its actual handlers with a controlled event loop.
-        file = Path(__file__).resolve().parents[1] / "folio.py"
+        file = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(file.read_text(encoding="utf-8"))
         names = {"empty_jm_results", "new_jm_results", "in_use", "show_favorites", "load_favorites", "favorite_action",
                  "more_favorites", "load_results", "show_jm_results", "show_favorite_bar", "update_result_actions",

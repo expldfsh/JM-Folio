@@ -4,8 +4,8 @@ import unittest
 
 from PIL import Image
 
-import card_view
-from card_view import Thumbnails, clip, two_lines
+from jmfolio.ui import card_view
+from jmfolio.ui.card_view import Thumbnails, clip, two_lines
 
 
 class Font:

@@ -2,13 +2,13 @@
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-import dialogs
-import theme
-from card_view import clip
-from i18n import tr
-from library_store import read_settings, write_settings
-from tags import NONE
-from theme import color, px
+from jmfolio.ui import dialogs
+from jmfolio.ui import theme
+from jmfolio.ui.card_view import clip
+from jmfolio.i18n import tr
+from jmfolio.library.library_store import read_settings, write_settings
+from jmfolio.library.tags import NONE
+from jmfolio.ui.theme import color, px
 
 
 def tag_label(key, spelling=""):

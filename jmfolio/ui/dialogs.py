@@ -10,9 +10,9 @@ import unicodedata
 from pathlib import Path
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
-import theme
-from i18n import tr
-from library_store import is_library
+from jmfolio.ui import theme
+from jmfolio.i18n import tr
+from jmfolio.library.library_store import is_library
 
 # Punctuation that may not begin a line, and punctuation that may not end one.
 NO_LINE_START = "，。、；：！？）」』》〉】…—·,.;:!?)]}%"

@@ -13,16 +13,16 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import dialogs
-import i18n
-import jm_source
-import r2_library
-from library_files import comic_day, restore, trash_comic, trash_file, trash_items
-from library_store import SCHEMA, library_file, open_catalog
-from tags import NONE, split_tags
-import theme
-import toolbar
-from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
+from jmfolio.ui import dialogs
+from jmfolio import i18n
+from jmfolio.jm import jm_source
+from jmfolio.cloud import r2_library
+from jmfolio.library.library_files import comic_day, restore, trash_comic, trash_file, trash_items
+from jmfolio.library.library_store import SCHEMA, library_file, open_catalog
+from jmfolio.library.tags import NONE, split_tags
+from jmfolio.ui import theme
+from jmfolio.ui import toolbar
+from jmfolio.ui.library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
 
 
 CATALOG = Selection("JM123", True, frozenset(), frozenset())
@@ -30,7 +30,7 @@ CATALOG = Selection("JM123", True, frozenset(), frozenset())
 
 def handlers(names, **context):
     # Importing folio opens a library. Run just the handlers against the fixture.
-    file = Path(__file__).resolve().parents[1] / "folio.py"
+    file = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
     tree = ast.parse(file.read_text(encoding="utf-8"))
     tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     exec(compile(tree, str(file), "exec"), context)

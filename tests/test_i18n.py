@@ -5,10 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import i18n
+from jmfolio import i18n
 
-SOURCES = ("folio.py", "toolbar.py", "tag_panel.py", "library_panel.py", "task_feedback.py", "dialogs.py", "continuous_reader.py", "library_store.py", "library_files.py", "listing_ocr.py",
-           "updater.py", "r2_ui.py", "r2_library.py", "r2_verify.py")
 # Texts the code passes to tr() through a variable.
 DYNAMIC = ("Read", "Edit details…", "Verify and update details", "Manage files…", "Move to Recently Deleted",
            "JM number", "Title", "Author", "Status", "Date added", "Date updated", "Last read",
@@ -23,8 +21,8 @@ DYNAMIC = ("Read", "Edit details…", "Verify and update details", "Manage files
 
 def translated_texts():
     root = Path(__file__).resolve().parent.parent
-    for name in SOURCES:
-        for node in ast.walk(ast.parse((root / name).read_text(encoding="utf-8"))):
+    for name in (root / "jmfolio").rglob("*.py"):
+        for node in ast.walk(ast.parse(name.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "tr" and node.args
                     and isinstance(node.args[0], ast.Constant)):
                 yield node.args[0].value
@@ -43,7 +41,7 @@ class TranslationTableTests(unittest.TestCase):
         self.assertEqual(set(i18n.ZH) - set(translated_texts()), set())
 
     def test_every_catalog_field_has_a_chinese_header(self):
-        source = (Path(__file__).resolve().parent.parent / "folio.py").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parent.parent / "jmfolio" / "desktop" / "app.py").read_text(encoding="utf-8")
         fields = next(ast.literal_eval(node.value) for node in ast.walk(ast.parse(source))
                       if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "HEAD")
         self.assertEqual(sorted(fields), sorted(i18n.FIELD_ZH))

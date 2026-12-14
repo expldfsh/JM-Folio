@@ -12,8 +12,8 @@ import sys
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-import theme
-from dialogs import screen_at, wrap
+from jmfolio.ui import theme
+from jmfolio.ui.dialogs import screen_at, wrap
 
 # Whether JMFolio draws the menus.
 OWN = sys.platform == "win32"

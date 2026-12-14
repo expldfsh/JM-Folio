@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import library_files as files
-from library_store import open_catalog
+from jmfolio.library import library_files as files
+from jmfolio.library.library_store import open_catalog
 
 A, B = "a" * 64, "b" * 64
 

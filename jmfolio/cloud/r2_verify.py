@@ -2,9 +2,9 @@
 
 import zipfile
 
-from i18n import tr
-from library_sync import Edition, inspect_editions, matching_edition, earlier_edition
-from r2_library import Conflict, error_code, has_book
+from jmfolio.i18n import tr
+from jmfolio.library.library_sync import Edition, inspect_editions, matching_edition, earlier_edition
+from jmfolio.cloud.r2_library import Conflict, error_code, has_book
 
 
 def verify_cloud(store, key, local, session, folder, download, inspect_zip, fields, writable, check, control):

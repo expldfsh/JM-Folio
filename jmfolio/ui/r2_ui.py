@@ -7,11 +7,11 @@ import sqlite3
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-import dialogs
-from i18n import tr
-from library_secret import legacy_keyring
-from library_store import read_settings, write_settings
-from r2_library import Connections, Store, EXT, atomic, envelope, has_book, pack, unpack
+from jmfolio.ui import dialogs
+from jmfolio.i18n import tr
+from jmfolio.library.library_secret import legacy_keyring
+from jmfolio.library.library_store import read_settings, write_settings
+from jmfolio.cloud.r2_library import Connections, Store, EXT, atomic, envelope, has_book, pack, unpack
 
 
 class Cloud:

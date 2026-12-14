@@ -11,7 +11,7 @@ import stat
 import tempfile
 import time
 
-from i18n import tr
+from jmfolio.i18n import tr
 
 CATALOG = "catalog.sqlite"
 CHECK_PREFIX = ".jmfolio-check-"
@@ -362,7 +362,7 @@ def open_catalog(folder, create=False, *, initialize_temp=False):
                 rollback.callback(directory.rmdir)
         if initialize_temp:
             if not create:
-                from library_files import recover_replacements
+                from jmfolio.library.library_files import recover_replacements
                 recover_replacements(db, folder)
                 finish_interrupted_installs(db, folder)
             prepare_temp(folder)

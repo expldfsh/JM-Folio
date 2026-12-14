@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-import i18n
-import jm_source
-import task_feedback as ui
-import theme
+from jmfolio import i18n
+from jmfolio.jm import jm_source
+from jmfolio.ui import task_feedback as ui
+from jmfolio.ui import theme
 
 
 def download(number=1, **changes):
@@ -122,7 +122,7 @@ class QueueTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Use the app's real queue handlers without importing the desktop or accessing a library.
-        source = Path(__file__).resolve().parents[1] / "folio.py"
+        source = Path(__file__).resolve().parents[1] / "jmfolio" / "desktop" / "app.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
         names = {"Tasks", "show_tasks", "task_counts", "row_status", "cloud_task_status", "library_transfer", "transfer_pending",
                  "download_selected", "receive_cloud", "transfer_text", "failure_reason"}

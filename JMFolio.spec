@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(SPECPATH)
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from app_paths import VERSION  # noqa: E402
+from jmfolio.app_paths import VERSION  # noqa: E402
 from collect_licenses import collect  # noqa: E402
 
 # License texts of everything the package ships, taken from this build environment.
@@ -42,7 +42,7 @@ a = Analysis(
     datas=datas,
     # pycryptodome loads the module of each curve by name, which the analysis cannot see; the
     # update check needs the Ed25519 one. components.py imports jm_source by name.
-    hiddenimports=["tesserocr", "Crypto.PublicKey._edwards", "jm_source", "PIL._tkinter_finder", "keyring.backends." + keyring_backend],
+    hiddenimports=["tesserocr", "Crypto.PublicKey._edwards", "jmfolio.jm.jm_source", "PIL._tkinter_finder", "keyring.backends." + keyring_backend],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

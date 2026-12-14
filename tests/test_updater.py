@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from Crypto.PublicKey import ECC
 
-import updater
+from jmfolio.updates import updater
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import make_update_manifest  # noqa: E402
@@ -31,8 +31,8 @@ def program_zip(path, marker=b"new"):
 
 class VersionTests(unittest.TestCase):
     def test_a_shared_applications_directory_is_never_used_for_updates_or_components(self):
-        import app_paths
-        import components
+        from jmfolio import app_paths
+        from jmfolio.updates import components
         with patch.object(app_paths, "pointer_file", return_value=None):
             self.assertIsNone(updater.pending())
             self.assertEqual(components.installed(), [])
@@ -222,7 +222,7 @@ class ReleaseTests(unittest.TestCase):
         (source / "jmcomic").mkdir(parents=True)
         (source / "jmcomic" / "__init__.py").write_text("__version__ = '2.7.13'\n")
         (source / "jm_source.py").write_text("INTERFACE = 1\n")
-        import components
+        from jmfolio.updates import components
         components.make(source / "jmcomic", source / "jm_source.py", folder / "jm-component-2.7.13.zip", "2.7.13")
         with patch.dict(os.environ, {"UPDATE_SIGNING_KEY": SEED}):
             make_update_manifest.add_component(folder, "https://example.invalid/v1.2.0")
