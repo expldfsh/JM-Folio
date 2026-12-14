@@ -1,14 +1,11 @@
 """Startup, library update scope and menu behavior without a real account or user library."""
 
-import gc
 import os
 import subprocess
 import sys
 import tempfile
-import tkinter as tk
 import unittest
 from pathlib import Path
-from tkinter import ttk
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -82,47 +79,39 @@ with patch("tkinter.Tk", side_effect=AssertionError("unexpected Tk start")), \\
 
 
 class WindowCloseTests(unittest.TestCase):
-    def test_resize_between_child_destructions_does_not_measure_missing_controls(self):
-        app = Application()
-        try:
-            app.root = tk.Tk()
-        except tk.TclError as error:
-            self.skipTest(str(error))
-        self.addCleanup(gc.collect)
-        app.root.withdraw()
-        app.root.report_callback_exception = Mock()
-        app.SELF_TEST = True
-        app.import_running = False
-        app.tasks = SimpleNamespace(stopping=False, rows={})
-        app.search_row = ttk.Frame(app.root)
-        app.search_row.pack()
-        app.order_controls = ttk.Frame(app.search_row, width=70)
-        app.order_controls.pack(side="right")
-        app.filter_controls = ttk.Frame(app.search_row, width=75)
-        app.filter_controls.pack(side="right")
-        app.search_row.bind("<Configure>", app.window.arrange_search)
-        app.search_row.event_generate("<Configure>")
-        self.assertEqual(app.order_controls.pack_info()["side"], "bottom")
-
-        # Tk on macOS can resize the row after its first child has already gone.
-        late_resizes = []
-
-        def resize_during_close(_):
-            late_resizes.append(app.order_controls.winfo_exists())
-            app.search_row.event_generate("<Configure>")
-
-        app.filter_controls.bind("<Destroy>", resize_during_close)
-        app.startup.request_close()
-        self.assertEqual(late_resizes, [False])
-        app.root.report_callback_exception.assert_not_called()
-
-    def test_callback_error_during_close_fails_self_test_without_destroying_twice(self):
-        app = Application()
+    def setUp(self):
+        self.app = app = Application()
         app.root = Mock()
         app.SELF_TEST = True
         app.self_test_status = 0
         app.import_running = False
         app.tasks = SimpleNamespace(stopping=False, rows={})
+        app.search_row = Mock()
+        app.order_controls = Mock()
+        app.filter_controls = Mock()
+
+    def test_search_controls_wrap_on_a_narrow_row(self):
+        app = self.app
+        app.search_row.winfo_width.return_value = 100
+        app.order_controls.winfo_reqwidth.return_value = 70
+        app.filter_controls.winfo_reqwidth.return_value = 75
+        app.order_controls.pack_info.return_value = {"side": "right"}
+        app.window.arrange_search()
+        app.order_controls.pack_configure.assert_called_once()
+        self.assertEqual(app.order_controls.pack_configure.call_args.kwargs["side"], "bottom")
+
+    def test_resize_between_child_destructions_does_not_measure_missing_controls(self):
+        app = self.app
+        # Deliver the callback inside destroy(), independent of hidden-window event handling.
+        app.root.destroy.side_effect = app.window.arrange_search
+        app.startup.request_close()
+        app.root.destroy.assert_called_once_with()
+        app.search_row.winfo_width.assert_not_called()
+        app.order_controls.winfo_reqwidth.assert_not_called()
+        app.filter_controls.winfo_reqwidth.assert_not_called()
+
+    def test_callback_error_during_close_fails_self_test_without_destroying_twice(self):
+        app = self.app
 
         def fail_during_close():
             app.root.destroy.side_effect = None
