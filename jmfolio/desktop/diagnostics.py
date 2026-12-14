@@ -374,6 +374,20 @@ class SelfTest(Controller):
                 "a packed comic was imported"
             )
 
+        def manual_connection():
+            """Open Explore without a network client, then return to the library."""
+            app.browser.open_explore()
+            app.root.update_idletasks()
+            if app.session.connected or app.session.connecting or app.jm_futures or app.JM.user:
+                raise RuntimeError("Opening Explore initiated a JM request or restored a login")
+            if not app.connect_page.winfo_manager() or app.body.winfo_manager():
+                raise RuntimeError("Explore did not show the connection prompt")
+            app.search_mode.set("library")
+            app.browser.set_search_mode()
+            if app.connect_page.winfo_manager() or not app.body.winfo_manager():
+                raise RuntimeError("Returning from Explore did not show the library")
+            return "Explore waits for a manual connection"
+
         def appearances_and_views():
             """Both appearances and the three views draw, and the tags of the imported comic are counted. The
             appearance and the view the window had are put back."""
@@ -464,6 +478,7 @@ class SelfTest(Controller):
 
         checks = {}
         for name, step in (
+            ("manual_connection", manual_connection),
             ("import", import_archive),
             ("ocr", recognize),
             ("export", export_workbook),

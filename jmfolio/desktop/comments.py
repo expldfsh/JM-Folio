@@ -148,7 +148,7 @@ class CommentsWindow:
     def read(self):
         """Read the next page from the site in the background."""
         app = self.app
-        if self.busy:
+        if self.busy or not app.session.connected:
             return
         session, page = app.JM, self.page + 1
         self.busy, self.problem = True, ""
@@ -161,6 +161,8 @@ class CommentsWindow:
                 return
             app.jm_futures.discard(future)
             self.busy = False
+            if session is not app.JM or future.cancelled():
+                return
             try:
                 comments, total = future.result()
             except Exception as error:

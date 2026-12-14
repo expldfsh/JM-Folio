@@ -99,30 +99,42 @@ class CredentialsTests(IsolatedLoginTests):
         self.assertEqual(list(self.library.iterdir()), [])
 
 
-class StartupLoginTests(IsolatedLoginTests):
+class ConnectionLoginTests(IsolatedLoginTests):
     def setUp(self):
         super().setUp()
         self.saved = dict(username="reader", user_id="7", cookies={"AVS": "old"})
         self.fresh = {**self.saved, "cookies": {"AVS": "new"}}
         write_session(self.library, self.saved)
         self.credentials = JMLoginCredentials(self.library)
-        self.session = jm_source.Source()
-        self.session.restore_session(self.saved)
-        self.session.account = Mock(side_effect=jm_source.LoggedOut())
-        self.pending = []
         self.ui = Application()
-        self.ui.JM = self.session
+        self.ui.JM = jm_source.Source()
         self.ui.jm_source = jm_source
         self.ui.library = self.library
         self.ui.root = Mock()
         self.ui.window.arrange_header = Mock()
         self.ui.login_button = Mock()
         self.ui.favorites_tab = Mock()
+        self.ui.favorites_tab.winfo_manager.return_value = ""
         self.ui.account.log_in = Mock()
         self.ui.search_mode = Mock()
         self.ui.footer.say = Mock()
         self.ui.account.use_jm_session = self.activate
-        self.ui.account.run_jm_probe = lambda work, done: self.pending.append((work, done))
+        self.ui.browser.show_connection = Mock()
+        self.ui.browser.online_tab = Mock(return_value=False)
+        self.ui.switch_pending = False
+        self.ui.tasks = Mock(stopping=False)
+        self.ui.jm_pool = Mock()
+        self.ui.jm_futures = set()
+        self.future = Future()
+        self.ui.jm_pool.submit.return_value = self.future
+        # Component tests can replace the module in sys.modules. Patch the actual class this window uses.
+        for method in ("connect", "account", "client"):
+            mock = patch.object(jm_source.Source, method, autospec=True)
+            setattr(self, method, mock.start())
+            self.addCleanup(mock.stop)
+        self.account.side_effect = jm_source.LoggedOut()
+        self.client.side_effect = AssertionError("Real client in login test")
+        self.addCleanup(self.client.assert_not_called)
         login = patch.object(
             jm_source.Source,
             "login",
@@ -136,64 +148,65 @@ class StartupLoginTests(IsolatedLoginTests):
         self.ui.JM = session
         self.ui.account.update_login_button()
 
-    def finish_request(self):
-        work, done = self.pending.pop(0)
+    def run_connection(self, then=None):
+        self.ui.session.connect(then)
         try:
-            work()
+            self.future.set_result(self.ui.jm_pool.submit.call_args.args[0]())
         except Exception as error:
-            done(error)
-        else:
-            done(None)
+            self.future.set_exception(error)
+
+    def finish_request(self):
+        self.ui.root.after.call_args.args[1]()
+        self.assertFalse(self.ui.jm_futures)
+        self.assertFalse(self.ui.session.connecting)
 
     def test_remembered_password_alone_does_not_sign_in_after_logout(self):
         self.credentials.save("reader", "demo")
         write_session(self.library, None)
-        self.session.logout()
-        self.ui.account.check_saved_login()
-        self.assertFalse(self.pending)
+        self.run_connection()
+        self.finish_request()
+        self.account.assert_not_called()
+        self.login.assert_not_called()
+        self.assertIsNone(self.ui.JM.user)
 
     def test_valid_session_saves_renewed_cookie_without_reading_password(self):
-        self.session.account.side_effect = lambda: self.session.restore_session(self.fresh)
+        self.account.side_effect = lambda session: session.restore_session(self.fresh)
         with patch.object(JMLoginCredentials, "read") as read:
-            self.ui.account.check_saved_login()
+            self.run_connection()
             self.finish_request()
             read.assert_not_called()
         self.assertEqual(read_session(self.library), self.fresh)
-        self.assertIs(self.ui.JM, self.session)
-        self.assertFalse(self.pending)
+        self.assertEqual(self.ui.JM.user, "reader")
 
     def test_network_failure_keeps_the_session_without_submitting_a_password(self):
         self.credentials.save("reader", "demo")
-        self.session.account.side_effect = jm_source.Unreachable()
-        self.ui.account.check_saved_login()
+        self.account.side_effect = jm_source.Unreachable()
+        self.run_connection()
         self.finish_request()
-        self.assertIs(self.ui.JM, self.session)
+        self.login.assert_not_called()
         self.assertEqual(read_session(self.library), self.saved)
-        self.assertFalse(self.pending)
+        self.assertIsNone(self.ui.JM.user)
+        self.assertTrue(self.ui.session.connected)
 
     def test_expiry_reauthenticates_once_and_saves_the_new_session(self):
         self.credentials.save("reader", "demo")
-        self.ui.account.check_saved_login()
-        self.finish_request()
-        self.ui.favorites_tab.configure.assert_called_once_with(state="disabled")
+        self.run_connection()
         self.finish_request()
         self.login.assert_called_once_with(self.ui.JM, "reader", "demo")
-        self.assertIsNot(self.ui.JM, self.session)
         self.assertEqual(read_session(self.library), self.fresh)
-        self.ui.favorites_tab.configure.assert_called_with(state="normal")
-        self.assertFalse(self.pending)
+        self.ui.favorites_tab.pack.assert_called_once()
 
     def test_missing_mismatched_or_unreadable_password_offers_the_original_account(self):
         for user in (None, "other", "reader"):
             with self.subTest(user=user):
-                self.ui.JM = self.session
+                self.ui.session.connected = False
+                self.ui.jm_pool.submit.return_value = self.future = Future()
                 if user:
                     self.credentials.save(user, "demo")
                 if user == "reader":
                     self.credentials.secret.key_file.unlink()
-                self.ui.account.check_saved_login()
+                self.run_connection()
                 self.finish_request()
-                self.assertFalse(self.pending)
                 self.assertIsNone(self.ui.JM.user)
                 self.ui.login_button.configure.call_args.kwargs["command"]()
                 self.ui.account.log_in.assert_called_with(username="reader")
@@ -202,25 +215,68 @@ class StartupLoginTests(IsolatedLoginTests):
     def test_rejected_password_does_not_loop_or_overwrite_the_saved_credentials(self):
         self.credentials.save("reader", "demo")
         self.login.side_effect = jm_source.LoginFailed()
-        self.ui.account.check_saved_login()
-        self.finish_request()
+        self.run_connection()
         self.finish_request()
         self.login.assert_called_once()
-        self.assertFalse(self.pending)
         self.assertIsNone(self.ui.JM.user)
         self.assertEqual(self.credentials.read(), ("reader", "demo"))
 
     def test_late_login_cannot_restore_a_session_after_logout(self):
         self.credentials.save("reader", "demo")
-        self.ui.account.check_saved_login()
-        self.finish_request()
-        work, done = self.pending.pop()
-        work()
+        self.run_connection()
         write_session(self.library, None)
-        self.activate(jm_source.Source())
-        done(None)
+        self.finish_request()
         self.assertIsNone(self.ui.JM.user)
         self.assertIsNone(read_session(self.library))
+
+    def test_declining_an_action_does_not_check_saved_login_or_contact_jm(self):
+        resume = Mock()
+        with patch("jmfolio.desktop.session.dialogs.confirm_action", return_value=False):
+            self.ui.session.request("Connect and read", "Read?", resume)
+        self.ui.jm_pool.submit.assert_not_called()
+        self.connect.assert_not_called()
+        self.account.assert_not_called()
+        resume.assert_not_called()
+
+    def test_disconnect_clears_active_session_but_preserves_the_saved_login(self):
+        self.account.side_effect = None
+        self.run_connection()
+        self.finish_request()
+        self.assertEqual(self.ui.JM.user, "reader")
+        self.ui.online_opening, self.ui.online_volumes = set(), set()
+        self.ui.tasks.rows = {}
+        self.ui.comment_windows = {}
+        self.ui.connection = {}
+        self.ui.component_update = {"pending": None}
+        pending = Future()
+        self.ui.jm_futures.add(pending)
+        self.ui.session.disconnect()
+        self.assertTrue(pending.cancelled())
+        self.assertIsNone(self.ui.JM.user)
+        self.assertFalse(self.ui.session.connected)
+        self.assertEqual(read_session(self.library), self.saved)
+        with self.assertRaises(RuntimeError):
+            self.ui.session.jm_call(self.ui.JM.account)
+
+    def test_failed_probe_stays_offline_and_manual_retry_resumes_once(self):
+        resume = Mock()
+        self.connect.side_effect = jm_source.Unreachable()
+        self.ui.browser.online_tab.return_value = True
+        self.run_connection(resume)
+        self.ui.session.connect(resume)
+        self.ui.jm_pool.submit.assert_called_once()
+        self.finish_request()
+        self.assertFalse(self.ui.session.connected)
+        self.assertTrue(self.ui.session.error)
+        self.account.assert_not_called()
+        resume.assert_not_called()
+        self.ui.jm_pool.submit.return_value = self.future = Future()
+        self.connect.side_effect = None
+        self.run_connection(resume)
+        self.finish_request()
+        self.assertTrue(self.ui.session.connected)
+        self.assertFalse(self.ui.session.error)
+        resume.assert_called_once_with()
 
 
 class LoginDialogTests(IsolatedLoginTests):
@@ -249,6 +305,7 @@ class LoginDialogTests(IsolatedLoginTests):
         self.ui = Application()
         self.ui.root = self.root
         self.mock_messagebox = patch_for_test(self, "jmfolio.desktop.account.messagebox", Mock())
+        self.ui.session.connected = True
         self.ui.session.jm_message = str
         self.ui.JM = jm_source.Source()
         self.ui.jm_source = jm_source
@@ -284,7 +341,10 @@ class LoginDialogTests(IsolatedLoginTests):
         def labels():
             return {w.cget("text") for w in frame.grid_slaves() if isinstance(w, ttk.Label)}
 
-        self.assertEqual(labels(), {"Account", "Password"})
+        idle_labels = labels()
+        self.assertEqual(len(idle_labels), 3)
+        self.assertTrue({"Account", "Password"} <= idle_labels)
+        self.assertIn("only when you connect", next(iter(idle_labels - {"Account", "Password"})))
         self.assertEqual({b.cget("text") for b in self.login.master.pack_slaves()}, {"Log in", "Cancel"})
         self.assertFalse(any(getattr(w, "hint", None) for w in frame.grid_slaves()))
 
@@ -296,7 +356,7 @@ class LoginDialogTests(IsolatedLoginTests):
         self.result = Future()
         self.root.after = Mock()
         self.login.invoke()
-        self.assertEqual(labels(), {"Account", "Password"})
+        self.assertEqual(labels(), idle_labels)
         self.assertEqual(self.login.cget("text"), "Logging in…")
         self.assertTrue(self.login.instate(["disabled"]))
         self.result.set_exception(jm_source.LoginFailed("Login failed"))

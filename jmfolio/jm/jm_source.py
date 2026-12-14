@@ -30,7 +30,7 @@ except ImportError as error:
 else:
     MISSING = ""
 
-INTERFACE = 7
+INTERFACE = 8
 # A request gives up when the site does not connect within this many seconds, or sends nothing for as long.
 NO_RESPONSE_LIMIT = 10
 # Tries of one request, the first one included.
@@ -744,7 +744,7 @@ class Source:
         return dict(self._auth)
 
     def restore_session(self, record):
-        """Install a library's saved credentials before the first request, including offline starts."""
+        """Install saved credentials only after the user has requested a connection."""
         with self._lock:
             self._auth = dict(record)
             self.user = record["username"]
@@ -768,8 +768,15 @@ class Source:
             self.user = None
             self.profile = None
 
+    def connect(self):
+        """Check the site without loading any comics, covers or rankings."""
+        try:
+            self.client().setting()
+        except Exception as error:
+            raise translate(error) from error
+
     def test_catalog(self):
-        """Read the public list that Explore opens first, using this session's shared client."""
+        """An explicit catalog diagnostic, independent of connecting."""
         results, total = self.browse("latest")
         if not results:
             raise Unreachable("The catalog answered with no results.")

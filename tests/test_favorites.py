@@ -31,6 +31,7 @@ class FavoritesTests(unittest.TestCase):
         mode.get.return_value = "favorites"
         tasks.of.return_value = None
         self.ui = Application()
+        self.ui.session.connected = True
         self.ui.jm_source = jm_source
         self.ui.JM = self.session
         self.ui.library = self.library

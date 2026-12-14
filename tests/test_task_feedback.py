@@ -138,6 +138,7 @@ class QueueTests(unittest.TestCase):
     def setUp(self):
         self.cloud = SimpleNamespace(identifier="test", books={}, writable=True, pending=False)
         self.app = Application()
+        self.app.session.connected = True
         self.app.root = Mock()
         self.app.task_list = Mock()
         self.app.task_summary = Mock()
@@ -161,6 +162,29 @@ class QueueTests(unittest.TestCase):
             task["state"] = "running"
 
         self.tasks.run_download = self.tasks.run_cloud = self.tasks.run_verify = run
+
+    def test_offline_download_and_check_wait_for_confirmation(self):
+        self.app.session.connected = False
+        self.app.session.request = Mock()
+        self.assertEqual(self.tasks.download(["JM1"], "local"), 0)
+        self.assertEqual(self.tasks.verify(["JM2"], local_only=True), 0)
+        self.assertEqual(self.app.session.request.call_count, 2)
+        self.assertFalse(self.tasks.rows)
+        self.app.session.connected = True
+        for request in self.app.session.request.call_args_list:
+            request.args[2]()
+        self.assertEqual(self.tasks.state("JM1"), "running")
+        self.assertEqual(self.tasks.state("JM2", "verify"), "running")
+
+    def test_offline_bulk_retry_asks_once_and_does_not_queue_before_connecting(self):
+        self.app.session.connected = False
+        self.app.session.request = Mock()
+        for key in ("JM1", "JM2"):
+            self.tasks.new("download", key)["state"] = "failed"
+        self.tasks.retry_failed()
+        self.app.session.request.assert_called_once()
+        self.assertEqual(self.tasks.state("JM1"), "failed")
+        self.assertEqual(self.tasks.state("JM2"), "failed")
 
     def test_immediate_refresh_on_download_retry_and_check_without_a_window(self):
         tasks = self.tasks

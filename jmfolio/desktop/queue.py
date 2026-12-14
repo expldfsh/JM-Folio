@@ -230,6 +230,14 @@ class Tasks:
         app = self.app
         if self.stopping:
             return 0
+        if keys and not app.session.connected:
+            app.session.request(
+                tr("Connect and download"),
+                tr("Download {key} from JMComic?", key=keys[0]) if len(keys) == 1
+                else tr("Download {count} comics from JMComic?", count=len(keys)),
+                lambda: self.download(keys, destination),
+            )
+            return 0
         if destination is None:
             destination = r2_ui.destination(app.root, app.cloud.writable)
         if not destination:
@@ -251,6 +259,14 @@ class Tasks:
         """Queue checks of the details of keys; comics whose check waits or runs are skipped. Returns how many
         were queued."""
         if self.stopping:
+            return 0
+        if keys and not self.app.session.connected:
+            self.app.session.request(
+                tr("Connect and check"),
+                tr("Check {key} against JMComic and update matching details and files?", key=keys[0]) if len(keys) == 1
+                else tr("Check {count} comics against JMComic and update matching details and files?", count=len(keys)),
+                lambda: self.verify(keys, whole=whole, local_only=local_only), neutral=True,
+            )
             return 0
         if whole:
             if self.library_checks is not None:
@@ -339,7 +355,9 @@ class Tasks:
                 (
                     task
                     for task in self.waiting(kind)
-                    if not self.earlier(task) and (not self.paused or kind == "cloud" or task["screenshots only"])
+                    if not self.earlier(task) and (
+                        kind == "cloud" or task["screenshots only"] or (self.app.session.connected and not self.paused)
+                    )
                 ),
                 None,
             )
@@ -924,8 +942,17 @@ class Tasks:
 
     def retry_failed(self):
         """Queue the failed comics again, and continue a paused queue."""
+        failed = [task for task in self.rows.values() if task["state"] == "failed"]
+        if not self.app.session.connected and any(
+            task["kind"] == "verify" or (task["kind"] == "download" and not task.get("local_saved"))
+            for task in failed
+        ):
+            self.app.session.request(
+                tr("Connect and retry"), tr("Some failed downloads or checks need JMComic. Retry all failed tasks?"),
+                self.retry_failed,
+            )
+            return
         self.paused = ""
-        failed = [task for task in list(self.rows.values()) if task["state"] == "failed"]
         for task in failed:
             if task["kind"] in ("download", "cloud"):
                 self.retry(task)

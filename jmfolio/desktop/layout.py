@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import font as tkfont
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
 from PIL import Image, ImageTk
@@ -49,6 +49,15 @@ def build_menus(app: Application):
     app.library_menu.add_separator()
     app.library_menu.add_command(label=tr("Connect to database…"), command=app.cloud.show)
     app.library_menu.add_command(label=tr("Show in folder"), command=lambda: app.files.open_folder(app.library))
+    app.library_menu.add_separator()
+    app.library_menu.add_command(
+        label=tr("Usage notice…"),
+        command=lambda: messagebox.showinfo(
+            tr("Usage notice"),
+            tr("JMFolio is an independent comic reader. It does not host JMComic content. Follow local laws and site terms. Only access and save content you have permission to use."),
+            parent=app.root,
+        ),
+    )
     # View: how the list looks, and the zoom of the whole interface, from half the usual size to twice.
     app.view_menu = tk.Menu(app.menubar, tearoff=False)
     app.view_var = tk.StringVar(value=app.view_mode)
@@ -108,7 +117,7 @@ def build_header(app: Application):
     app.tools_button = toolbar.button(app.file_actions, tr("Library tools"), app.window.show_tools_menu)
     app.import_button.pack(side="left", padx=3)
     app.tools_button.pack(side="left", padx=3)
-    app.login_button = ttk.Button(app.header, text=tr("Log in to JMComic…"), command=app.account.log_in, width=0)
+    app.login_button = ttk.Button(app.header, text=tr("JM disconnected · Open Explore"), command=app.browser.open_explore, width=0)
     app.login_button.grid(row=0, column=1, padx=6, sticky="e")
 
     app.header.bind("<Configure>", app.window.arrange_header)
@@ -165,6 +174,10 @@ def build_search(app: Application):
             app.tab_buttons[-1].pack(side="left")
     # Shown while an account is logged in (see update_login_button).
     app.favorites_tab = app.tab_buttons[-1]
+    app.disconnect_button = ttk.Button(
+        app.tabs, text=tr("Disconnect from JMComic"), command=app.session.disconnect
+    )
+    hint(app.disconnect_button, tr("Stop using JMComic for now. Your saved login stays in this library."))
     app.search_row = ttk.Frame(app.search)
     app.search_row.pack(fill="x", pady=(0, 4))
     # Keep view and sort together. On narrow windows they can move below the search field.
@@ -215,6 +228,25 @@ def build_search(app: Application):
     app.search_box.bind(f"<{app.MOD}-v>", app.window.paste_into_search)
     app.body = ttk.Frame(app.root, padding=14)
     app.body.pack(fill="both", expand=True)
+
+    # While disconnected, replace the entire results area, including the details and search controls.
+    app.connect_page = ttk.Frame(app.root)
+    panel = ttk.Frame(app.connect_page, padding=theme.px(12))
+    panel.pack(expand=True)
+    app.connect_title = ttk.Label(panel, font=app.current_tab_font)
+    app.connect_title.pack(pady=(0, theme.px(10)))
+    WrapLabel(
+        panel, 470,
+        text=tr("Connect to search JMComic, read online or access your favorites. Local comics are always available."),
+        justify="center",
+    ).pack()
+    app.connect_button = ttk.Button(panel, style="Read.TButton", command=app.session.connect)
+    app.connect_button.pack(pady=theme.px(16))
+    WrapLabel(
+        panel, 470, style="Empty.TLabel", justify="center",
+        text=tr("JMFolio will contact JMComic directly. A saved login will be checked after connecting."),
+    ).pack()
+    app.connect_error = WrapLabel(panel, 470, justify="center")
 
 
 def build_details(app: Application):
@@ -417,8 +449,7 @@ def build_results(app: Application):
         side="right"
     )
     app.more_button = ttk.Button(app.result_bar, text=tr("More results"), command=app.browser.more_results)
-    # JMComic's own lists, one of which fills the page until something is searched for. None is marked while the
-    # page shows search results.
+    # Each list is loaded only when explicitly selected.
     app.browse_choice = tk.StringVar()
     for kind, label in BROWSE_LABELS.items():
         hint(
@@ -637,6 +668,8 @@ def bind_hints(app: Application):
     hint(
         app.login_button,
         lambda: (
+            tr("Open Explore to connect to JMComic. This does not send a request.")
+            if not app.session.connected else
             tr(
                 "Your JMComic account: its level and coins, the daily check-in, its page on the website, and logging out."
             )
@@ -651,7 +684,7 @@ def bind_hints(app: Application):
         lambda: (
             tr("Open the reader on this comic, at the page you stopped at.")
             if app.catalog.current() and app.catalog.readable().get(app.catalog.current())
-            else tr("Read from the cloud if available, otherwise from JMComic.")
+            else tr("Read from R2 if available. If there is no copy, choose whether to read from JMComic.")
         ),
     )
     hint(
@@ -702,7 +735,7 @@ def bind_hints(app: Application):
         app.tab_buttons,
         (
             tr("Your own comics. Typing in the box filters them, and nothing goes online."),
-            tr("Rankings and searches on JMComic. This tab goes online."),
+            tr("Connect to JMComic here, then search or choose a list to browse."),
             tr(
                 "The comics that the account you are logged in with has marked as favorites on JMComic. This tab goes online."
             ),

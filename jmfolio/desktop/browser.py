@@ -70,6 +70,40 @@ class Browser(Controller):
             else tr("On JMComic")
         )
 
+    def open_explore(self):
+        self.app.search_mode.set("jm")
+        self.set_search_mode()
+
+    def show_connection(self):
+        """Switch between the connection prompt and the regular search and results widgets."""
+        app = self.app
+        if self.online_tab() and app.session.connected:
+            app.disconnect_button.pack(side="right")
+        else:
+            app.disconnect_button.pack_forget()
+        if not self.online_tab() or app.session.connected:
+            if app.connect_page.winfo_manager():
+                app.connect_page.pack_forget()
+                app.search_row.pack(fill="x", pady=(0, 4), after=app.tabs)
+                app.body.pack(fill="both", expand=True)
+            return
+        app.search_row.pack_forget()
+        app.body.pack_forget()
+        app.connect_page.pack(fill="both", expand=True)
+        busy, error = app.session.connecting, app.session.error
+        app.connect_title.configure(text=tr("Could not connect to JMComic") if error else tr("Explore JMComic"))
+        app.connect_button.configure(
+            text=tr("Connecting to JMComic…") if busy else tr("Retry connection") if error else tr("Connect to JMComic"),
+            state="disabled" if busy else "normal",
+        )
+        if error:
+            app.connect_error.set(error)
+            app.connect_error.pack(pady=(8, 0))
+        else:
+            app.connect_error.pack_forget()
+        if not busy:
+            app.connect_button.focus_set()
+
     def set_search_mode(self):
         """Show the chosen tab. What is typed in the search box stays."""
         app = self.app
@@ -114,10 +148,10 @@ class Browser(Controller):
         # The other list starts at its top.
         app.cards.canvas.yview_moveto(0)
         app.catalog.refresh()
-        if jm and not (app.jm_results["text"] or app.jm_results["browse"] or app.jm_results["busy"]):
-            # Nothing was searched for yet: one of JMComic's own lists fills the page.
-            self.browse_jm()
-        elif favorites and not (app.jm_results["browse"] or app.jm_results["busy"]):
+        self.show_connection()
+        if online and not app.session.connected:
+            return
+        if favorites and not (app.jm_results["browse"] or app.jm_results["busy"]):
             self.show_favorites()
         app.search_box.focus_set()
 
@@ -143,6 +177,12 @@ class Browser(Controller):
 
     def search_jm_for(self, text):
         """From the library's empty list: search JMComic for the same words."""
+        if not self.app.session.connected:
+            self.app.session.request(
+                tr("Connect and search"), tr("Send this search to JMComic?\n{text}", text=text),
+                lambda: self.search_jm_for(text),
+            )
+            return
         self.app.search_mode.set("jm")
         self.app.query.set(text)
         self.set_search_mode()
@@ -160,7 +200,7 @@ class Browser(Controller):
         its next page; again asks the site for it anew."""
         app = self.app
 
-        if app.search_mode.get() != "jm" or app.jm_results["busy"]:
+        if not app.session.connected or app.search_mode.get() != "jm" or app.jm_results["busy"]:
             return
         kind = app.jm_browse = kind or app.jm_results["browse"] or app.jm_browse
         kept = app.browse_kept.get(kind)
@@ -200,6 +240,8 @@ class Browser(Controller):
     def show_favorites(self, reload_page=None):
         """Show the current folder and order. Keep its loaded rows visible while a requested page is fetched."""
         app = self.app
+        if not app.session.connected or not app.JM.user:
+            return
         results = app.favorite_results
         if reload_page is not None and results["busy"]:
             return
@@ -357,14 +399,12 @@ class Browser(Controller):
     def run_jm_search(self, event=None, more=False, again=False):
         """Search JMComic for what is in the search box: a whole JM number looks the comic up, anything else is a keyword.
         more adds the next page of the results shown; again searches their words anew, as for another order.
-        With nothing in the box, Enter goes back to JMComic's own lists."""
+        An empty query never opens a list."""
         app = self.app
-        if app.search_mode.get() != "jm" or app.jm_results["busy"]:
+        if not app.session.connected or app.search_mode.get() != "jm" or app.jm_results["busy"]:
             return "break"
         text = app.jm_results["text"] if more or again else app.query.get().strip()
         if not text:
-            if not more and not again:
-                self.browse_jm()
             return "break"
         if not more:
             # A search by words leaves out the comics with a hidden tag: JMComic does that itself, for "-tag" after
@@ -438,8 +478,6 @@ class Browser(Controller):
                 if failed is not None:
                     failed(error)
             else:
-                if session is app.JM:
-                    app.connection["probed_session"] = session
                 if replace:
                     results["items"] = []
                 known = {item["number"] for item in results["items"]}
@@ -532,7 +570,7 @@ class Browser(Controller):
                 )
             )
         else:
-            app.result_text.set(tr("JMComic search"))
+            app.result_text.set(tr("Connected to JMComic") if app.session.connected else tr("JM disconnected"))
         if not app.jm_results["busy"] and 0 < shown < app.jm_results["total"]:
             if not app.more_button.winfo_manager():
                 app.more_button.pack(side="right", padx=6)

@@ -127,7 +127,7 @@ ZH = {
         "本地内容已移到最近删除，云端删除未完成。请在任务列表中查看。",
     "Check the connection and finish this comic’s other tasks before retrying.":
         "请核对云端连接，等待该作品的其他任务完成后再重试。",
-    "Read from the cloud if available, otherwise from JMComic.": "优先读取云端版本，云端没有时从 JM 在线阅读。",
+    "Read from R2 if available. If there is no copy, choose whether to read from JMComic.": "优先从 R2 阅读。云端没有副本时，由你选择是否从 JMComic 阅读。",
     "Edit manually or check for updated details and ZIPs on JM.": "手动编辑，或从 JM 检查并更新作品资料和 ZIP。",
     "Choose what to remove from this device or the cloud.": "选择要从本机或云端删除的内容。",
     "Compare editions and choose which side to keep.": "核对本地和云端版本，选择以哪一端为准。",
@@ -891,9 +891,7 @@ ZH = {
         "JM 搜索结果「{text}」（已排除屏蔽的标签）：显示 {shown} 个，共 {total} 个",
     "JMComic left out the comics with these hidden tags: {tags}. Rankings and the newest uploads are not filtered.":
         "JM 已排除带这些屏蔽标签的作品：{tags}。今日、本周、本月排行和最新上架不会过滤。",
-    "JMComic search": "JM 搜索结果",
     "Nothing on JMComic matches “{text}”.": "JM 上没有和「{text}」匹配的作品。",
-    "Type a JM number or keywords, then press Enter or click Search JMComic.": "输入车牌号或关键字，按回车或点「搜索 JM」。",
     "Today's ranking": "今日排行",
     "This week's ranking": "本周排行",
     "This month's ranking": "本月排行",
@@ -996,7 +994,6 @@ ZH = {
     "Log in to JMComic…": "登录 JM 账号…",
     "Log in to JMComic": "登录 JM 账号",
     "JM account ({name})": "JM 账号（{name}）",
-    "Checking JM login…": "正在检查 JM 登录…",
     "Could not check your JM login. Your session was kept.": "暂时无法确认 JM 登录状态，已保留原来的登录信息。",
     "Your JM login expired. Log in again.": "JM 登录已过期，请重新登录。",
     "Log out of JMComic": "退出 JM 登录",
@@ -1085,10 +1082,56 @@ ZH = {
     "JM features need the jmcomic package, which could not be loaded: {reason}": "JM 功能需要 jmcomic 组件，但它没能加载：{reason}",
     "Test connection…": "测试连接…",
     "Test JMComic connection…": "测试 JM 连接…",
+    "JM disconnected": "JM 未连接",
+    "JM disconnected · Open Explore": "JM 未连接 · 打开探索",
+    "JMComic is still connecting. Try this action again once connected.": "正在连接 JMComic，请在连接完成后再试一次。",
+    "A JMComic reader is opening. Close it before disconnecting.": "正在打开 JM 在线阅读窗口，请等待窗口打开并关闭它，再断开连接。",
+    "Connect to JMComic": "连接 JMComic",
+    "Connect to JMComic?": "要连接 JMComic 吗？",
+    "Connected to JMComic": "已连接 JMComic",
+    "Disconnect from JMComic": "断开 JMComic 连接",
+    "Retry connection": "重新连接 JMComic",
+    "Disconnected from JMComic. Saved login settings have not changed.": "已断开 JMComic 连接。书库里保存的登录设置不变。",
+    "Open Explore to connect to JMComic. This does not send a request.": "打开「探索 JMComic」。点「连接 JMComic」后才会访问站点。",
+    "Close the JMComic readers before disconnecting.": "请先关闭正在从 JMComic 读取书页的阅读窗口，再断开连接。",
+    "JM downloads or checks are still active. Wait for them to finish or cancel them in the task list.":
+        "还有 JM 下载或核对任务。请等待任务完成，或在任务列表中取消任务后再断开连接。",
+    "Stop using JMComic for now. Your saved login stays in this library.": "停止本次连接。已保存的登录信息仍保留在书库中。",
+    "Connect to search JMComic, read online or access your favorites. Local comics are always available.":
+        "连接后可以搜索作品、在线阅读或查看收藏。阅读本地漫画无需连接。",
+    "JMFolio will contact JMComic directly. A saved login will be checked after connecting.":
+        "确认后，JMFolio 会直接访问 JMComic。如果你选择过「保持登录」，连接后会检查登录状态。",
+    "Enter a JM number or keywords to search, or choose a list above to browse.":
+        "输入 JM 号或关键词，按回车搜索。也可以点击上方的榜单浏览作品。",
+    "A saved session is checked only when you connect. Remembering your password lets JMFolio fill it in and retry an expired login once.":
+        "手动连接 JMComic 后才会检查登录状态。记住密码可自动填表，已保存的登录状态过期时会尝试重新登录一次。",
+    "Connect and check": "连接并核对更新",
+    "Connect and download": "连接并下载",
+    "Connect and log in": "连接并登录",
+    "Connect and read": "连接并在线阅读",
+    "Connect and retry": "连接并重试",
+    "Connect and search": "连接并搜索",
+    "Connect and test": "连接并测试",
+    "Connect and view comments": "连接并查看评论",
+    "Check {count} comics against JMComic and update matching details and files?":
+        "要从 JMComic 核对 {count} 部作品，并更新匹配的资料和文件吗？",
+    "Check {key} against JMComic and update matching details and files?":
+        "要从 JMComic 核对 {key}，并更新匹配的资料和文件吗？",
+    "Download {key} from JMComic?": "要从 JMComic 下载 {key} 吗？",
+    "Download {count} comics from JMComic?": "要从 JMComic 下载 {count} 部作品吗？",
+    "Connect to JMComic to use your account.": "使用账号功能需要先连接 JMComic。",
+    "To read {key} online, connect to JMComic.": "在线阅读 {key} 需要连接 JMComic。",
+    "Send this search to JMComic?\n{text}": "要把以下搜索内容发送给 JMComic 吗？\n{text}",
+    "Comments on {key} are loaded from JMComic.": "要从 JMComic 加载 {key} 的评论吗？",
+    "Some failed downloads or checks need JMComic. Retry all failed tasks?": "部分下载或核对任务需要连接 JMComic。要重试所有失败的任务吗？",
+    "Test the JMComic catalog and, if selected, this comic’s images.": "将测试 JMComic 的目录服务。如果选中了一部漫画，还会测试它的图片能否加载。",
+    "No copy of {key} was found in R2. Read it from JMComic?": "R2 中没有找到 {key} 的文件。要改从 JMComic 在线阅读吗？",
+    "Usage notice…": "使用说明与免责声明…",
+    "Usage notice": "使用说明与免责声明",
+    "JMFolio is an independent comic reader. It does not host JMComic content. Follow local laws and site terms. Only access and save content you have permission to use.":
+        "JMFolio 是独立开发的漫画阅读器，不托管 JMComic 的作品。请遵守当地法律法规和网站使用条款，仅访问和保存你有权使用的内容。",
     "Connecting to JMComic…": "正在连接 JMComic…",
     "Could not connect to JMComic": "无法连接至 JMComic",
-    "You can keep using your local library. To try again, choose Read online.":
-        "你可以继续使用本地书库。要重试，请点击「在线阅读」。",
     "Test connection": "测试连接",
     "Test this comic's connection": "测试本书连接",
     "Catalog service": "目录服务",
@@ -1134,8 +1177,8 @@ ZH = {
         "测试这台电脑能不能连上 JM。",
     "Your own comics. Typing in the box filters them, and nothing goes online.":
         "你自己的作品。在搜索框里输入就筛选，不联网。",
-    "Rankings and searches on JMComic. This tab goes online.":
-        "JM 上的排行和搜索。这一页会联网。",
+    "Connect to JMComic here, then search or choose a list to browse.":
+        "在这里手动连接 JMComic，连接后可以搜索作品或选择榜单。",
     "Search JMComic for what is in the box. A whole JM number looks up that one comic.":
         "到 JM 搜索搜索框里的内容。输入完整的车牌号就直接查这一部。",
     "The order of the results. JMComic does the sorting, so another order searches again.":

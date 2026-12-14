@@ -1,11 +1,129 @@
 """JM calls, component activation and session errors."""
 
+from tkinter import messagebox
+
 from jmfolio.desktop.controller import Controller
 from jmfolio.i18n import tr
+from jmfolio.library.library_store import read_session
+from jmfolio.ui import dialogs
 from jmfolio.updates import components
 
 
 class JMSession(Controller):
+    def __init__(self, app):
+        super().__init__(app)
+        # Permission belongs to this window only. A cookie, a successful diagnostic and
+        # an R2 connection are never permission to contact JMComic.
+        self.connected = False
+        self.connecting = False
+        self.error = ""
+
+    def request(self, action, reason, then, *, neutral=False):
+        """For a specific action outside Explore. Resume it only after an explicit connection."""
+        if self.connected:
+            then()
+        elif self.connecting:
+            self.app.footer.say(tr("JMComic is still connecting. Try this action again once connected."))
+        elif dialogs.confirm_action(
+            self.app.root, tr("Connect to JMComic?"), reason + "\n\n" + tr(
+                "JMFolio will contact JMComic directly. A saved login will be checked after connecting."
+            ), action, primary=not neutral, neutral=neutral,
+        ):
+            self.connect(then)
+
+    def connect(self, then=None):
+        app = self.app
+        if self.connected or self.connecting or app.switch_pending or app.tasks.stopping:
+            return
+        self.connecting, self.error = True, ""
+        app.account.update_login_button()
+        app.browser.show_connection()
+        app.footer.say(tr("Connecting to JMComic…"), notice=False)
+
+        saved = read_session(app.library)
+
+        def work():
+            # Probe as a guest. Account recovery runs once, never when starting offline.
+            guest = app.jm_source.Source()
+            guest.connect()
+            return app.account.restore_login(guest, saved)
+
+        future = app.jm_pool.submit(work)
+        app.jm_futures.add(future)
+
+        def finish():
+            if not future.done() or app.switch_pending or app.tasks.stopping:
+                app.root.after(100, finish)
+                return
+            app.jm_futures.discard(future)
+            self.connecting = False
+            try:
+                session, warning = future.result()
+            except Exception as exc:
+                self.error = self.jm_message(exc)
+                app.account.update_login_button()
+                app.browser.show_connection()
+                app.footer.say(tr("Could not connect to JMComic"), "failed", notice=False)
+                if not app.browser.online_tab():
+                    messagebox.showwarning(tr("Could not connect to JMComic"), self.error, parent=app.root)
+                return
+            if saved and read_session(app.library) != saved:
+                # A late reply must not undo a logout.
+                session, warning = app.jm_source.Source(), ""
+            self.connected = True
+            app.account.use_jm_session(session)
+            if session.user:
+                app.account.keep_session(session)
+            elif warning and saved:
+                app.login_button.configure(
+                    text=tr("Log in again…"), command=lambda: app.account.log_in(username=saved["username"])
+                )
+            app.browser.show_connection()
+            app.footer.say(warning or tr("Connected to JMComic"), "stopped" if warning else "ok")
+            if then is not None:
+                then()
+            elif app.browser.online_tab():
+                app.search_box.focus_set()
+
+        app.root.after(100, finish)
+
+    def disconnect(self):
+        app = self.app
+        if not self.connected:
+            return
+        if app.online_opening:
+            app.footer.say(tr("A JMComic reader is opening. Close it before disconnecting."), "stopped")
+            return
+        if app.online_volumes:
+            messagebox.showinfo(
+                tr("Disconnect from JMComic"), tr("Close the JMComic readers before disconnecting."), parent=app.root
+            )
+            return
+        if any(
+            t["kind"] in ("download", "verify")
+            and not t.get("screenshots only")
+            and t["state"] in ("waiting", "running", "cancelling")
+            for t in app.tasks.rows.values()
+        ):
+            messagebox.showinfo(
+                tr("Disconnect from JMComic"),
+                tr("JM downloads or checks are still active. Wait for them to finish or cancel them in the task list."),
+                parent=app.root,
+            )
+            app.task_list.show()
+            return
+        self.connected = False
+        for future in app.jm_futures:
+            future.cancel()
+        for comments in app.comment_windows.values():
+            comments.close()
+        app.comment_windows.clear()
+        app.connection.update(catalog="", pages="", time="")
+        app.account.use_jm_session(app.jm_source.Source())
+        app.browser.show_connection()
+        app.footer.say(tr("Disconnected from JMComic. Saved login settings have not changed."), "ok")
+        self.try_new_component()
+
     def jm_message(self, error):
         """What to tell the user about an error from JMComic."""
         app = self.app
@@ -33,6 +151,8 @@ class JMSession(Controller):
         return str(error)
 
     def jm_call(self, function, *args):
+        if not self.connected:
+            raise RuntimeError("JMComic request without a connection")
         future = self.app.jm_pool.submit(function, *args)
         self.app.jm_futures.add(future)
         return future
@@ -43,7 +163,7 @@ class JMSession(Controller):
             if future.done():
                 app.jm_futures.discard(future)
         # A comic being read online keeps fetching pages with the component it was opened with.
-        return not app.tasks.workers and not app.jm_futures and not app.pending_jm_reads and not app.online_volumes
+        return not app.tasks.workers and not app.jm_futures and not self.connecting and not app.online_volumes
 
     def try_new_component(self):
         """Use the downloaded JM component as soon as no JM task runs: a running download finishes with the

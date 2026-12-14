@@ -375,6 +375,8 @@ class AccountWindow:
                 app.root.after(150, finish)
                 return
             app.jm_futures.discard(future)
+            if session is not app.JM:
+                return
             self.busy.discard("website")
             try:
                 address = future.result()

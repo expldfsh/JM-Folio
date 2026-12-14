@@ -395,7 +395,19 @@ class Review(Controller):
             ]
         if not keys or app.switch_pending or app.root.grab_current() is not None:
             return
+
+        def queue():
+            queued = app.tasks.verify(keys, whole=whole, local_only=local_only)
+            if whole or not queued:
+                return
+            app.footer.say(
+                tr("Verifying the details of {count} comics · see the task list", count=queued)
+                if queued != 1
+                else tr("Verifying the details of {key} · see the task list", key=keys[0])
+            )
+
         if whole:
+            title = tr("Update all comics from JM…")
             question = (
                 tr("Check all {count} local comics against JM, including hidden ones?", count=len(keys))
                 if local_only
@@ -408,27 +420,17 @@ class Review(Controller):
                 explanation += "\n\n" + tr(
                     "Matching files and details in the shared cloud library may also change."
                 )
-            if not dialogs.confirm_action(
-                app.root,
-                tr("Update all comics from JM…"),
-                question + "\n\n" + explanation,
-                tr("Check and update"),
-                neutral=True,
-            ):
-                return
         elif len(keys) > 1:
             title = tr("Verify and update details")
             question = tr("Check the {count} selected comics?", count=len(keys))
             explanation = tr(
                 "JM details and matching ZIPs will be updated. Old ZIPs go to Recently Deleted. Notes and reading progress are kept."
             )
-            if not messagebox.askyesno(title, question + "\n\n" + explanation, parent=app.root, default="no"):
-                return
-        queued = app.tasks.verify(keys, whole=whole, local_only=local_only)
-        if whole:
+        else:
+            queue()
             return
-        app.footer.say(
-            tr("Verifying the details of {count} comics · see the task list", count=queued)
-            if queued != 1
-            else tr("Verifying the details of {key} · see the task list", key=keys[0])
-        )
+        prompt = question + "\n\n" + explanation
+        if not app.session.connected:
+            app.session.request(tr("Connect and check"), prompt, queue, neutral=True)
+        elif dialogs.confirm_action(app.root, title, prompt, tr("Check and update"), neutral=True):
+            queue()

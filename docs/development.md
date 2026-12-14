@@ -52,6 +52,12 @@ For a filter change, follow the binding in `layout.build_search` to `Filters.sho
 
 Keep application writes inside the installation, the current library or an explicitly selected destination. This includes keys, logs, recovery snapshots and temporary files. Report unwritable destinations and migrate only identified legacy data. Keep long transfers off the UI thread. Update Tk widgets on the main thread and show progress in the footer or task list.
 
+### 手动连接 JMComic · Manual JMComic connection
+
+启动、切换书库或打开「探索 JMComic」时，保持未连接状态。联调时使用测试书库，在「探索 JMComic」点「连接 JMComic」。连接只检测站点并按设置恢复登录，搜索和榜单等到用户操作后再加载。其他入口用 `JMSession.request` 说明用途并保留待执行操作。R2 和软件更新分别管理连接。自动化测试使用模拟服务和虚构账号。
+
+Keep JMComic disconnected on launch, library switch and entry into Explore. For a manual check in a disposable library, choose **Explore JMComic → Connect to JMComic**. The connection checks site availability and any saved login. Searching or choosing a list loads books. Other entry points use `JMSession.request` to explain the action and resume it after connection. R2 and software updates run separately. Use mocked services and fictional accounts in automated tests.
+
 ## 测试与打包 · Tests and packaging
 
 激活虚拟环境后，在根目录运行。Activate the virtual environment and run from the repository root.

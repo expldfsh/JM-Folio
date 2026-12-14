@@ -58,6 +58,7 @@ class ReadingTests(unittest.TestCase):
         self.ui.catalog.readable_editions = Mock(return_value=[])
         self.ui.import_running = False
         self.ui.switch_pending = False
+        self.ui.session.connected = True
         self.ui.reading.read_online = Mock()
         self.mock_ask_number = patch_for_test(self, "jmfolio.desktop.reading.ask_number", Mock(return_value=2))
         self.mock_edition_label = patch_for_test(self, "jmfolio.desktop.reading.edition_label", lambda p, h: p)
@@ -68,6 +69,30 @@ class ReadingTests(unittest.TestCase):
         self.ui.viewer.open_reader = Mock()
         self.ui.online_positions = {}
         self.ui.tree.selection.return_value = ("JM123",)
+
+    def test_cloud_read_never_connects_to_jm_by_itself(self):
+        del self.ui.reading.read_online
+        self.ui.session.connected = False
+        self.ui.online_opening = set()
+        self.ui.session.request = Mock()
+        self.ui.remote.receive_cloud = Mock()
+        self.ui.cloud = Mock(identifier="r2")
+        self.ui.reading.read_online("123")
+        _, found, missing, _, _ = self.ui.cloud.resolve_online.call_args.args
+        found({"editions": {"one": {}}})
+        self.ui.remote.receive_cloud.assert_called_once()
+        self.ui.session.request.assert_not_called()
+        missing()
+        self.ui.session.request.assert_called_once()
+        self.assertIn("JM123", self.ui.session.request.call_args.args[1])
+        self.ui.session.connected = True
+        self.ui.reading.read_jm_online = Mock()
+        self.mock_dialogs.confirm_action.return_value = False
+        missing()
+        self.ui.reading.read_jm_online.assert_not_called()
+        self.mock_dialogs.confirm_action.return_value = True
+        missing()
+        self.ui.reading.read_jm_online.assert_called_once_with("123")
 
     def test_activation_asks_once_and_explicit_action_is_direct(self):
         ask = self.mock_dialogs.confirm_action

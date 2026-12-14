@@ -14,7 +14,8 @@ from jmfolio.ui.dialogs import ask_number
 
 class Reading(Controller):
     def offer_online(self, key, confirm):
-        if confirm:
+        # When JM is the only possible source, the connection dialog is the confirmation.
+        if confirm and (self.app.session.connected or self.app.cloud.identifier):
             title, prompt = self.app.catalog.selection_for(key, []).online_prompt()
             if not dialogs.confirm_action(self.app.root, title, prompt, tr("Read online"), primary=True):
                 return
@@ -81,10 +82,20 @@ class Reading(Controller):
     def read_online(self, number):
         app = self.app
         key = "JM" + str(number)
+
+        def missing():
+            if app.cloud.identifier and app.session.connected and not dialogs.confirm_action(
+                app.root, tr("Read from JMComic"),
+                tr("No copy of {key} was found in R2. Read it from JMComic?", key=key),
+                tr("Read from JMComic"), primary=True,
+            ):
+                return
+            self.read_jm_online(number)
+
         app.cloud.resolve_online(
             key,
             lambda doc: app.remote.receive_cloud(key, doc, reading=True),
-            lambda: self.read_jm_online(number),
+            missing,
             lambda error: app.remote.cloud_read_error(key, error),
             lambda: not app.switch_pending and not app.tasks.stopping,
         )
@@ -100,13 +111,11 @@ class Reading(Controller):
             return
         if number in app.online_opening or app.switch_pending:
             return
-        if app.connection["probed_session"] is not app.JM:
-            if app.JM not in app.pending_jm_reads:
-                app.account.check_jm_connection(at_startup=False)
-            waiting = app.pending_jm_reads[app.JM]
-            if number not in waiting:
-                waiting.append(number)
-                app.footer.say(tr("Connecting to JMComic…"))
+        if not app.session.connected:
+            app.session.request(
+                tr("Connect and read"), tr("To read {key} online, connect to JMComic.", key="JM" + number),
+                lambda: self.read_jm_online(number),
+            )
             return
         key = "JM" + number
         app.online_opening.add(number)
@@ -142,8 +151,6 @@ class Reading(Controller):
                     self.read_jm_online(number)
                 return
             except Exception as error:
-                if session is app.JM and isinstance(error, app.jm_source.Unreachable):
-                    app.connection["probed_session"] = None
                 app.footer.say(tr("Could not open {key} to read online", key=key), "failed")
                 if isinstance(error, app.jm_source.NotFound) and not app.JM.user:
                     # It may be a comic that only accounts may see.

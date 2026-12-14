@@ -2,7 +2,9 @@
 
 [Home](../README.en.md) · [简体中文](user-guide.md)
 
-JMFolio uses JM numbers to group JMComic listings and local ZIPs in one library. Choose a folder, then [search JMComic](#online) by number or [import a ZIP](#import) you already have. You can sign in to JMComic or connect a cloud library later.
+JMFolio is a desktop comic reader. Choose a library folder and [import a ZIP](#import) to read offline. A JM number groups editions of a book in your library.
+
+**Online features require a manual connection.** Choose **Explore JMComic → Connect to JMComic**. Starting JMFolio, switching libraries and opening Explore leave JMComic disconnected. [When does JMFolio go online?](#online)
 
 [Install](#install) · [Import files](#import) · [Search and download](#online) · [Read and view comments](#read) · [Account and favorites](#account) · [Listing screenshots](#screenshot) · [Excel catalogs](#excel) · [Organize the library](#organize) · [Files and backups](#files) · [R2 cloud library](#r2) · [Updates and troubleshooting](#help)
 
@@ -23,7 +25,7 @@ If your system asks about the app on first launch, make sure you downloaded your
 
 On first launch, check the folder and available space in **Choose a location**. Click **Use this location** or **Change…** to pick another folder.
 
-- **Find a book on JMComic.** Open **Explore JMComic**, enter a JM number or keywords and press Enter. Select a result and click **Read online**.
+- **Find a book on JMComic.** Choose **Explore JMComic → Connect to JMComic**, enter a JM number or keywords and press Enter. Select a result and click **Read online**.
 - **Read a local ZIP.** Drag the ZIP into the window or click **Import → Import files…**. On an Intel Mac, use the menu. Select the file in the preview, click **Import selected** and double-click the book in **My library**. That edition will reopen where you left off.
 
 To try the reader offline, open the [After Hours sample ZIP (6 pages in Japanese)](examples/JM9900000101.zip), click **Download raw file** on GitHub and import it. The sample JM number is fictional. Use a real JM number for online searches.
@@ -42,10 +44,22 @@ You can drop several ZIPs, an Excel catalog and screenshots of JMComic listings 
 
 <a id="online"></a>
 
-## Search JMComic, read online and download
+## Connect to JMComic manually
+
+1. Open **Explore JMComic**, or click **JM disconnected · Open Explore** at the top right. Opening the page leaves JMComic disconnected.
+2. Click **Connect to JMComic**. JMFolio checks the site and then checks any saved session according to your [login settings](#account). You can connect without an account. If the connection fails, choose **Retry connection** or return to **My library** to read a local file.
+3. Once you see **Connected to JMComic**, enter a JM number or keywords and press Enter, or choose a list. Connecting alone loads no books.
+
+**Starting from the library.** While disconnected, a JM search, online read, comment lookup, download, book update or connection test opens a prompt explaining what needs JMComic. For example, **Connect and read** continues opening the selected comic after connecting. Choose **Cancel** to stay disconnected. ZIP import, screenshot recognition, local filtering and local reading all work without JMComic.
+
+**Disconnecting and reconnecting.** Choose **Disconnect from JMComic** in Explore. Close any JM online readers first. Let queued or active JM downloads and checks finish, or cancel them in **Library → Task list…**. Disconnecting clears the online results and keeps your library and saved login. Connect manually after each restart or library switch.
+
+**Other connections.** [App updates](#help) and [R2](#r2) use separate settings. An enabled startup update check and a configured R2 refresh can still run while JM is disconnected. Some earlier recordings below omit the manual connection step.
+
+### Search, read online and download
 
 - **Search your library.** In **My library**, filter by title, author, tag or JM number as you type. If nothing matches, you can send the same search to JMComic.
-- **Search JMComic.** In **Explore JMComic**, enter a JM number or keywords, then press Enter or click **Search JMComic**. You can also browse new releases and daily, weekly and monthly rankings. Sort keyword results by likes, views or image count.
+- **Search JMComic.** Once connected, enter a JM number or keywords, then press Enter or click **Search JMComic**. You can also browse new releases and daily, weekly and monthly rankings. Sort keyword results by likes, views or image count.
 
 Select a book to see its details and cover. Choose an action based on what you want to keep.
 
@@ -69,11 +83,11 @@ Select a book to see its details and cover. Choose an action based on what you w
 
 Select one book in **My library**. The orange button at the top opens the book, resumes at the saved page or starts **Read online**. If you have several local editions, choose one using its page count and saved position.
 
-Double-click a book or press Enter in any of the three views to open a local ZIP. If you have only a catalog entry or cloud copy, the ZIP is missing or the download is pending, JMFolio asks whether to read online. Press Enter to continue or Esc to cancel. Clicking **Read online** skips the question. Use **Download to library** or **Save to this device** to keep a local copy. The reading button changes when the local download finishes.
+Double-click a book or press Enter in any of the three views to open a local ZIP. If you have only a catalog entry or cloud copy, the ZIP is missing or the download is pending, JMFolio asks whether to read online. Review the source and action, or press Esc to cancel. Even when you click **Read online** directly, reading from JMComic while disconnected requires **Connect and read**. Use **Download to library** or **Save to this device** to keep a local copy. The reading button changes when the local download finishes.
 
 - **Turn or jump to a page.** Type a number in the page box and press Enter. The first and last page buttons, or Home and End, jump to either end. Click the sides of a page in single-page mode or use the wheel and Page Up / Page Down in continuous mode. Books with chapters also have a chapter picker and a page box for the current chapter.
 - **Zoom and resume.** Use Ctrl with plus or minus (Command on Mac). **Fit to window** restores the fit, F11 opens full screen and Esc leaves it. Local editions remember their reading positions individually. JM online reading preloads a few pages. Save that book in the same session to continue from the page you reached.
-- **Comments.** Use **Comments** from the details panel or reader toolbar. Public comments can be read without signing in. Scroll to load more, read replies below their parent comment, and click a spoiler to reveal it. You can copy text, refresh or retry a failed page. Comments are read-only.
+- **Comments.** Use **Comments** from the details panel or reader toolbar. Public comments need a JMComic connection but no account. Scroll to load more, read replies below their parent comment, and click a spoiler to reveal it. You can copy text, refresh or retry a failed page. Comments are read-only.
 
 ![Two sample comments, with a reply below the first and the second hidden as a spoiler](media/comments-en.png)
 
@@ -81,14 +95,14 @@ Double-click a book or press Enter in any of the three views to open a local ZIP
 
 ## JMComic account, favorites and daily check-in
 
-1. Click **Log in to JMComic…** at the top right. With **Keep me logged in** selected, JMFolio checks your session in the background when you reopen this library. If it has expired and the library remembers the password for that account, JMFolio tries to sign you back in once. If the password is missing or the attempt fails, click **Log in again…** at the top right. A network error during the check leaves your saved session in place.
+1. Choose **Explore JMComic → Connect to JMComic**, then click **Log in to JMComic…** at the top right. With **Keep me logged in** selected, JMFolio checks the saved session only when you manually connect again. If it has expired and the library remembers the password for that account, JMFolio tries to sign you back in once. If the password is missing or the attempt fails, click **Log in again…** at the top right. A network error during the check leaves your saved session in place.
 2. Open **My favorites** next to **Explore JMComic**. Pick a favorites folder or sort by when you added a book or when it was updated. Scroll to fetch more, or choose **Load all** and **Stop loading**. The search box filters the favorites already loaded.
 3. Select a favorite to read it online or download it. If loading a favorites page is interrupted, entries you already see can still be queued by JM number. Retry the page with **Load the rest**. If JM rejects a request, use the sign-in option when prompted. Add or remove favorites on the JM website.
 4. Click **JM account (your name)** to see your level, experience, coins and favorites count. **Refresh** reads them again. The monthly calendar has a **Check in** button for today. It shows the result or tells you if you have already checked in. The date follows Beijing time. **Open on the JM website** uses your browser, which has its own sign-in session. When the account window says the account request failed or the check-in did not work, the login has usually expired: click **Log in again…** and log in once more.
 
 <img src="media/favorites-en.png" width="510" alt="Three sample books in My favorites"> <img src="media/account-en.png" width="263" alt="The sample account details, check-in calendar and Check in button">
 
-**Will JMFolio sign me back in after I log out?** Logging out keeps you signed out the next time you open the library. On its own, **Remember account and password** fills in both fields and waits for you to click **Log in**.
+**Will JMFolio sign me back in after I log out?** Disconnecting keeps your saved login. Logging out in the account window clears the session and keeps you signed out the next time you connect. On its own, **Remember account and password** fills in both fields and waits for you to click **Log in**.
 
 **Where are my account and password saved?** Select **Remember account and password** and sign in once. JMFolio encrypts both fields in `.jm-login.enc` and generates a key in `.jm-login.key`. Both files live in the selected library on Windows, macOS and Linux. Clear the checkbox to delete both files from this copy of the library.
 
@@ -121,7 +135,7 @@ Choose **Library → Export to Excel…** for your whole catalog. For a subset, 
 To bring your reading list to another computer, follow these steps.
 
 1. Drop the `.xlsx` into the new library. Review it and click **Import selected**. Missing covers are filled in by default. To use the workbook's covers throughout this batch, select **Replace existing covers with Excel covers**. Replaced covers go to Recently Deleted.
-2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For example, if one of three books already has a readable ZIP, only the other two need downloading. Click the progress area at the bottom to see both tasks.
+2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For JM downloads, connect manually or choose **Connect and download** when prompted. For example, if one of three books already has a readable ZIP, only the other two need downloading. Click the progress area at the bottom to see both tasks.
 3. You can retrieve books on demand while the source still has them and your account can access them. To keep a personal translation, a specific ZIP, your notes or reading positions, [back up the entire library](#files).
 
 ![The exported worksheet, import preview, selected books and two completed downloads](media/excel-en.gif)
@@ -151,7 +165,7 @@ Use **Multi-select**, Ctrl / Command or Shift to select several books.
 
 - **Files and covers.** In **Manage files…**, rename editions, change the cover, replace a ZIP, or move a misplaced edition or screenshot to the right JM number. The reading position follows the edition.
 - **Edit a title or write a note.** Select a book and choose **Update details… → Edit manually**. You can change the title, author or tags, or write in the **Notes** field and click **Save changes**.
-- **Check a book or the entire library.** **Update details… → Check for updates on JM** checks the book's details and files online and automatically updates matching ZIPs. **Library tools → Update all comics from JM…** shows the number of books before starting, including books hidden by filters and excluded tags. A writable cloud library can also receive updated details and matching files. Follow progress in the task list. To update the app itself, use **Check for updates** at the bottom right. An updated ZIP is checked before it replaces the old local copy, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
+- **Check a book or the entire library.** Connect to JMComic first. **Update details… → Check for updates on JM** checks the book's details and files online and automatically updates matching ZIPs. **Library tools → Update all comics from JM…** shows the number of books before starting, including books hidden by filters and excluded tags. A writable cloud library can also receive updated details and matching files. Follow progress in the task list. To update the app itself, use **Check for updates** at the bottom right. An updated ZIP is checked before it replaces the old local copy, which goes to Recently Deleted. When an imported personal edition cannot be matched, JMFolio preserves it and can save a later JM version separately.
 - **Remove a book.** Select one book and choose **Delete…** or press Delete. **Remove local files only** moves the ZIPs to Recently Deleted and keeps the catalog entry and cover. **Remove from this library** moves the entry, local reading progress and files together. Choose one local action. If you keep the cloud copy, the book still appears in your library.
 - **Restore a file or free up space.** In **Library → Recently Deleted…**, select the books or files to restore. **Delete permanently…** removes the selected copies from disk after confirmation.
 - **Appearance and shortcuts.** Change the language or light/dark appearance at the bottom right. Changing language or interface zoom reopens the window. Changing the appearance takes effect immediately. The main window opens at the size it had when you last closed it, maximized if it was. Hover over a disabled button to see what it needs.
@@ -208,7 +222,7 @@ If an older version remembered a passphrase in the system keyring, select the co
 
 1. On device A, select a book with a local ZIP and choose **Upload to cloud**. Look for **Local and cloud** when it finishes. With write access you can also send a batch of imported ZIPs or JM downloads to the device, the cloud or both.
 2. On device B, connect to the same bucket and prefix, then click **Connect / refresh**. Select a **Cloud only** book and choose **Save to this device**. Once checked and saved, it can be read offline. Use **Import existing bucket ZIPs…** to add existing ZIPs in the bucket to its catalog.
-3. To read once, choose **Read online**. An available cloud version opens from a checked temporary ZIP, which is cleared when the reader closes. If the cloud confirms it has no copy, JMFolio reads from JM. If it cannot check the cloud, you can choose **Retry R2** or **Read from JMComic**.
+3. To read once, choose **Read online**. An available cloud version opens from a checked temporary ZIP, which is cleared when the reader closes. If the cloud confirms it has no copy, JMFolio asks whether to use JMComic. If disconnected, choose **Connect and read** to proceed. If it cannot check the cloud, you can choose **Retry R2** or **Read from JMComic**.
 
 ![The storage column showing three books kept locally, in both locations and in the cloud](media/cloud-status-en.png)
 
@@ -225,5 +239,5 @@ For **Cloud unverified**, refresh the catalog. If the connection fails, compare 
 ## Updates and troubleshooting
 
 - **How do I update the app?** **Check for updates** at the bottom right downloads a release. It installs on the next launch, or you can choose **Restart and update**. You can turn off the startup check in the same window. The project can also publish a separate JM component update. It waits for the current download to finish or for a signed-in session to end. When the program folder is read-only, use the releases page. On Windows, install over the old copy. When moving portable versions, keep the library and `.folio-library`.
-- **Local reading works but JM does not load.** **Library tools → Test JMComic connection…** checks the catalog and image services separately. If a book requires an account, log in and retry. A failed page in the online reader has its own retry action. JMFolio checks the JM connection on startup. You can still read local books offline.
+- **Local reading works but JM does not load.** **Library tools → Test JMComic connection…** checks the catalog and image services separately. If a book requires an account, log in and retry. A failed page in the online reader has its own retry action. If disconnected, select **Connect and test**. Startup skips the JM check.
 - **Do I need extra software?** The release packages include their runtime. The install and screenshot sections cover Intel Mac file import and Linux clipboard support. To run from source, test or build a package, see the [developer notes](development.md).

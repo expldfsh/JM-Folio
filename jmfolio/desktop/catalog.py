@@ -235,7 +235,7 @@ class CatalogActions(Controller):
             elif app.jm_results["browse"]:
                 message = tr("JMComic sent nothing for this list. Click Refresh to ask again.")
             else:
-                message = tr("Type a JM number or keywords, then press Enter or click Search JMComic.")
+                message = tr("Enter a JM number or keywords to search, or choose a list above to browse.")
         elif app.hidden_counts:
             # These books already passed the other filters. Clearing those would not reveal them.
             if len(app.hidden_counts) == 1:

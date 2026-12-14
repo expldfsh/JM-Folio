@@ -11,12 +11,25 @@ from unittest.mock import Mock, patch
 
 from jmfolio import app_paths, i18n
 from jmfolio.desktop import bootstrap
-from jmfolio.desktop.app import Application
+from jmfolio.desktop.app import Application, activate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class StartupTests(unittest.TestCase):
+    def test_launch_and_library_switch_leave_jm_idle(self):
+        for switching in (False, True):
+            with self.subTest(switching=switching):
+                app = Mock(SELF_TEST=False, SELF_TEST_CHILD=False, SWITCH_CHILD=switching, AFTER_UPDATE=False,
+                           WINDOWING="win32")
+                activate(app, {"check_updates": False})
+                app.account.update_login_button.assert_called_once_with()
+                app.account.check_saved_login.assert_not_called()
+                app.account.check_jm_connection.assert_not_called()
+                app.session.connect.assert_not_called()
+                app.jm_pool.submit.assert_not_called()
+                app.root.after.assert_not_called()
+
     def test_source_assets_and_pointer_still_belong_to_the_checkout(self):
         self.assertEqual(app_paths.resource_dir(), ROOT)
         self.assertEqual(app_paths.program_dir(), ROOT)
@@ -69,6 +82,7 @@ class LibraryUpdateTests(unittest.TestCase):
         self.addCleanup(i18n.set_language, i18n.language)
         i18n.set_language("en")
         self.app = app = Application()
+        app.session.connected = True
         app.root = Mock()
         app.root.grab_current.return_value = None
         app.db = Mock()
@@ -77,6 +91,20 @@ class LibraryUpdateTests(unittest.TestCase):
         app.cloud = SimpleNamespace(identifier="bucket", books={"JM2": {}, "JM3": {}}, writable=True)
         app.tasks = Mock()
         app.switch_pending = False
+
+    @patch("jmfolio.desktop.review.dialogs.confirm_action", return_value=True)
+    def test_offline_whole_check_has_one_prompt_and_waits_for_connection(self, ask):
+        self.app.session.connected = False
+        self.app.session.connect = Mock()
+        self.app.review.verify_selected(whole=True, fresh=True)
+        ask.assert_called_once()
+        self.assertIn("3 comics", ask.call_args.args[2])
+        self.assertIn("shared cloud", ask.call_args.args[2])
+        self.assertEqual(ask.call_args.args[3], "Connect and check")
+        self.app.tasks.verify.assert_not_called()
+        self.app.session.connected = True
+        self.app.session.connect.call_args.args[0]()
+        self.app.tasks.verify.assert_called_once_with(["JM1", "JM2", "JM3"], whole=True, local_only=False)
 
     @patch("jmfolio.desktop.review.dialogs.confirm_action")
     def test_check_covers_hidden_books_deduplicates_and_needs_confirmation(self, ask):

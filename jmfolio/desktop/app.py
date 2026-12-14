@@ -65,7 +65,6 @@ from jmfolio.library.library_store import (
     DEFAULT_IMAGE_THREADS,
     TEMP,
     image_threads,
-    read_session,
     read_settings,
     remove_abandoned_check_copies,
     write_pointer,
@@ -102,7 +101,7 @@ class Application:
 
 def open_desktop(app: Application):
     # The JM interface, from the newest working component in the program folder or the copy built in.
-    # The startup check and online reading use the same JM session.
+    # The client is lazy. Only a user-initiated connection may restore a saved JM login.
     app.jm_source, app.jm_component = components.load()
     app.JM = app.jm_source.Source()
 
@@ -167,10 +166,6 @@ def open_desktop(app: Application):
     app.library, app.library_lock, app.db = app.startup.open_library()
     settings = read_settings(app.library)
     app.download_threads = image_threads(settings.get("image_threads")) or DEFAULT_IMAGE_THREADS
-    saved_login = read_session(app.library)
-    if saved_login:
-        app.JM.restore_session(saved_login)
-    del saved_login
     # A language chosen in this library wins over the system language.
     set_language(settings.get("language") or system_language())
     app.root.title(window_title())
@@ -243,8 +238,6 @@ def init_services(app: Application, settings):
     # component is used only while none of them runs.
     app.jm_pool = ThreadPoolExecutor(max_workers=2)
     app.jm_futures = set()
-    # Books requested while their session is connecting, in click order.
-    app.pending_jm_reads = {}
 
     # A JM component downloaded by the update check, as (its entry in the update list, its folder).
     app.component_update = {"pending": None, "waiting": False}
@@ -304,7 +297,7 @@ def init_services(app: Application, settings):
     # The JM numbers of the comics being added to the library without their files, while JMComic is asked.
     app.adding = set()
 
-    app.connection = {"catalog": "", "pages": "", "time": "", "probed_session": None}
+    app.connection = {"catalog": "", "pages": "", "time": ""}
 
     app.account_window = AccountWindow(app)
 
@@ -324,10 +317,6 @@ def activate(app: Application, settings):
     app.query.trace_add("write", app.browser.update_search_button)
     app.catalog.refresh()
     app.account.update_login_button()
-    if not (app.SELF_TEST or app.SELF_TEST_CHILD):
-        app.account.check_saved_login()
-    if not (app.SELF_TEST or app.SELF_TEST_CHILD or app.SWITCH_CHILD):
-        app.account.check_jm_connection(at_startup=True)
     if app.AFTER_UPDATE:
         app.footer.say(tr("Updated to JMFolio {version}", version=VERSION), "ok")
     # A quiet check a few seconds after start, unless it is turned off in the update window.

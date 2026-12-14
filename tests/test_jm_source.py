@@ -136,6 +136,14 @@ class Album:
 
 
 class JmSourceTests(unittest.TestCase):
+    def test_connect_only_checks_settings(self):
+        client = MagicMock()
+        source = jm_source.Source()
+        source.client = lambda: client
+        source.connect()
+        client.setting.assert_called_once_with()
+        self.assertEqual(len(client.mock_calls), 1)
+
     def test_restored_session_authenticates_new_clients_until_log_out(self):
         config = jmcomic.JmModuleConfig
         record = dict(username="reader", cookies={"AVS": "test-session"}, user_id="1")

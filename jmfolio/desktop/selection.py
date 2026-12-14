@@ -122,7 +122,7 @@ class SelectionActions(Controller):
     def fetch_cover(self, number):
         """Read the small cover of a search result into memory, in the background."""
         app = self.app
-        if number in app.jm_cover_data or number in app.cover_state["loading"]:
+        if not app.session.connected or number in app.jm_cover_data or number in app.cover_state["loading"]:
             return
         app.cover_state["loading"].add(number)
         generation = app.cover_state["generation"]
@@ -157,7 +157,7 @@ class SelectionActions(Controller):
         """Look a search result up in the background, once, for its tags and the rest."""
         app = self.app
         details = app.jm_results["details"]
-        if number in details:
+        if not app.session.connected or number in details:
             return
         details[number] = None
         future = app.session.jm_call(app.JM.lookup, number)
@@ -394,7 +394,7 @@ class SelectionActions(Controller):
         cover. In the library it is listed without a file: it can be read online from there, and downloaded later."""
         app = self.app
         key = "JM" + number
-        if number in app.adding or app.catalog.in_library(key):
+        if not app.session.connected or number in app.adding or app.catalog.in_library(key):
             return
         found = app.jm_results["details"].get(number)
         known = found if found and "error" not in found else None
@@ -405,6 +405,8 @@ class SelectionActions(Controller):
         def fetch():
             # In a JM thread. The cover is the large one, as a check of the library's details takes it.
             details = known or session.lookup(number)
+            if session is not app.JM:
+                raise app.jm_source.Cancelled()
             try:
                 picture = session.cover(number, small=False)
             except app.jm_source.JmError:
@@ -422,6 +424,8 @@ class SelectionActions(Controller):
                 return
             app.jm_futures.discard(future)
             app.adding.discard(number)
+            if session is not app.JM:
+                return
             try:
                 details, picture = future.result()
                 self.keep_in_library(key, {**details, "updated": details.get("updated") or updated}, picture)
@@ -585,6 +589,10 @@ class SelectionActions(Controller):
                     queued += 1
         # Render the whole batch once, even if every download is from R2.
         if jm_keys:
+            if not app.session.connected:
+                app.progress.show_tasks()
+                app.tasks.download(jm_keys, destination)
+                return
             queued += app.tasks.download(jm_keys, destination)
         else:
             app.progress.show_tasks()
@@ -602,6 +610,12 @@ class SelectionActions(Controller):
     def show_comments(self, number, title=""):
         """Open the window of the comments on JM comic number, or bring it to the front."""
         number = str(number)
+        if not self.app.session.connected:
+            self.app.session.request(
+                tr("Connect and view comments"), tr("Comments on {key} are loaded from JMComic.", key="JM" + number),
+                lambda: self.show_comments(number, title),
+            )
+            return
         window = self.app.comment_windows.get(number)
         if window is None:
             window = self.app.comment_windows[number] = CommentsWindow(self.app, number, title)
