@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/JMFolio-128.png" width="128" height="128" alt="JMFolio 图标"></p>
 <h1 align="center">JMFolio</h1>
-<p align="center">究极无敌漫画管理器！！！</p>
+<p align="center">究极无敌本本管理器！！！</p>
 
 <p align="center">
   <a href="https://github.com/expldfsh/JM-Folio/releases"><img alt="最新公开版本" src="https://img.shields.io/github/v/release/expldfsh/JM-Folio?label=release"></a>
