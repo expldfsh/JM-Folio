@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from PIL import Image, ImageTk
 
 from jmfolio import i18n
-from jmfolio.app_paths import VERSION, resource_dir
+from jmfolio.app_paths import FROZEN, VERSION, resource_dir
 from jmfolio.desktop.constants import (
     BROWSE_LABELS,
     COLUMN_LABELS,
@@ -54,7 +54,13 @@ def build_menus(app: Application):
         label=tr("About JMFolio…"),
         command=lambda: messagebox.showinfo(
             tr("About JMFolio"),
-            tr("This project is intended for technical research only. Please do not use it for any other purpose.")
+            tr("JMFolio is an open-source project for technical research and discussion, released under the MIT License.")
+            + "\n\n"
+            + tr(
+                "The software is provided “as is”, without warranty of any kind, express or implied. "
+                "See {file} for the full license and disclaimer.",
+                file="licenses/JMFolio-LICENSE.txt" if FROZEN else "LICENSE",
+            )
             + "\n\n"
             + tr("Version {version}", version=VERSION),
             parent=app.root,

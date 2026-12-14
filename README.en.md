@@ -122,16 +122,16 @@ Click **JM account** to see your level, experience, coins and monthly check-in c
 
 [Contribution guide](CONTRIBUTING.md#english) · [Setup, tests and project structure](docs/development.md) · [Good first issues](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
 
-<a id="about"></a>
-
-## About JMFolio
-
-This project is intended for technical research only. Please do not use it for any other purpose.
-
 ## Acknowledgements
 
 JM search, account access and page retrieval use [JMComic-Crawler-Python](https://github.com/hect0x7/JMComic-Crawler-Python). On-device text recognition uses [Tesseract](https://github.com/tesseract-ocr/tesseract), [tesserocr](https://github.com/sirfz/tesserocr) and the [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) language data.
 
 [openpyxl](https://openpyxl.readthedocs.io/) reads and writes Excel files. [Pillow](https://python-pillow.org/) handles images, [TkinterDnD2](https://github.com/Eliav2/tkinterdnd2) and [TkDnD](https://github.com/petasis/tkdnd) handle file drops, and [Boto3](https://github.com/boto/boto3) connects to R2.
 
-JMFolio is released under the MIT license. Each package includes the full third-party notices in `licenses/THIRD-PARTY-NOTICES.txt`. [License](LICENSE) · [OCR data notice](tessdata/NOTICE.txt) · [Run from source](docs/development.md)
+Each package includes the full third-party notices in `licenses/THIRD-PARTY-NOTICES.txt`. [OCR data notice](tessdata/NOTICE.txt) · [Run from source](docs/development.md)
+
+## License
+
+JMFolio is an open-source project for technical research and discussion, released under the [MIT License](LICENSE).
+
+The software is provided “as is”, without warranty of any kind, express or implied. See [LICENSE](LICENSE) for the full license and disclaimer.

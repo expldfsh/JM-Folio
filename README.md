@@ -123,16 +123,18 @@ Excel 可以恢复书目和封面缩略图。要保留自己的汉化版 ZIP、�
 
 [贡献指南](CONTRIBUTING.md) · [运行、测试与项目结构](docs/development.md) · [适合新贡献者的问题](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
 
-<a id="about"></a>
-
-## 关于 JMFolio
-
-本项目仅供技术研究使用，请勿用于其他用途。
-
 ## 开源致谢
 
 JM 搜索、账号和书页读取使用 [JMComic-Crawler-Python](https://github.com/hect0x7/JMComic-Crawler-Python)。本机文字识别使用 [Tesseract](https://github.com/tesseract-ocr/tesseract)、[tesserocr](https://github.com/sirfz/tesserocr) 和 [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 的识别数据。
 
 Excel 读写使用 [openpyxl](https://openpyxl.readthedocs.io/)，图像处理使用 [Pillow](https://python-pillow.org/)，文件拖放使用 [TkinterDnD2](https://github.com/Eliav2/tkinterdnd2) 和 [TkDnD](https://github.com/petasis/tkdnd)，R2 连接使用 [Boto3](https://github.com/boto/boto3)。
 
-JMFolio 采用 MIT 许可证。发行包的 `licenses/THIRD-PARTY-NOTICES.txt` 列有完整的第三方许可声明。[许可证](LICENSE) · [OCR 数据声明](tessdata/NOTICE.txt) · [从源码运行](docs/development.md)
+发行包的 `licenses/THIRD-PARTY-NOTICES.txt` 列有完整的第三方许可声明。[OCR 数据声明](tessdata/NOTICE.txt) · [从源码运行](docs/development.md)
+
+<a id="license"></a>
+
+## 许可证
+
+本项目以技术研究与交流为目的，采用 [MIT License](LICENSE) 开源。
+
+软件按现状提供，不附带任何明示或暗示的担保。完整许可及免责条款请参阅 [LICENSE](LICENSE) 文件。

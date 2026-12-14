@@ -2,7 +2,7 @@
 
 [返回首页](../README.md) · [English](user-guide.en.md)
 
-JMFolio 是一款[开源桌面漫画阅读器](../README.md#about)。选好书库文件夹后，先[导入 ZIP](#import)，就可以离线阅读。书库按 JM 号整理不同版本，界面上的「车牌号」指的就是 JM 号。
+JMFolio 是一款[开源桌面漫画阅读器](../README.md#license)。选好书库文件夹后，先[导入 ZIP](#import)，就可以离线阅读。书库按 JM 号整理不同版本，界面上的「车牌号」指的就是 JM 号。
 
 **在线功能需要手动连接。** 选择「探索 JMComic」→「连接 JMComic」。启动、切换书库或只打开探索页时都不会访问 JMComic。[了解哪些操作会联网](#online)
 
