@@ -99,6 +99,7 @@ def variants(text):
 
 ZH = {
     # Toolbar and whole-library checks
+    "Matching files and details in the shared cloud library may also change.": "共享云书库中匹配的文件和资料也可能更新，其他用户会看到这些改动。",
     "Filter": "筛选",
     "Filter ({count})": "筛选 ({count})",
     "Import": "导入",
@@ -118,7 +119,7 @@ ZH = {
     "Copy a listing screenshot first, or paste it with {shortcut}.": "先复制作品页截图，也可直接按 {shortcut} 粘贴。",
     "Filter by tags, storage location or status. Saved hidden tags stay visible below the search box.": "按标签、存储位置或状态筛选。已屏蔽的标签始终显示在搜索框下方。",
     "Import files or recognize a screenshot from the clipboard.": "导入文件，或识别剪贴板中的截图。",
-    "New details and matching ZIPs are applied automatically. Replaced ZIPs go to Recently Deleted. Notes and reading progress stay intact.": "发现新版时自动更新资料和匹配的 ZIP。旧 ZIP 移到最近删除，保留备注和阅读进度。",
+    "New details and matching ZIPs are applied automatically. Replaced local ZIPs go to Recently Deleted. Notes and reading progress stay intact.": "发现新版时自动更新资料和匹配的 ZIP。本地旧 ZIP 移到最近删除，保留备注和阅读进度。",
     "The selection changed. Check the comic and try again.": "作品状态已变化，请核对后重试。",
     "Moved the local ZIPs of {key} to Recently Deleted.": "已将 {key} 的本地 ZIP 移到最近删除。",
     "Deleted the cloud copies of {key}.": "已删除 {key} 的云端副本。",

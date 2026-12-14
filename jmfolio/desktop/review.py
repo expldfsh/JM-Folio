@@ -402,8 +402,12 @@ class Review(Controller):
                 else tr("Check all {count} comics against JM, including hidden ones?", count=len(keys))
             )
             explanation = tr(
-                "New details and matching ZIPs are applied automatically. Replaced ZIPs go to Recently Deleted. Notes and reading progress stay intact."
+                "New details and matching ZIPs are applied automatically. Replaced local ZIPs go to Recently Deleted. Notes and reading progress stay intact."
             )
+            if not local_only and app.cloud.books and app.cloud.writable:
+                explanation += "\n\n" + tr(
+                    "Matching files and details in the shared cloud library may also change."
+                )
             if not dialogs.confirm_action(
                 app.root,
                 tr("Update all comics from JM…"),
