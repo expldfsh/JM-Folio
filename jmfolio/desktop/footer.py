@@ -255,6 +255,8 @@ class Footer(Controller):
     def arrange_footer(self, event):
         # Keep all controls accessible. Wrap only on resize, never in response to a task.
         app = self.app
+        if app.closing:
+            return
         controls = sum(w.winfo_reqwidth() for w in (app.update_button, app.language_box, app.theme_box)) + 36
         labels = sum(w.winfo_reqwidth() for w in (app.theme_label, app.language_label, app.version_label)) + 8
         room = event.width - controls - theme.px(275) - 12

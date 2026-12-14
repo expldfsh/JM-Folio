@@ -193,6 +193,8 @@ class SelfTest(Controller):
             language = json.loads(lines[1]) if len(lines) > 1 else ""
             if language != "zh":
                 raise RuntimeError(f"The new window did not open in Chinese: {language!r}")
+            if child.returncode != 0:
+                raise RuntimeError(f"The new window exited with {child.returncode} after the handshake")
             return f"ready in Chinese; the new window exited with {child.returncode}"
 
         def manage_edition():
@@ -501,6 +503,10 @@ class SelfTest(Controller):
                     "detail": f"{type(error).__name__}: {error}",
                     "traceback": traceback.format_exc(),
                 }
+        # A Tk callback can still fail as the window closes. Include it in the report.
+        app.destroy()
+        if app.self_test_status:
+            checks["callbacks"] = {"ok": False, "detail": f"Tk callback failed. See {app.ERROR_LOG}"}
         report = {
             "version": VERSION,
             "frozen": FROZEN,
@@ -517,4 +523,3 @@ class SelfTest(Controller):
             json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         app.self_test_status = 0 if report["ok"] else 1
-        app.root.destroy()

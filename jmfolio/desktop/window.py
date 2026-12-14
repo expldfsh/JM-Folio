@@ -120,6 +120,8 @@ class MainWindow(Controller):
     def arrange_header(self, _=None):
         """Wrap actions instead of narrowing the account name or clipping the tools menu."""
         app = self.app
+        if app.closing:
+            return
         width = app.header.winfo_width() - 28
         if width <= 0:
             return
@@ -179,6 +181,8 @@ class MainWindow(Controller):
     def arrange_tabs(self, _=None):
         """Keep the connection text and action together, even at larger interface zooms."""
         app = self.app
+        if app.closing:
+            return
         width = app.tabs.winfo_width()
         # Measure one line even after wrapping, so resizing doesn't alternate between the layouts.
         tabs_width = sum(tab.winfo_reqwidth() for tab in app.tab_buttons if tab.winfo_manager())
@@ -196,6 +200,8 @@ class MainWindow(Controller):
 
     def arrange_search(self, _=None):
         app = self.app
+        if app.closing:
+            return
         narrow = (
             app.search_row.winfo_width()
             < app.order_controls.winfo_reqwidth() + app.filter_controls.winfo_reqwidth() + theme.px(180)

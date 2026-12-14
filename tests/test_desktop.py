@@ -1,11 +1,14 @@
 """Startup, library update scope and menu behavior without a real account or user library."""
 
+import gc
 import os
 import subprocess
 import sys
 import tempfile
+import tkinter as tk
 import unittest
 from pathlib import Path
+from tkinter import ttk
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -76,6 +79,62 @@ with patch("tkinter.Tk", side_effect=AssertionError("unexpected Tk start")), \\
                     bootstrap.create_root()
                 self.assertEqual(Path.cwd(), original)
                 self.assertEqual(os.environ["TCL_LIBRARY"], "original")
+
+
+class WindowCloseTests(unittest.TestCase):
+    def test_resize_between_child_destructions_does_not_measure_missing_controls(self):
+        app = Application()
+        try:
+            app.root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(gc.collect)
+        app.root.withdraw()
+        app.root.report_callback_exception = Mock()
+        app.SELF_TEST = True
+        app.import_running = False
+        app.tasks = SimpleNamespace(stopping=False, rows={})
+        app.search_row = ttk.Frame(app.root)
+        app.search_row.pack()
+        app.order_controls = ttk.Frame(app.search_row, width=70)
+        app.order_controls.pack(side="right")
+        app.filter_controls = ttk.Frame(app.search_row, width=75)
+        app.filter_controls.pack(side="right")
+        app.search_row.bind("<Configure>", app.window.arrange_search)
+        app.search_row.event_generate("<Configure>")
+        self.assertEqual(app.order_controls.pack_info()["side"], "bottom")
+
+        # Tk on macOS can resize the row after its first child has already gone.
+        late_resizes = []
+
+        def resize_during_close(_):
+            late_resizes.append(app.order_controls.winfo_exists())
+            app.search_row.event_generate("<Configure>")
+
+        app.filter_controls.bind("<Destroy>", resize_during_close)
+        app.startup.request_close()
+        self.assertEqual(late_resizes, [False])
+        app.root.report_callback_exception.assert_not_called()
+
+    def test_callback_error_during_close_fails_self_test_without_destroying_twice(self):
+        app = Application()
+        app.root = Mock()
+        app.SELF_TEST = True
+        app.self_test_status = 0
+        app.import_running = False
+        app.tasks = SimpleNamespace(stopping=False, rows={})
+
+        def fail_during_close():
+            app.root.destroy.side_effect = None
+            app.startup.report_callback_error(RuntimeError, RuntimeError("test callback"), None)
+
+        app.root.destroy.side_effect = fail_during_close
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.stderr"):
+            app.ERROR_LOG = Path(tmp) / "errors.log"
+            app.startup.request_close()
+            self.assertIn("test callback", app.ERROR_LOG.read_text(encoding="utf-8"))
+        self.assertEqual(app.self_test_status, 1)
+        app.root.destroy.assert_called_once_with()
 
 
 class ConnectionStatusTests(unittest.TestCase):

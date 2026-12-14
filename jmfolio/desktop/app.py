@@ -79,6 +79,7 @@ class Application:
     """One set of controllers per open desktop. Widgets and connections are created by run()."""
 
     def __init__(self):
+        self.closing = False
         self.startup = Startup(self)
         self.catalog = CatalogActions(self)
         self.imports = Imports(self)
@@ -97,6 +98,13 @@ class Application:
         self.footer = Footer(self)
         self.help_text = Hints(self)
         self.diagnostics = SelfTest(self)
+
+    def destroy(self):
+        """Tk can still deliver resize events while it destroys the root's children."""
+        if self.closing:
+            return
+        self.closing = True
+        self.root.destroy()
 
 
 def open_desktop(app: Application):
@@ -359,7 +367,7 @@ def run_loop(app: Application):
     if app.SELF_TEST:
         app.root.after(100, app.diagnostics.run_self_test)
     if app.SELF_TEST_CHILD:
-        app.root.destroy()
+        app.destroy()
     else:
         if app.AFTER_UPDATE:
             # Only confirm the update once the catalog and main window have reached the event loop.

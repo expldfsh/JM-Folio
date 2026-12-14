@@ -226,7 +226,9 @@ class Startup(Controller):
             pass
         if app.SELF_TEST or app.SELF_TEST_CHILD:
             app.self_test_status = 1
-            app.root.destroy()
+            app.destroy()
+            return
+        if app.closing:
             return
         try:
             messagebox.showerror(
@@ -347,7 +349,7 @@ class Startup(Controller):
                         tr("Another JMFolio window opened this library. This window will close."),
                         parent=app.root,
                     )
-                    app.root.destroy()
+                    app.destroy()
                     return
             if undo is not None:
                 undo()
@@ -394,7 +396,7 @@ class Startup(Controller):
             if error is None:
                 for reader in list(app.readers.values()):
                     reader.close_reader()
-                app.root.destroy()
+                app.destroy()
                 return
             app.switch_pending = False
             app.window.set_actions()
@@ -486,6 +488,8 @@ class Startup(Controller):
 
     def request_close(self):
         app = self.app
+        if app.closing:
+            return
         if app.import_running:
             messagebox.showinfo(
                 tr("Import in progress"),
@@ -494,4 +498,4 @@ class Startup(Controller):
             )
             return
         self.remember_window()
-        app.progress.finish_tasks(app.root.destroy)
+        app.progress.finish_tasks(app.destroy)
