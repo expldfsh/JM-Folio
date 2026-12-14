@@ -2,9 +2,9 @@
 
 [Home](../README.en.md) · [简体中文](user-guide.md)
 
-Start with a folder on your computer and one comic ZIP. You can add a JMComic account or a cloud library when you need one.
+JMFolio uses JM numbers to group JMComic listings and local ZIPs in one library. Choose a folder, then [search JMComic](#online) by number or [import a ZIP](#import) you already have. You can sign in to JMComic or connect a cloud library later.
 
-[Install](#install) · [Import files](#import) · [Read a screenshot](#screenshot) · [Excel catalogs](#excel) · [Search and download](#online) · [Read and view comments](#read) · [Account and favorites](#account) · [Organize the library](#organize) · [Files and backups](#files) · [R2 cloud library](#r2) · [Updates and troubleshooting](#help)
+[Install](#install) · [Import files](#import) · [Search and download](#online) · [Read and view comments](#read) · [Account and favorites](#account) · [Listing screenshots](#screenshot) · [Excel catalogs](#excel) · [Organize the library](#organize) · [Files and backups](#files) · [R2 cloud library](#r2) · [Updates and troubleshooting](#help)
 
 <a id="install"></a>
 
@@ -21,11 +21,12 @@ Get the file for your computer from [GitHub Releases](https://github.com/expldfs
 
 If your system asks about the app on first launch, make sure you downloaded your copy from this project's release page. On Windows, SmartScreen shows launch options under **More info**. On macOS, after trying to open the app, look in **System Settings → Privacy & Security**. [Apple's guide to opening apps](https://support.apple.com/en-us/102445)
 
-1. In **Choose a location**, check the folder and available space. Click **Use this location**, or click **Change…** to pick another folder.
-2. Drag a comic ZIP into the window, or click **Import → Import files…**. Tick the ZIP in the preview and click **Import selected**. On an Intel Mac, use **Import → Import files…**.
-3. Select the book in **My library** and click **Read**. Next time, that edition opens where you left it.
+On first launch, check the folder and available space in **Choose a location**. Click **Use this location** or **Change…** to pick another folder.
 
-To try a comic, open the [sample ZIP for After Hours (6 pages in Japanese)](examples/JM9900000101.zip), click **Download raw file** on its GitHub page and import it into your library.
+- **Find a book on JMComic.** Open **Explore JMComic**, enter a JM number or keywords and press Enter. Select a result and click **Read online**.
+- **Read a local ZIP.** Drag the ZIP into the window or click **Import → Import files…**. On an Intel Mac, use the menu. Select the file in the preview, click **Import selected** and double-click the book in **My library**. That edition will reopen where you left off.
+
+To try the reader offline, open the [After Hours sample ZIP (6 pages in Japanese)](examples/JM9900000101.zip), click **Download raw file** on GitHub and import it. The sample JM number is fictional. Use a real JM number for online searches.
 
 ![The first-launch folder picker showing the library location and available space](media/first-library-en.png)
 
@@ -33,51 +34,28 @@ To try a comic, open the [sample ZIP for After Hours (6 pages in Japanese)](exam
 
 ## Import files
 
-You can drop several ZIPs, an Excel catalog and listing screenshots together. The preview lists everything, including files it could not read. Each ZIP shows its number and page count. A catalog shows a row count, and screenshots show the details JMFolio recognized. Drop more files into the open preview to add them. Dropping a folder picks up the ZIPs and Excel catalogs directly inside it.
+You can drop several ZIPs, an Excel catalog and screenshots of JMComic listings together. The preview lists everything, including files it could not read. Each ZIP shows its number and page count. A catalog shows a row count, and screenshots show the details JMFolio recognized. Drop more files into the open preview to add them. Dropping a folder picks up the ZIPs and Excel catalogs directly inside it.
 
 - **Missing JM number.** Double-click that ZIP's row and fill in the book's number. You can import the other selected rows first.
 - **Several ZIPs for one book.** Different versions can share a JM number. Each keeps its own reading position. The preview marks editions you already have.
 - **Original files.** JMFolio copies the selected files into the library. Your originals stay where they were.
 
-<a id="screenshot"></a>
-
-## Read details from a screenshot
-
-1. Copy a screenshot of a listing that includes the title, JM number and the details you want. Click **Import → Recognize clipboard screenshot** or press Ctrl+V in the main window (Command+V on Mac). You can also drop a saved PNG, JPEG or WebP into the import preview.
-2. Open the entry for that number in **My library**. JMFolio reads the text on your device and fills in details such as the title and author. When it recognizes the layout, it also crops the cover.
-3. If the new text and an existing entry disagree, use **Review recognition** in the details panel to decide what to keep. To check both the details and the comic files online, choose **Update details… → Check for updates on JM**.
-
-![The sample listing beside the recognized title After Hours, author Mori and page count of six](media/ocr-en.png)
-
-Try it with the [sample listing](examples/listing.png). On Linux, pasting images requires `wl-clipboard` on Wayland or `xclip` on X11. Importing a saved screenshot also works.
-
-The tags on this screenshot need a second look. **Review recognition** shows the original text alongside the saved tag and a suggested reading. Edit and apply the suggestion, or keep the tag you already have.
-
-![Reviewing the saved Romance tag alongside the suggested tags Romance and Office from the screenshot](media/review-en.png)
-
-<a id="excel"></a>
-
-## Export and import an Excel catalog
-
-Choose **Library → Export to Excel…** for your whole catalog. For a subset, turn on **Multi-select**, tick the books and use the Excel export button in the side panel. The workbook includes cover thumbnails. Its column headings follow the interface language, and JMFolio reads catalogs exported in either language.
-
-To bring your reading list to another computer, follow these steps.
-
-1. Drop the `.xlsx` into the new library. Review it and click **Import selected**. Missing covers are filled in by default. To use the workbook's covers throughout this batch, select **Replace existing covers with Excel covers**. Replaced covers go to Recently Deleted.
-2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For example, if one of three books already has a readable ZIP, only the other two need downloading. Click the progress area at the bottom to see both tasks.
-3. You can retrieve books on demand while the source still has them and your account can access them. To keep a personal translation, a specific ZIP, your notes or reading positions, [back up the entire library](#files).
-
-![The exported worksheet, import preview, selected books and two completed downloads](media/excel-en.gif)
-
-Try importing the [sample ZIP](examples/JM9900000101.zip) before the workbook. One of the three books will have a file and the other two will have catalog entries. The numbers are fictional and the animation uses simulated downloads. To download real books, use titles you can access on JM. [English workbook](examples/field-notes.en.xlsx) · [Chinese workbook](examples/field-notes.xlsx)
-
 <a id="online"></a>
 
-## Search, read online and download
+## Search JMComic, read online and download
 
-**My library** filters your titles, authors, tags and JM numbers as you type. In **Explore JMComic**, type a JM number or keywords and press Enter or click **Search JMComic**. If a local search is empty, you can send the same search to JM. Explore also shows new releases and daily, weekly and monthly rankings. Keyword results can be sorted by likes, views or image count.
+- **Search your library.** In **My library**, filter by title, author, tag or JM number as you type. If nothing matches, you can send the same search to JMComic.
+- **Search JMComic.** In **Explore JMComic**, enter a JM number or keywords, then press Enter or click **Search JMComic**. You can also browse new releases and daily, weekly and monthly rankings. Sort keyword results by likes, views or image count.
 
-Select a result to load its details and cover. **Read online** opens the reader. **Download and add** saves the complete book. To keep a book for later without downloading it, choose **Add to library**: its details and cover are saved, and from **My library** you can read it online or download it when you want. For a catalog entry that lacks a file, choose **Download to library** or **Import ZIP…**. Cover previews in Explore and My favorites are kept in memory.
+Select a book to see its details and cover. Choose an action based on what you want to keep.
+
+| Goal | Button | What JMFolio saves |
+| --- | --- | --- |
+| Read now | Read online | Closing the reader clears the temporary pages. Click **Download to library** while reading to keep the whole book. |
+| Save for later | Add to library | The listing and cover. Return to **My library** to read online or download the book. |
+| Read offline | Download and add | The full ZIP and catalog entry once the download passes verification. |
+
+**Add to library** leaves your [JMComic favorites](#account) unchanged. For an existing entry with no local file, choose **Download to library** or **Import ZIP…**. Cover previews in search results, rankings and favorites stay in memory.
 
 **Where is my download?** The bottom of the window confirms when you queue a comic. Select it to see its place in the queue, the pages downloaded and the percentage. While waiting for page one or packing the ZIP, JMFolio shows the current step. You can switch tabs and still see the active download and how many tasks are waiting. In the online reader, the download button shows progress and lets you retry a failed download.
 
@@ -101,7 +79,7 @@ Double-click a book or press Enter in any of the three views to open a local ZIP
 
 <a id="account"></a>
 
-## Account, favorites and daily check-in
+## JMComic account, favorites and daily check-in
 
 1. Click **Log in to JMComic…** at the top right. With **Keep me logged in** selected, JMFolio checks your session in the background when you reopen this library. If it has expired and the library remembers the password for that account, JMFolio tries to sign you back in once. If the password is missing or the attempt fails, click **Log in again…** at the top right. A network error during the check leaves your saved session in place.
 2. Open **My favorites** next to **Explore JMComic**. Pick a favorites folder or sort by when you added a book or when it was updated. Scroll to fetch more, or choose **Load all** and **Stop loading**. The search box filters the favorites already loaded.
@@ -116,11 +94,45 @@ Double-click a book or press Enter in any of the three views to open a local ZIP
 
 **A copy of the entire library can fill in the password too.** Keep backups private. Before sharing a library, log out of JM, clear the remembered login and check `Connections/` for personal R2 connections. Existing backups keep their own copies.
 
+<a id="screenshot"></a>
+
+## Import a catalog entry from a JMComic listing screenshot
+
+Capture the **JMComic listing** with the **JM number, title and author** clearly visible. Include the cover if possible. JMFolio reads the text locally using OCR and uses the JM number to create an entry or fill in missing details. It can also crop the cover when it recognizes the layout.
+
+1. **Import the listing screenshot.** Copy it and choose **Import → Recognize clipboard screenshot**, or press Ctrl+V in the main window (Command+V on Mac). For a saved PNG, JPEG or WebP, choose **Import → Import files…**, tick the file and click **Import selected**.
+2. **Confirm the JM number.** If prompted, check the number against the listing or enter it manually. When importing a file, you can also double-click the screenshot's row in the preview to correct the number.
+3. **Review the details.** Find the JM number in **My library**. If **Review recognition** appears, open it to check each field. The screenshot adds catalog details only. Choose **Read online** or **Download to library** to read the book. To check the details and existing files online, choose **Update details… → Check for updates on JM**.
+
+![The sample listing beside the recognized title After Hours, author Mori and page count of six](media/ocr-en.png)
+
+Try it with the [sample listing screenshot](examples/listing.png). On Linux, pasting images requires `wl-clipboard` on Wayland or `xclip` on X11. Importing a saved screenshot also works.
+
+The tags on this screenshot need a second look. **Review recognition** shows the original text alongside the saved tag and a suggested reading. Edit and apply the suggestion, or keep the tag you already have.
+
+![Reviewing the saved Romance tag alongside the suggested tags Romance and Office from the screenshot](media/review-en.png)
+
+<a id="excel"></a>
+
+## Export and import an Excel catalog
+
+Choose **Library → Export to Excel…** for your whole catalog. For a subset, turn on **Multi-select**, tick the books and use the Excel export button in the side panel. The workbook includes cover thumbnails. Its column headings follow the interface language, and JMFolio reads catalogs exported in either language.
+
+To bring your reading list to another computer, follow these steps.
+
+1. Drop the `.xlsx` into the new library. Review it and click **Import selected**. Missing covers are filled in by default. To use the workbook's covers throughout this batch, select **Replace existing covers with Excel covers**. Replaced covers go to Recently Deleted.
+2. In **My library**, turn on **Multi-select**, tick the books you want and click **Download the missing ones**. For example, if one of three books already has a readable ZIP, only the other two need downloading. Click the progress area at the bottom to see both tasks.
+3. You can retrieve books on demand while the source still has them and your account can access them. To keep a personal translation, a specific ZIP, your notes or reading positions, [back up the entire library](#files).
+
+![The exported worksheet, import preview, selected books and two completed downloads](media/excel-en.gif)
+
+Try importing the [sample ZIP](examples/JM9900000101.zip) before the workbook. One of the three books will have a file and the other two will have catalog entries. The numbers are fictional and the animation uses simulated downloads. To download real books, use titles you can access on JM. [English workbook](examples/field-notes.en.xlsx) · [Chinese workbook](examples/field-notes.xlsx)
+
 <a id="organize"></a>
 
-## Organize your library
+## Organize your library and check for updates on JMComic
 
-In **My library**, you can filter the list, cards or large icons directly. For example, select **Filter → Storage location → Cloud only** to see just the books stored in the cloud. Use **Status** to find books that are ready to read, have no file, have a queued or active transfer, or failed to download. Each menu shows the count for each available choice. A selected choice stays visible even if its count drops to zero.
+In **My library**, you can filter the list, cards or large icons directly. **Ready** includes books with a readable local file or a verified cloud copy. For example, select **Filter → Storage location → Cloud only** to see just the books stored in the cloud. Use **Status** to find books that are ready to read, have no file, have a queued or active transfer, or failed to download. Each menu shows the count for each available choice. A selected choice stays visible even if its count drops to zero.
 
 Combine these filters with search terms and tags. Switching views keeps your choices. Click the × beside a filter under the search box to remove it. Choose **Filter → Clear filters (keep hidden tags)** to remove included tags, storage and status filters together. The search text and saved hidden tags stay in place. Storage and status filters apply only to **My library** for this session. They leave **Explore JMComic** and **My favorites** unchanged.
 

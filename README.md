@@ -12,73 +12,114 @@
 <a id="english"></a>
 <p align="center"><a href="https://github.com/expldfsh/JM-Folio/releases"><b>下载 JMFolio</b></a> · <a href="#start">第一次使用</a> · <a href="#examples">功能演示</a> · <a href="docs/user-guide.md">使用指南</a> · <a href="CONTRIBUTING.md">参与贡献</a> · <a href="README.en.md">English</a></p>
 
-JMFolio 是一个按 JM 号（车牌号）整理漫画的桌面书库。你可以导入电脑里的 ZIP，粘贴作品页截图补全资料，也可以到 JM 搜索、在线阅读或下载。漫画、阅读进度和记住的登录信息都放在你选的书库文件夹里。
+**JMFolio 是一款面向 JMComic（禁漫天堂）用户的第三方本子阅读器和书库管理工具。**
 
-![JMFolio 主窗口，左侧是六部漫画的封面，右侧是《加班后的她》的详情](docs/media/library-zh.png)
+在电脑上输入车牌号（JM 号），找到想看的本子，点「在线阅读」就能开读。也可以先把书目和封面存进书库，等需要离线看时再下载整本。
 
-## 1.0.3 的书库操作
+登录 JM 账号就能浏览收藏夹。电脑里已有的 ZIP 也可以直接导入书库。同一本的原版和汉化版可以放在一起，各自保存阅读进度。
 
-- **找到想读的作品。** 在任意视图打开「筛选」，按存储位置、状态和标签组合查找。「视图与排序」可切换列表、卡片和大图标。已屏蔽的标签显示在搜索框下方。
-- **从上次的位置继续。** 双击本地作品直接阅读，有多个版本时先选版本。文件不在本机时，按 Enter 接受在线阅读，或点右侧的「在线阅读」直接打开。
-- **查看后台进度。** 开始下载时，按钮和底栏立即显示状态。点底栏查看任务、重试失败项。要核对整库的资料和漫画文件，打开「书库工具 → 从 JM 更新全库作品…」。
+![JMFolio 的「我的书库」，左侧按封面展示六本作品，右侧是《加班后的她》的详情](docs/media/library-zh.png)
 
-[查看 1.0.3 的全部改动](docs/releases/1.0.3.md)
+## JMFolio 能做什么？
+
+| 功能 | 用法 |
+| --- | --- |
+| [搜本](#examples) | 用车牌号直达作品，或按关键词搜索 JMComic，逛逛新上架和排行榜。 |
+| [在线阅读](docs/user-guide.md#read) | 单页翻看或连续滚动，跳页、换章，也能查看评论和回复。 |
+| [下载到本地](docs/user-guide.md#online) | 边读边下载，批量补齐缺少的 ZIP，在底栏查看进度、重试失败的任务。 |
+| [JM 账号](#favorites) | 浏览收藏夹、查看账号等级和金币、每日签到。 |
+| [导入详情页截图](#listing) | 在本机识别 JMComic 作品详情页上的车牌号、标题和作者。 |
+| [整理书库](#library) | 按标签、存储位置和状态组合筛选，屏蔽不想看的标签，导出 Excel 书单。 |
+| [私人云书库](#cloud) | 可选接入自己的 Cloudflare R2，在多台电脑上读取同一批本子。 |
 
 <a id="start"></a>
 
-## 第一次使用
+## 下载与安装
 
-在[发布页](https://github.com/expldfsh/JM-Folio/releases)按系统和文件名结尾选择。比如 Windows 安装包的文件名以 `-windows-x64-setup.exe` 结尾。下载后可以直接安装或解压，无需另装 Python。
+在[发布页](https://github.com/expldfsh/JM-Folio/releases)找到适合你系统的文件，按下表核对文件名结尾即可。无需另装 Python。
 
 | Windows 10+（x64） | macOS 15+（Apple 芯片） | macOS 15+（Intel） | Linux x64（glibc 2.39+） |
 | --- | --- | --- | --- |
 | `windows-x64-setup.exe` | `macos-arm64.dmg` | `macos-x86_64.dmg` | `linux-x64.tar.gz` |
 
-1. 打开 JMFolio，选一个存漫画的文件夹。
-2. 把漫画 ZIP 拖进窗口，在预览里勾选它，点「导入所选」。也可以点「导入 → 导入文件…」，Intel Mac 请用这个入口。[试读《加班后的她》（6 页，日文）](docs/examples/JM9900000101.zip)
-3. 在「我的书库」选中作品，点「阅读」。下次会从读过的那一页继续。[各平台安装方法](docs/user-guide.md#install)
+首次打开 JMFolio，先选一个书库文件夹。下载的 ZIP、阅读进度和你选择记住的登录信息都会保存在这里。
+
+- **有车牌号**　到「探索 JMComic」搜索，选中作品就能在线阅读。
+- **有本地 ZIP**　把 ZIP 拖进窗口，或点「导入 → 导入文件…」（Intel Mac 请用菜单）。在预览里勾选文件，点「导入所选」，然后到「我的书库」双击作品。
+
+[各平台安装方法](docs/user-guide.md#install) · [试读《加班后的她》（示例 ZIP，6 页日文）](docs/examples/JM9900000101.zip) · [1.0.3 改动说明](docs/releases/1.0.3.md)
 
 <a id="examples"></a>
 
-## 识别作品页截图
+## 搜索 JMComic，直接在线阅读
 
-手边只有一张作品页截图，也可以先把这本加到目录。复制截图，点「导入 → 识别剪贴板截图」，JMFolio 会在本机读出 JM 号、标题和作者等信息。在这个例子里，JMFolio 识别出了《加班后的她》的英文标题 *After Hours* 和作者 Mori，还从左边裁出了封面。
+打开「探索 JMComic」，输入车牌号或关键词，按回车搜索。选中一本后，右侧有三个常用操作。
 
-![左侧是示例作品页，右侧是 JMFolio 实际识别出的书库详情](docs/media/ocr-zh.png)
+- **在线阅读**　先翻几页。读到一半想留下整本，可以在阅读器里点「下载到书库」。
+- **添加到书库**　只保存书目和封面。以后在「我的书库」找到这本，随时可以在线读或下载。
+- **下载并添加**　把整本下载到本地，离线也能读。下载时可以继续逛，点底部的进度区域查看任务。
 
-[下载示例截图](docs/examples/listing.png) · [怎么识别和核对资料](docs/user-guide.md#screenshot)
+![在「探索 JMComic」按车牌号找到作品，打开在线阅读器并翻到第 2 页](docs/media/online-zh.gif)
 
-## 在线阅读
+搜索结果中的封面只在内存里预览。关闭阅读器后，JMFolio 会清理这次在线阅读的临时书页，已下载到书库的 ZIP 会保留。[阅读和翻页](docs/user-guide.md#read) · [文件存放位置](docs/user-guide.md#files)
 
-打开「探索 JMComic」，输入 JM 号或关键词，选中作品后点「在线阅读」。想留下整本时，在阅读器点「下载到书库」。只想先记下来，就点「添加到书库」，不下载也能在书库里找到它、在线阅读。搜索封面只在内存里预览，关掉阅读器就会清理这次从 JM 读取的临时书页。[阅读和翻页](docs/user-guide.md#read) · [文件存放位置](docs/user-guide.md#files)
+<a id="favorites"></a>
 
-![从 JM 号搜索结果打开阅读器，接着从第 1 页翻到第 2 页](docs/media/online-zh.gif)
+## JM 账号与我的收藏
 
-## 用 Excel 备份书单
-
-在「书库」菜单导出 Excel，换电脑后把表格拖进新书库，就能找回书单。勾选想读的几本，点「下载所选缺失作品」。下面一共三本，新库里已经有一本，只有另外两本进入队列。想保留某个特定 ZIP 或自己的阅读进度时，请备份整个书库。
-
-![Excel 导入预览、选中三本时的缺失数量，以及任务列表中的两个下载结果](docs/media/excel-zh.gif)
-
-[下载示例书单](docs/examples/field-notes.xlsx) · [导出、换机和批量下载](docs/user-guide.md#excel)
-
-## 账号和书库
-
-- **我的收藏和签到。** 登录后可以浏览 JM 收藏，直接打开或下载一本。点右上角的「JM 账号」查看等级、经验、金币和本月签到日历。同时勾选「保持登录」和「记住账号和密码」后，下次打开书库时，如果登录已过期，JMFolio 会自动尝试重新登录一次。[账号和收藏图解](docs/user-guide.md#account)
-- **整理和阅读。** 按标签筛选或屏蔽不想看的标签、为同一本保留不同 ZIP、跳页或换章续读。还可以从详情或阅读器查看作品评论及回复。[整理书库](docs/user-guide.md#organize) · [阅读和评论](docs/user-guide.md#read)
-- **自己的云书库（可选）。** 如果你熟悉云存储，可以连接自己的 Cloudflare R2 桶，在几台电脑之间上传、取回 ZIP。平时只用本地书库，选文件夹就够了。[从建桶到连接](docs/user-guide.md#r2)
+点右上角的「登录 JM 账号…」，登录后打开「我的收藏」。你可以切换收藏夹，按收藏时间或更新时间排序，选中一本直接阅读或下载。要添加或取消收藏，请到 JMComic 网站操作。
 
 <a href="docs/user-guide.md#account"><img src="docs/media/favorites-zh.png" width="430" alt="示例账号的「我的收藏」，列表里有三本作品"></a>
 
-[查看账号和签到日历](docs/user-guide.md#account) · [校验和更新作品](docs/user-guide.md#organize) · [在软件里检查更新](docs/user-guide.md#help)
+点「JM 账号」可以查看等级、经验、金币和本月签到日历。[登录、签到和账号保存设置](docs/user-guide.md#account)
 
-截图和动图录自 JMFolio。示例 ZIP 可以离线阅读，截图和 Excel 也可以直接导入。示例中的作品、作者署名、账号和 JM 号均为虚构，封面和内页由 AI 生成。在线演示使用模拟数据，试下载时请换成自己能在 JM 访问的作品。
+<a id="listing"></a>
 
-## 参与贡献
+## 从 JMComic 作品详情页截图导入书目
+
+保存了不少 JMComic 作品详情页的截图？选一张能看清 **JM 号、标题和作者** 的截图，复制后点「导入 → 识别剪贴板截图」。JMFolio 会在本机识别图中的文字，按 JM 号新建书目或补全已有资料。识别出页面布局时，还能从截图里裁出封面。
+
+![左侧是 JMComic 作品详情页示例，右侧是识别出的标题 After Hours、作者 Mori 和封面](docs/media/ocr-zh.png)
+
+[下载示例详情页截图](docs/examples/listing.png) · [识别和核对书目资料](docs/user-guide.md#screenshot)
+
+<a id="library"></a>
+
+## 整理自己的本子
+
+- **找回上次读的那本。** 在「视图与排序」里按最近阅读排序。双击本地作品即可续读，有多个版本时先选版本。
+- **只看符合条件的作品。** 比如想找一本现在就能读的中文本子，在大图标视图打开「筛选」，选中「中文」标签，再把「状态」设为「可阅读」。已屏蔽的标签会显示在搜索框下方。
+- **核对 JM 上的更新。** 「书库工具 → 从 JM 更新全库作品…」会核对作品资料和匹配的 ZIP。即使某些作品因筛选或屏蔽而没有显示，也会一并检查。新版 ZIP 可能替换现有文件，开始前请核对检查范围。
+
+[标签、版本和文件管理](docs/user-guide.md#organize) · [检查 JMFolio 软件更新](docs/user-guide.md#help)
+
+## 用 Excel 备份书单，换机后批量下载
+
+换电脑时，先用「书库 → 导出到 Excel…」保存书单，再把表格导入新书库。打开「多选」，勾选想读的本子，点「下载所选缺失作品」。下图中选了三本，书库里已经有一本，所以只有两本进入下载队列。
+
+![Excel 导入预览、选中三本时的缺失数量，以及任务列表中的两个下载结果](docs/media/excel-zh.gif)
+
+Excel 可以恢复书目和封面缩略图。要保留自己的汉化版 ZIP、备注和阅读进度，请[备份整个书库](docs/user-guide.md#files)。
+
+[下载示例书单](docs/examples/field-notes.xlsx) · [导出、换机和批量下载](docs/user-guide.md#excel)
+
+<a id="cloud"></a>
+
+## 搭建私人云书库（可选）
+
+想在几台电脑上读同一批本子，可以连接自己的 Cloudflare R2 存储桶，按需在线阅读或把 ZIP 保存到本地。每台电脑各自保存备注和阅读进度。只用本地书库时，选好文件夹就够了。[从建桶到连接](docs/user-guide.md#r2)
+
+## 参与 JMFolio 的开发
 
 欢迎[反馈问题或提出建议](https://github.com/expldfsh/JM-Folio/issues/new/choose)，也欢迎改进翻译、文档、测试和代码。日常开发请从 **dev** 创建分支，并向 **dev** 提交 PR。**main** 保留稳定版本。
 
 [贡献指南](CONTRIBUTING.md) · [运行、测试与项目结构](docs/development.md) · [适合新贡献者的问题](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
+
+## 关于 JMFolio
+
+JMFolio 是独立开发的开源项目，与 JMComic 官方没有隶属关系。在线功能依赖 JMComic 服务，项目本身不提供或托管 JMComic 的作品。使用时请遵守所在地法律法规和相关平台的使用条款。
+
+截图和动图均录自 JMFolio。示例 ZIP 可离线阅读，详情页截图和 Excel 书单可直接导入。示例作品、作者署名、账号和 JM 号均为虚构，封面和内页由 AI 生成。在线演示使用模拟数据，实际下载时请换成你能在 JMComic 访问的作品。
 
 ## 开源致谢
 
