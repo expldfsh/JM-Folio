@@ -46,6 +46,8 @@ The first time you open JMFolio, choose a folder for your library. It holds your
 
 [Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.4 changes](docs/releases/1.0.4.md#english)
 
+You can read the sample ZIP offline. The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated.
+
 <a id="library"></a>
 
 ## Organize your collection
@@ -100,6 +102,8 @@ The right side of the tab bar shows your JM connection status on every tab. Once
 
 ![Looking up a JM number in Explore JMComic, opening the online reader and turning to page two](docs/media/online-en.gif)
 
+Online demos use simulated data. Some recordings show an earlier version and omit the manual connection step.
+
 Search cover previews stay in memory. Closing the reader clears temporary pages fetched from JMComic. ZIPs you downloaded to your library stay there. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
 
 <a id="favorites"></a>
@@ -122,9 +126,7 @@ Click **JM account** to see your level, experience, coins and monthly check-in c
 
 ## About JMFolio
 
-JMFolio is an independent, open-source comic reader. We share this project solely for learning, discussion and technical exploration. Please respect creators’ rights and follow local laws and the terms of the sites you use.
-
-The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated. Online demos use simulated data. Some recordings show an earlier version and omit the manual connection step. You can read the sample ZIP offline.
+This project is intended for technical research only. Please do not use it for any other purpose.
 
 ## Acknowledgements
 

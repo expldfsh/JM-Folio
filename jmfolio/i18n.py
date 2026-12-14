@@ -1136,8 +1136,8 @@ ZH = {
     "No copy of {key} was found in R2. Read it from JMComic?": "R2 中没有找到 {key} 的文件。要改从 JMComic 在线阅读吗？",
     "About JMFolio…": "关于 JMFolio…",
     "About JMFolio": "关于 JMFolio",
-    "JMFolio is an independent, open-source comic reader. We share this project solely for learning, discussion and technical exploration. Please respect creators’ rights and follow local laws and the terms of the sites you use.":
-        "JMFolio 是一款独立开发的开源漫画阅读器。我们分享这个项目，仅为学习交流与技术探索。使用时请尊重创作者的权益，遵守当地法律法规和相关网站的使用条款。",
+    "This project is intended for technical research only. Please do not use it for any other purpose.":
+        "本项目仅供技术研究使用，请勿用于其他用途。",
     "Connecting to JMComic…": "正在连接 JMComic…",
     "Could not connect to JMComic": "无法连接至 JMComic",
     "Test connection": "测试连接",

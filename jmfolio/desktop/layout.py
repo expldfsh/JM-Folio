@@ -54,11 +54,7 @@ def build_menus(app: Application):
         label=tr("About JMFolio…"),
         command=lambda: messagebox.showinfo(
             tr("About JMFolio"),
-            tr(
-                "JMFolio is an independent, open-source comic reader. "
-                "We share this project solely for learning, discussion and technical exploration. "
-                "Please respect creators’ rights and follow local laws and the terms of the sites you use."
-            )
+            tr("This project is intended for technical research only. Please do not use it for any other purpose.")
             + "\n\n"
             + tr("Version {version}", version=VERSION),
             parent=app.root,
