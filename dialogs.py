@@ -648,7 +648,7 @@ def choose_first_library(parent, default=None):
     return result[0] if result else None
 
 
-def confirm_action(parent, title, prompt, action, *, primary=False):
+def confirm_action(parent, title, prompt, action, *, primary=False, neutral=False):
     """Two named actions. Reading defaults to the action, destructive choices to Cancel."""
     dialog = Window(parent)
     dialog.title(title)
@@ -668,7 +668,7 @@ def confirm_action(parent, title, prompt, action, *, primary=False):
 
     cancel = ttk.Button(row, text=tr("Cancel"), command=dialog.destroy)
     cancel.pack(side="left", padx=(0, theme.px(8)))
-    proceed = ttk.Button(row, text=action, command=accept, style="Read.TButton" if primary else "Delete.TButton")
+    proceed = ttk.Button(row, text=action, command=accept, style="Read.TButton" if primary else "TButton" if neutral else "Delete.TButton")
     proceed.pack(side="left")
     default = proceed if primary else cancel
     default.configure(default="active")

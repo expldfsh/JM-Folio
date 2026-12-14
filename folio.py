@@ -42,6 +42,7 @@ import r2_library
 import r2_ui
 from r2_verify import verify_cloud
 import menus
+import toolbar
 import theme
 import task_feedback
 import updater
@@ -1090,10 +1091,16 @@ def verify_selected(whole=False, *, fresh=False, local_only=False, requested=Non
         keys = [k for k in requested if not local_only or db.execute("SELECT 1 FROM books WHERE id=?",(k,)).fetchone()]
     if not keys or switch_pending or root.grab_current() is not None:
         return
-    if whole or len(keys)>1:
-        title=tr("Check library for updates") if whole else tr("Verify and update details")
-        question=(tr("Check all {count} comics in this library?",count=len(keys)) if whole else
-                  tr("Check the {count} selected comics?",count=len(keys)))
+    if whole:
+        question = (tr("Check all {count} local comics against JM, including hidden ones?", count=len(keys)) if local_only else
+                    tr("Check all {count} comics against JM, including hidden ones?", count=len(keys)))
+        explanation = tr("New details and matching ZIPs are applied automatically. Replaced ZIPs go to Recently Deleted. Notes and reading progress stay intact.")
+        if not dialogs.confirm_action(root, tr("Update all comics from JM…"), question + "\n\n" + explanation,
+                                      tr("Check and update"), neutral=True):
+            return
+    elif len(keys)>1:
+        title=tr("Verify and update details")
+        question=tr("Check the {count} selected comics?",count=len(keys))
         explanation=tr("JM details and matching ZIPs will be updated. Old ZIPs go to Recently Deleted. Notes and reading progress are kept.")
         if not messagebox.askyesno(title,question+"\n\n"+explanation,parent=root,default="no"):
             return
@@ -3630,7 +3637,6 @@ def show_tasks(removed=()):
         summary+=" · "+cloud.task["operation"]
         cloud.show_progress()
     task_summary.set(summary, tasks.rows, tasks.paused)
-    library_check_button.configure(state="disabled" if library_check_reason() else "normal")
     # A retry or a cleared failure can bring a filtered-out row back. Progress ticks within
     # one category only update the caption, without rebuilding the whole catalog.
     keys={task["key"] for task in tasks.rows.values()}.union(removed)
@@ -5404,17 +5410,11 @@ def set_view(mode=None):
         if not cards.canvas.winfo_manager():
             cards.canvas.pack(fill="both",expand=True)
         cards.changed()
-    # The box next to Sort and the View menu both say which view it is.
-    view_choice.set(tr(VIEW_LABELS[view_mode]))
     view_var.set(view_mode)
     root.update_idletasks()
     if chosen:
         tree.see(chosen[0])
     show_empty_state()
-
-def choose_view(_=None):
-    view_box.selection_clear()
-    set_view(next((mode for mode,label in VIEW_LABELS.items() if tr(label)==view_choice.get()),view_mode))
 
 def change_zoom():
     """Save the zoom chosen in the View menu in the library, and open the window again at that size."""
@@ -5519,7 +5519,6 @@ def sort_catalog(column=None):
     arrow=" ▼" if sort_descending else " ▲"
     for name in COLUMN_LABELS:
         tree.heading(name,text=tr(COLUMN_LABELS[name])+(arrow if name==sort_column else ""))
-    sort_choice.set(tr(SORTS[sort_column])+arrow)
 
 def switch_library():
     """Keep this session until the next JMFolio window reports a usable catalog."""
@@ -5717,23 +5716,16 @@ def set_search_mode():
     dialogs.set_placeholder(search_box,query,tr("JM number or keywords · press Enter to search online") if jm else
                             tr("Filter your favorites by title, author or JM number") if favorites else
                             tr("Title, author, tag or JM number · filters as you type"))
-    # One box sorts every list: by the library's own orders, or by the ones JMComic offers for what is shown.
-    sort_box.configure(values=[tr(label) for label in (JM_SORTS if jm else FAVORITE_SORTS if favorites else SORTS).values()])
-    if jm:
-        sort_choice.set(tr(JM_SORTS[jm_sort]))
-    elif favorites:
-        sort_choice.set(tr(FAVORITE_SORTS[favorite_view["order"]]))
     update_search_button()
-    # Comics of JMComic are handled one at a time.
     tree.configure(selectmode="browse" if online else "extended")
-    multi_button.configure(state="disabled" if online else "normal")
-    show_checkboxes()
-    # Keep the library filters while looking at search results or favorites.
     if online:
         tag_panel.close()
-        column_controls.pack_forget()
+        filter_button.pack_forget()
+        multi_button.pack_forget()
     else:
-        column_controls.pack(side="left")
+        filter_button.pack(side="left", padx=(8, 0))
+        multi_button.pack(side="right", padx=(12, 0), before=display_button)
+    show_checkboxes()
     show_tag_row()
     # Above the list: Explore's lists, with its search button beside the box, or the row of the favorites.
     for bar,shown in ((result_bar,jm),(favorite_bar,favorites)):
@@ -5742,7 +5734,7 @@ def set_search_mode():
         else:
             bar.pack_forget()
     if jm:
-        search_button.pack(side="left",padx=(6,0),before=tags_button)
+        search_button.pack(side="left",padx=(6,0))
     else:
         search_button.pack_forget()
     if not online:
@@ -5829,32 +5821,32 @@ def column_counts(variable):
         counts.setdefault(variable.get(),0)
     return counts
 
-def show_column_filter(button,variable):
-    counts=column_counts(variable)
-    all_label=tr("All locations") if variable is location_filter else tr("All statuses")
-    filter_menu.delete(0,"end")
-    # Tk replaces an empty radio value with its label, so clearing is a command.
-    filter_menu.add_command(label=all_label,accelerator=str(sum(counts.values())),
-                            command=lambda:clear_column_filters(variable))
-    if counts:
-        filter_menu.add_separator()
-    for label,count in sorted(counts.items()):
-        filter_menu.add_radiobutton(label=label,variable=variable,value=label,accelerator=str(count),
-                                    command=apply_column_filters)
-    return menus.popup(filter_menu,button.winfo_rootx(),button.winfo_rooty()+button.winfo_height())
+def clear_filters():
+    """Clear temporary filters together, leaving search text and persistent exclusions alone."""
+    tag_filter.clear()
+    clear_column_filters()
+
+def filter_count():
+    return len(tag_filter) + bool(location_filter.get()) + bool(status_filter.get())
+
+def show_filters(button):
+    title = tr("Tags")
+    if hidden_tags:
+        title = (tr("Tags · {included} included · {hidden} hidden", included=len(tag_filter), hidden=len(hidden_tags))
+                 if tag_filter else tr("Tags · {count} hidden", count=len(hidden_tags)))
+    elif tag_filter:
+        title = tr("Tags ({count})", count=len(tag_filter))
+    columns = [(location_filter, column_counts(location_filter), tr("Storage location"), tr("All locations")),
+               (status_filter, column_counts(status_filter), tr("Status"), tr("All statuses"))]
+    return toolbar.filters(button, columns, title, tag_panel.show, apply_column_filters, clear_column_filters,
+                           clear_filters if filter_count() else None)
 
 def show_tag_row():
     """Show removable filters and hidden tags under the library search box."""
     for chip in tag_row.winfo_children():
         chip.destroy()
-    in_library_tab=search_mode.get()=="library"
-    title=tr("Tags")
-    if in_library_tab and hidden_tags:
-        title=(tr("Tags · {included} included · {hidden} hidden",included=len(tag_filter),hidden=len(hidden_tags))
-               if tag_filter else tr("Tags · {count} hidden",count=len(hidden_tags)))
-    elif in_library_tab and tag_filter:
-        title=tr("Tags ({count})",count=len(tag_filter))
-    tags_button.configure(text=title,state="normal" if in_library_tab else "disabled")
+    in_library_tab = search_mode.get() == "library"
+    filter_button.configure(text=toolbar.filter_label(filter_count()))
     if not (location_filter.get() or status_filter.get() or tag_filter or hidden_tags) or not in_library_tab:
         tag_row.pack_forget()
         return
@@ -5943,7 +5935,6 @@ def update_search_button(*_):
     """Search JMComic can be clicked when there is something to search for and no search is running. While
     one runs its order cannot change."""
     search_button.configure(state="normal" if query.get().strip() and not jm_results["busy"] else "disabled")
-    sort_box.configure(state="disabled" if search_mode.get()=="jm" and jm_results["busy"] else "readonly")
 
 # Until something is searched for, Explore JMComic shows one of the site's own lists, the newest uploads first.
 # The one looked at last is kept for this run, and so is what each list gave, so that going back to a list does
@@ -7824,9 +7815,7 @@ def set_actions():
     library_menu.entryconfigure(MENU_EXPORT, state="disabled" if busy else "normal")
     library_menu.entryconfigure(MENU_TRASH, state="disabled" if busy else "normal")
     language_box.configure(state="disabled" if busy else "readonly")
-    for button in import_buttons:
-        button.configure(state="disabled" if busy else "normal")
-    library_check_button.configure(state="disabled" if library_check_reason() else "normal")
+    import_button.configure(state="disabled" if busy else "normal")
     update_download_panel()
 
 def download_settings():
@@ -7916,44 +7905,50 @@ if heading_icon is not None:
     ttk.Label(brand,image=heading_icon).pack(side="left",padx=(0,8))
 heading=ttk.Label(brand,text="JMFolio",font=heading_font)
 heading.pack(side="left")
-file_actions=ttk.Frame(header)
-file_actions.grid(row=0,column=2,sticky="e")
-library_check_button=ttk.Button(file_actions,text=tr("Check library for updates"),command=lambda:verify_selected(whole=True))
-import_button=ttk.Button(file_actions,text=tr("Import files…"),command=choose)
-recognize_button=ttk.Button(file_actions,text=tr("Recognize clipboard screenshot"),command=paste_screenshot)
-library_check_button.grid(row=0,column=0,padx=3)
-import_button.grid(row=0,column=1,padx=3)
-recognize_button.grid(row=0,column=2,padx=3)
-import_buttons=[import_button,recognize_button]
-account_actions=ttk.Frame(header)
-account_actions.grid(row=0,column=1,sticky="e")
-login_button=ttk.Button(account_actions,text=tr("Log in to JMComic…"),command=log_in)
-connection_button=ttk.Button(account_actions,text=tr("Test JMComic connection…"),command=test_connection)
-login_button.grid(row=0,column=0,padx=3)
-connection_button.grid(row=0,column=1,padx=(3,14))
+def show_import_menu(button):
+    toolbar.actions(button, [
+        (tr("Import files…"), choose, tr("Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are.")),
+        (tr("Recognize clipboard screenshot"), paste_screenshot,
+         tr("Copy a listing screenshot first, or paste it with {shortcut}.",
+            shortcut="Command+V" if WINDOWING == "aqua" else "Ctrl+V")),
+    ])
+
+def show_tools_menu(button):
+    reason = library_check_reason()
+    toolbar.actions(button, [
+        (tr("Update all comics from JM…"), None if reason else lambda: verify_selected(whole=True),
+         reason or tr("Check details and matching ZIPs for every comic, including hidden comics. Review the scope before starting.")),
+        (tr("Test JMComic connection…"), test_connection,
+         tr("Check whether JMComic's catalog and its pictures can be reached from this computer.")),
+    ])
+
+file_actions = ttk.Frame(header)
+file_actions.grid(row=0, column=2, sticky="e")
+import_button = toolbar.button(file_actions, tr("Import"), show_import_menu)
+tools_button = toolbar.button(file_actions, tr("Library tools"), show_tools_menu)
+import_button.pack(side="left", padx=3)
+tools_button.pack(side="left", padx=3)
+login_button = ttk.Button(header, text=tr("Log in to JMComic…"), command=log_in, width=0)
+login_button.grid(row=0, column=1, padx=6, sticky="e")
 
 def arrange_header(_=None):
-    """Keep the toolbar actions reachable in a narrow window or with larger interface text."""
-    width=header.winfo_width()-28
-    if width<=0:
+    """Wrap actions instead of narrowing the account name or clipping the tools menu."""
+    width = header.winfo_width() - 28
+    if width <= 0:
         return
-    brand_width=brand.winfo_reqwidth()
-    files=sum(b.winfo_reqwidth()+6 for b in (library_check_button,import_button,recognize_button))
-    accounts=login_button.winfo_reqwidth()+connection_button.winfo_reqwidth()+23
-    if files<=width:
-        recognize_button.grid(row=0,column=2,columnspan=1,sticky="e")
+    brand_width = brand.winfo_reqwidth()
+    account = login_button.winfo_reqwidth() + 12
+    files = file_actions.winfo_reqwidth()
+    if brand_width + files + account <= width:
+        login_button.grid(row=0, column=1, columnspan=1)
+        file_actions.grid(row=0, column=2, columnspan=1)
+    elif files + account <= width:
+        login_button.grid(row=1, column=0, columnspan=2)
+        file_actions.grid(row=1, column=2, columnspan=1)
     else:
-        recognize_button.grid(row=1,column=0,columnspan=2,sticky="e")
-    if brand_width+files+accounts<=width:
-        account_actions.grid(row=0,column=1,columnspan=1)
-        file_actions.grid(row=0,column=2,columnspan=1)
-    elif brand_width+files<=width:
-        file_actions.grid(row=0,column=1,columnspan=2)
-        account_actions.grid(row=1,column=0,columnspan=3)
-    else:
-        separate=brand_width+accounts>width
-        account_actions.grid(row=int(separate),column=0 if separate else 1,columnspan=3 if separate else 2)
-        file_actions.grid(row=2 if separate else 1,column=0,columnspan=3)
+        separate = brand_width + account > width
+        login_button.grid(row=int(separate), column=0 if separate else 1, columnspan=3 if separate else 2)
+        file_actions.grid(row=2 if separate else 1, column=0, columnspan=3)
 
 header.bind("<Configure>",arrange_header)
 query=tk.StringVar(); status=tk.StringVar(); details=tk.StringVar()
@@ -7988,61 +7983,45 @@ order_controls.pack(side="right",anchor="e")
 multi_select=tk.BooleanVar(value=False)
 multi_button=ttk.Checkbutton(order_controls,text=tr("Multi-select"),variable=multi_select,command=show_checkboxes)
 multi_button.pack(side="right",padx=(12,0))
-sort_choice=tk.StringVar()
-def choice_width(labels,minimum,suffix=""):
-    """ttk measures a combobox in digits, so include room for translated labels and the sort arrow."""
-    font=tkfont.nametofont("TkTextFont")
-    widest=max(font.measure(tr(label)+suffix) for label in labels)
-    return max(minimum,-(-widest//max(font.measure("0"),1)))
-sort_width=choice_width(SORTS.values(),14," ▼")
-sort_box=ttk.Combobox(order_controls,textvariable=sort_choice,values=[tr(label) for label in SORTS.values()],state="readonly",width=sort_width)
-sort_box.pack(side="right")
-ttk.Label(order_controls,text=tr("Sort:")).pack(side="right",padx=(12,4))
-view_choice=tk.StringVar(value=tr(VIEW_LABELS[view_mode]))
-view_box=ttk.Combobox(order_controls,textvariable=view_choice,values=[tr(label) for label in VIEW_LABELS.values()],
-                      state="readonly",width=choice_width(VIEW_LABELS.values(),8))
-view_box.pack(side="right")
-ttk.Label(order_controls,text=tr("View:")).pack(side="right",padx=(12,4))
-view_box.bind("<<ComboboxSelected>>",choose_view)
-filter_controls=ttk.Frame(search_row)
+def show_display(button):
+    mode = search_mode.get()
+    direction = ""
+    if mode == "jm":
+        orders, current = JM_SORTS, jm_sort
+    elif mode == "favorites":
+        orders, current = FAVORITE_SORTS, favorite_view["order"]
+    else:
+        orders, current = SORTS, sort_column
+        direction = " ▼" if sort_descending else " ▲"
+    return toolbar.display(button, VIEW_LABELS, view_var, set_view, orders, current, choose_sort,
+                           direction=direction, busy=mode == "jm" and jm_results["busy"])
+
+display_button = toolbar.button(order_controls, tr("View & sort"), show_display)
+display_button.pack(side="right", padx=(8, 0))
+filter_controls = ttk.Frame(search_row)
 filter_controls.pack(side="right")
-tag_panel=TagPanel(root,library,TagOptions(tag_filter,hidden_tags,tag_counts,hidden_counts),
-                   lambda:len(sort_data),toggle_tag,toggle_hidden,clear_tags,lambda:set_hidden_tags({}),natural,hint)
-tags_button=ttk.Button(filter_controls,text=tr("Tags"),command=lambda:tag_panel.show(),width=0)
-tags_button.pack(side="left",padx=(12,0))
-column_controls=ttk.Frame(filter_controls)
-column_controls.pack(side="left")
-filter_menu=tk.Menu(column_controls,tearoff=False)
-def filter_button(label,variable):
-    button=ttk.Button(column_controls,text=label+" ▾",width=0,command=lambda:show_column_filter(button,variable))
-    button.pack(side="left",padx=(6,0))
-    button.bind("<Down>",lambda _:button.invoke())
-    return button
-location_button=filter_button(tr("Storage location"),location_filter)
-status_button=filter_button(tr("Status"),status_filter)
+tag_panel = TagPanel(root, library, TagOptions(tag_filter, hidden_tags, tag_counts, hidden_counts),
+                     lambda: len(sort_data), toggle_tag, toggle_hidden, clear_tags, lambda: set_hidden_tags({}), natural, hint)
+filter_button = toolbar.button(filter_controls, tr("Filter"), show_filters)
+filter_button.pack(side="left", padx=(8, 0))
 style.configure("Chip.TButton",padding=(6,1),width=0)
 tag_row=ttk.Frame(search,height=1)
 tag_row.bind("<Configure>",flow_tags)
-def choose_sort(_=None):
+def choose_sort(order):
     global jm_sort
-    chosen=sort_choice.get()
-    if search_mode.get()=="favorites":
-        order=next((name for name,label in FAVORITE_SORTS.items() if tr(label)==chosen),favorite_view["order"])
-        if order!=favorite_view["order"]:
-            # JMComic sorts them: the same folder again, from its first page.
-            favorite_view["order"]=order
+    mode = search_mode.get()
+    if mode == "favorites":
+        if order != favorite_view["order"]:
+            favorite_view["order"] = order
             show_favorites()
-        return
-    if search_mode.get()=="jm":
-        order=next((name for name,label in JM_SORTS.items() if tr(label)==chosen),jm_sort)
-        if order!=jm_sort:
-            jm_sort=order
-            # The same words again, from the first page. A JM number names one comic: there is nothing to sort.
+    elif mode == "jm":
+        if order != jm_sort and not jm_results["busy"]:
+            jm_sort = order
             if jm_results["text"] and not canon(jm_results["text"]):
                 run_jm_search(again=True)
-        return
-    sort_catalog(next((column for column,label in SORTS.items() if tr(label)==chosen),sort_column))
-sort_box.bind("<<ComboboxSelected>>",choose_sort)
+    else:
+        sort_catalog(order)
+
 # Next to the box in the JMComic tab only.
 search_button=ttk.Button(filter_controls,text=tr("Search JMComic"),command=run_jm_search)
 # The box is what this row is for: taller than a plain entry, with room above and below what is typed.
@@ -8568,12 +8547,9 @@ def library_check_reason():
         return tr("Add a comic to this library first.")
     return ""
 
-hint(library_check_button,tr("Check every comic in this library, including those hidden by filters. Progress is in the task list."),
-     library_check_reason)
-hint(import_button,lambda:tr("Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are.")+
-     (" "+tr("You can also drag files into the window.") if DROPS else ""),busy_reason)
-hint(recognize_button,lambda:tr("Read a comic's details from a listing screenshot. Copy the screenshot first; you can also press {shortcut} in the main window.",
-                                shortcut="Command+V" if WINDOWING=="aqua" else "Ctrl+V"),busy_reason)
+hint(tools_button, tr("Check all comics for JM updates or test the JM connection."))
+hint(import_button, lambda: tr("Import files or recognize a screenshot from the clipboard.") +
+     (" " + tr("You can also drag files into the window.") if DROPS else ""), busy_reason)
 hint(login_button,lambda:tr("Your JMComic account: its level and coins, the daily check-in, its page on the website, and logging out.") if JM.user else
      tr("Log in for account-only comics. You can keep your login in this library."))
 for button in single_panel.buttons.values():
@@ -8588,19 +8564,13 @@ hint(multi_verify,tr("Check the details and ZIPs of each selected comic, one aft
 hint(multi_export,why=busy_reason)
 hint(multi_trash,why=busy_reason)
 hint(search_button,why=search_reason)
-hint(tags_button,tr("Show only the comics that have the tags you choose, or hide the comics with tags you do not want."),
-     lambda:tr("Tags filter your library. A search on JMComic also leaves out the comics with hidden tags."))
-hint(location_button,tr("Filter by where the files are stored. The numbers show how many comics match."))
-hint(status_button,tr("Filter by reading availability, pending transfers or failed downloads."))
+hint(filter_button, tr("Filter by tags, storage location or status. Saved hidden tags stay visible below the search box."))
 hint(multi_button,tr("Tick several comics to act on them together: a click on a comic ticks or unticks it. Without it, hold {key} and click, "
                      "or hold Shift and click to select a range.",key="Command" if WINDOWING=="aqua" else "Ctrl"),
      lambda:tr("Results on JMComic are handled one at a time."))
-hint(view_box,tr("How the list looks: a table, a card to a row, or a grid of covers."))
-hint(sort_box,lambda:tr("The order of the results. JMComic does the sorting, so another order searches again.") if search_mode.get()=="jm" else
+hint(display_button, lambda: tr("The order of the results. JMComic does the sorting, so another order searches again.") if search_mode.get()=="jm" else
      tr("The order of your favorites. JMComic does the sorting, so another order loads them again.") if search_mode.get()=="favorites" else
-     tr("The order of the list. Choosing the same order again turns it around. Date updated is the comic's own date on "
-        "JMComic: the day it was updated, or the day it was listed when that is not known."),
-     lambda:tr("A search is running. Wait for it to finish."))
+     tr("Choose a view and sort order. Select the same order again to reverse it."))
 for button,words in zip(tab_buttons,(tr("Your own comics. Typing in the box filters them, and nothing goes online."),
                                      tr("Rankings and searches on JMComic. This tab goes online."),
                                      tr("The comics that the account you are logged in with has marked as favorites on JMComic. This tab goes online."))):

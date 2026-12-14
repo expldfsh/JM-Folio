@@ -98,6 +98,27 @@ def variants(text):
 
 
 ZH = {
+    # Toolbar and whole-library checks
+    "Filter": "筛选",
+    "Filter ({count})": "筛选 ({count})",
+    "Import": "导入",
+    "Library tools": "书库工具",
+    "View & sort": "视图与排序",
+    "Sort": "排序",
+    "Sort · select again to reverse": "排序 · 再点一次可反向",
+    "Clear filters (keep hidden tags)": "清除筛选（保留屏蔽）",
+    "Update all comics from JM…": "从 JM 更新全库作品…",
+    "Check and update": "检查并更新",
+    "Sorting is available after the search finishes.": "搜索完成后可排序。",
+    "Check all comics for JM updates or test the JM connection.": "从 JM 更新全库作品，或测试 JM 连接。",
+    "Check all {count} comics against JM, including hidden ones?": "联网检查书库中全部 {count} 部作品？包含当前筛选和屏蔽隐藏的作品。",
+    "Check all {count} local comics against JM, including hidden ones?": "仅联网检查本机书库的 {count} 部作品？包含当前筛选和屏蔽隐藏的作品。",
+    "Check details and matching ZIPs for every comic, including hidden comics. Review the scope before starting.": "逐本核对资料和匹配的 ZIP，包含已隐藏的作品。开始前可确认范围。",
+    "Choose a view and sort order. Select the same order again to reverse it.": "切换视图或排序方式。再点一次当前排序项可反向排列。",
+    "Copy a listing screenshot first, or paste it with {shortcut}.": "先复制作品页截图，也可直接按 {shortcut} 粘贴。",
+    "Filter by tags, storage location or status. Saved hidden tags stay visible below the search box.": "按标签、存储位置或状态筛选。已屏蔽的标签始终显示在搜索框下方。",
+    "Import files or recognize a screenshot from the clipboard.": "导入文件，或识别剪贴板中的截图。",
+    "New details and matching ZIPs are applied automatically. Replaced ZIPs go to Recently Deleted. Notes and reading progress stay intact.": "发现新版时自动更新资料和匹配的 ZIP。旧 ZIP 移到最近删除，保留备注和阅读进度。",
     "The selection changed. Check the comic and try again.": "作品状态已变化，请核对后重试。",
     "Moved the local ZIPs of {key} to Recently Deleted.": "已将 {key} 的本地 ZIP 移到最近删除。",
     "Deleted the cloud copies of {key}.": "已删除 {key} 的云端副本。",
@@ -307,8 +328,6 @@ ZH = {
     "Light": "浅色",
     "Dark": "深色",
     "The appearance could not be saved, so it lasts until JMFolio closes: {error}": "外观没能保存，只在这次运行里有效：{error}",
-    "Sort:": "排序：",
-    "View:": "视图：",
     "View": "视图",
     "Zoom (the window opens again)": "缩放（窗口会重新打开）",
     "Wait for the current import to finish before changing the zoom.": "请等当前导入完成后再更换缩放。",
@@ -385,10 +404,6 @@ ZH = {
     "All statuses": "全部状态",
     "No comics match the current filters.": "没有符合当前筛选条件的作品。",
     "Clear storage and status filters": "清除存储位置和状态筛选",
-    "Filter by where the files are stored. The numbers show how many comics match.":
-        "按漫画文件的存储位置筛选。选项旁的数字是符合条件的作品数。",
-    "Filter by reading availability, pending transfers or failed downloads.":
-        "按可阅读、缺文件、传输中或排队中、下载失败等状态筛选。",
     "Library “{name}” · {count} comics": "书库「{name}」· {count} 部作品",
     "Library “{name}” · {shown} of {total} comics": "书库「{name}」· {shown} 部作品（共 {total} 部）",
     "Tags": "标签",
@@ -439,10 +454,6 @@ ZH = {
     "Remove “{tag}” from this filter": "移除筛选条件「{tag}」",
     "Include “{tag}” in this filter": "筛选带有「{tag}」的作品",
     "Remove this tag from the filter": "不再按这个标签筛选",
-    "Show only the comics that have the tags you choose, or hide the comics with tags you do not want.":
-        "只显示带有所选标签的作品，或者屏蔽带有不想看的标签的作品。",
-    "Tags filter your library. A search on JMComic also leaves out the comics with hidden tags.":
-        "标签筛选的是本地书库。在 JM 搜索时，带屏蔽标签的作品也会被排除。",
     "Hide": "屏蔽",
     "Hidden:": "已屏蔽：",
     "Show the comics with this tag again": "取消屏蔽，重新显示带这个标签的作品",
@@ -610,8 +621,6 @@ ZH = {
     "No cover": "不要封面",
     "Could not recover the ZIP replacement in {path}.": "无法恢复 {path} 中的 ZIP 替换操作。",
     # Verify and update details
-    "Check library for updates": "检查书库更新",
-    "Check all {count} comics in this library?": "检查当前书库的全部 {count} 部作品？",
     "Check the {count} selected comics?": "校验所选的 {count} 部作品？",
     "JM details and matching ZIPs will be updated. Old ZIPs go to Recently Deleted. Notes and reading progress are kept.":
         "将更新作品资料和匹配的 JM 版本。替换的 ZIP 会移入「最近删除」，笔记和阅读进度保留。",
@@ -621,8 +630,6 @@ ZH = {
         "书库检查 · 共 {total} 部 · 已更新 {updated} · 已是最新 {current} · 待核对 {partial} · 失败 {failed} · 已取消 {cancelled}",
     "A library check is already running. See the task list for its progress.": "正在检查书库，进度见任务列表。",
     "Add a comic to this library first.": "请先向当前书库添加作品。",
-    "Check every comic in this library, including those hidden by filters. Progress is in the task list.":
-        "检查当前书库的全部作品，包括筛选隐藏的条目。进度见任务列表。",
     "Verifying the details of {count} comics · see the task list": "正在校验 {count} 部作品的信息，进度见任务列表",
     "Verifying the details of {key} · see the task list": "正在校验 {key} 的信息，进度见任务列表",
     "Verify and update selected details ({count})": "校验、更新所选信息（{count}）",
@@ -1118,8 +1125,6 @@ ZH = {
         "JM 上的结果一次只能处理一部。",
     "Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are.":
         "把 ZIP、Excel 目录或作品页截图加入书库。原件留在原处。",
-    "Read a comic's details from a listing screenshot. Copy the screenshot first; you can also press {shortcut} in the main window.":
-        "从作品页截图里识别作品信息。先复制截图；也可以在主窗口按 {shortcut}。",
     "Log in for account-only comics. You can keep your login in this library.":
         "登录后可查看仅账号可见的作品。可在当前书库保持登录。",
     "Check whether JMComic's catalog and its pictures can be reached from this computer.":
@@ -1132,11 +1137,6 @@ ZH = {
         "JM 上的排行和搜索。这一页会联网。",
     "Search JMComic for what is in the box. A whole JM number looks up that one comic.":
         "到 JM 搜索搜索框里的内容。输入完整的车牌号就直接查这一部。",
-    "How the list looks: a table, a card to a row, or a grid of covers.":
-        "列表的样子：表格、一行一张的卡片，或多列的封面。",
-    "The order of the list. Choosing the same order again turns it around. Date updated is the comic's own date on "
-    "JMComic: the day it was updated, or the day it was listed when that is not known.":
-        "列表的顺序。再选一次同样的顺序就反过来。「更新时间」按作品在 JM 上的更新日期排，不知道更新日期的按上架日期。",
     "The order of the results. JMComic does the sorting, so another order searches again.":
         "结果的顺序。排序由 JM 完成，所以换一种会重新搜索。",
     "Tick several comics to act on them together: a click on a comic ticks or unticks it. Without it, hold {key} and click, or hold Shift and click to select a range.":

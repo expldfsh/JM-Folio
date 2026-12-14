@@ -21,6 +21,7 @@ from library_files import comic_day, restore, trash_comic, trash_file, trash_ite
 from library_store import SCHEMA, library_file, open_catalog
 from tags import NONE, split_tags
 import theme
+import toolbar
 from library_panel import LibraryPanel, Selection, choose_deletion, choose_editions, edition_choices
 
 
@@ -330,17 +331,43 @@ class PanelWidgetTests(unittest.TestCase):
             self.root.after_cancel(timeout)
 
     def test_all_locations_clears_only_location_in_a_real_tk_menu(self):
-        menu = tk.Menu(self.root, tearoff=False)
+        button = toolbar.button(self.root, "Filter", Mock())
+        menu = button.menu
         location, status = tk.StringVar(self.root), tk.StringVar(self.root, "Ready")
-        app = handlers({"show_column_filter", "column_counts", "clear_column_filters"}, filter_menu=menu,
-                       location_filter=location, status_filter=status, Counter=Counter, tr=i18n.tr, menus=Mock(),
-                       filter_rows={"JM1": ("Local only", "Ready")}, apply_column_filters=Mock())
-        app["show_column_filter"](self.root, location)
+        apply = Mock()
+        app = handlers({"column_counts", "clear_column_filters"},
+                       location_filter=location, status_filter=status, Counter=Counter,
+                       filter_rows={"JM1": ("Local only", "Ready")}, apply_column_filters=apply)
+        columns = [(location, app["column_counts"](location), "Location", "All locations")]
+        with patch.object(toolbar.menus, "popup"):
+            toolbar.filters(button, columns, "Tags", Mock(), apply, app["clear_column_filters"])
         menu.invoke("Local only")
         self.assertEqual(location.get(), "Local only")
         menu.invoke("All locations")
         self.assertEqual((location.get(), status.get()), ("", "Ready"))
-        self.assertEqual(app["apply_column_filters"].call_count, 2)
+        self.assertEqual(apply.call_count, 2)
+
+    def test_display_uses_internal_keys_and_allows_reversing_the_current_order(self):
+        button = toolbar.button(self.root, "View", Mock())
+        view = tk.StringVar(self.root, "tiles")
+        view_changed, sort_changed = Mock(), Mock()
+        with patch.object(toolbar.menus, "popup"), patch.object(toolbar, "_fits", return_value=True):
+            toolbar.display(button, {"tiles": "Large icons", "list": "List"}, view, view_changed,
+                            {"added": "Date added"}, "added", sort_changed, direction=" ▼")
+        button.menu.invoke("List")
+        view_changed.assert_called_once_with("list")
+        button.menu.invoke("Date added ▼")
+        sort_changed.assert_called_once_with("added")
+
+    def test_reset_preserves_saved_exclusions(self):
+        included, hidden = {"a": "A"}, {"b": "B"}
+        app = handlers({"clear_filters", "clear_column_filters", "filter_count"}, tag_filter=included,
+                       hidden_tags=hidden, location_filter=tk.StringVar(self.root, "Cloud only"),
+                       status_filter=tk.StringVar(self.root, "Ready"), apply_column_filters=Mock())
+        self.assertEqual(app["filter_count"](), 3)
+        app["clear_filters"]()
+        self.assertEqual((app["filter_count"](), hidden), (0, {"b": "B"}))
+        app["apply_column_filters"].assert_called_once()
 
     def panel(self):
         actions = {name: Mock() for name in ("read", "download", "save", "import", "upload", "compare", "comments",
