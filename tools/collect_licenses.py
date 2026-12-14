@@ -174,5 +174,5 @@ def collect(destination, version):
 
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
-    from app_paths import VERSION
+    from jmfolio.app_paths import VERSION
     print(collect(ROOT / "build" / "licenses", VERSION))

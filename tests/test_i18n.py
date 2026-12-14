@@ -5,28 +5,68 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import i18n
+from jmfolio import i18n
+from jmfolio.desktop.constants import HEAD
 
-SOURCES = ("folio.py", "dialogs.py", "continuous_reader.py", "library_store.py", "library_files.py", "listing_ocr.py",
-           "updater.py", "r2_ui.py", "r2_library.py", "r2_verify.py")
 # Texts the code passes to tr() through a variable.
-DYNAMIC = ("Read", "Edit details…", "Verify and update details", "Manage files…", "Move to Recently Deleted",
-           "JM number", "Title", "Author", "Status", "Date added", "Date updated", "Last read",
-           "Partial", "All shown", "Full", "Newest", "Most liked", "Most viewed", "Most pictures", "Likes {count}", "Views {count}", "Comments {count}",
-           "Follow system", "Light", "Dark", "List", "Cards", "Large icons",
-           "Today's ranking", "This week's ranking", "This month's ranking", "Newest uploads",
-           "The comics viewed most on JMComic today.", "The comics viewed most on JMComic this week.",
-           "The comics viewed most on JMComic this month.", "The comics added to JMComic last.",
-           "{count} running", "{count} waiting", "{count} failed", "{count} finished", "{count} canceled",
-           "Succeeded", "Failed", "Date favorited")
+DYNAMIC = (
+    "Read",
+    "Edit details…",
+    "Verify and update details",
+    "Manage files…",
+    "Move to Recently Deleted",
+    "JM number",
+    "Title",
+    "Author",
+    "Status",
+    "Date added",
+    "Date updated",
+    "Last read",
+    "Partial",
+    "All shown",
+    "Full",
+    "Newest",
+    "Most liked",
+    "Most viewed",
+    "Most pictures",
+    "Likes {count}",
+    "Views {count}",
+    "Comments {count}",
+    "Follow system",
+    "Light",
+    "Dark",
+    "List",
+    "Cards",
+    "Large icons",
+    "Today's ranking",
+    "This week's ranking",
+    "This month's ranking",
+    "Newest uploads",
+    "The comics viewed most on JMComic today.",
+    "The comics viewed most on JMComic this week.",
+    "The comics viewed most on JMComic this month.",
+    "The comics added to JMComic last.",
+    "{count} running",
+    "{count} waiting",
+    "{count} failed",
+    "{count} finished",
+    "{count} canceled",
+    "Succeeded",
+    "Failed",
+    "Date favorited",
+)
 
 
 def translated_texts():
     root = Path(__file__).resolve().parent.parent
-    for name in SOURCES:
-        for node in ast.walk(ast.parse((root / name).read_text(encoding="utf-8"))):
-            if (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "tr" and node.args
-                    and isinstance(node.args[0], ast.Constant)):
+    for name in (root / "jmfolio").rglob("*.py"):
+        for node in ast.walk(ast.parse(name.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", None) == "tr"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
                 yield node.args[0].value
     yield from DYNAMIC
 
@@ -43,15 +83,22 @@ class TranslationTableTests(unittest.TestCase):
         self.assertEqual(set(i18n.ZH) - set(translated_texts()), set())
 
     def test_every_catalog_field_has_a_chinese_header(self):
-        source = (Path(__file__).resolve().parent.parent / "folio.py").read_text(encoding="utf-8")
-        fields = next(ast.literal_eval(node.value) for node in ast.walk(ast.parse(source))
-                      if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "HEAD")
+        fields = HEAD
         self.assertEqual(sorted(fields), sorted(i18n.FIELD_ZH))
         self.assertEqual(len(set(i18n.FIELD_ZH.values())), len(i18n.FIELD_ZH))
 
     def test_headers_in_either_language_name_the_same_field(self):
-        cases = {"JM number": "JM number", "车牌号": "JM number", "JM号": "JM number", " 封面 ": "Cover", "Cover": "Cover",
-                 "标签完整度": "Tag coverage", "My column": "My column", None: None, "  ": None}
+        cases = {
+            "JM number": "JM number",
+            "车牌号": "JM number",
+            "JM号": "JM number",
+            " 封面 ": "Cover",
+            "Cover": "Cover",
+            "标签完整度": "Tag coverage",
+            "My column": "My column",
+            None: None,
+            "  ": None,
+        }
         for header, field in cases.items():
             with self.subTest(header=header):
                 self.assertEqual(i18n.field_for_header(header), field)
@@ -84,13 +131,21 @@ class LanguageTests(unittest.TestCase):
                 self.assertEqual(i18n.system_language(), value)
 
     def test_locale_variables_on_linux(self):
-        cases = ({"LANG": "zh_CN.UTF-8"}, {"LANGUAGE": "zh_TW:en"}, {"LANG": "en_US.UTF-8"},
-                 {"LANG": "C.UTF-8"}, {})
+        cases = (
+            {"LANG": "zh_CN.UTF-8"},
+            {"LANGUAGE": "zh_TW:en"},
+            {"LANG": "en_US.UTF-8"},
+            {"LANG": "C.UTF-8"},
+            {},
+        )
         expected = ("zh", "zh", "en", "en", "en")
         names = ("JMFOLIO_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
         for variables, language in zip(cases, expected):
-            with self.subTest(variables=variables), patch.object(i18n.sys, "platform", "linux"), \
-                    patch.dict(os.environ, {name: "" for name in names}):
+            with (
+                self.subTest(variables=variables),
+                patch.object(i18n.sys, "platform", "linux"),
+                patch.dict(os.environ, {name: "" for name in names}),
+            ):
                 os.environ.update(variables)
                 self.assertEqual(i18n.system_language(), language)
 

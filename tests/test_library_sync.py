@@ -3,8 +3,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import library_sync as sync
-from library_files import file_digest, pack_pages
+from jmfolio.library import library_sync as sync
+from jmfolio.library.library_files import file_digest, pack_pages
 
 
 class EditionChecks(unittest.TestCase):

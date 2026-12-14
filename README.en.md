@@ -9,61 +9,114 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-<p align="center"><a href="https://github.com/expldfsh/JM-Folio/releases"><b>Download JMFolio</b></a> · <a href="#start">Getting started</a> · <a href="#examples">Demos</a> · <a href="docs/user-guide.en.md">User guide</a> · <a href="README.md">简体中文</a></p>
+<p align="center"><a href="https://github.com/expldfsh/JM-Folio/releases"><b>Download JMFolio</b></a> · <a href="#start">Getting started</a> · <a href="#examples">Demos</a> · <a href="docs/user-guide.en.md">User guide</a> · <a href="CONTRIBUTING.md#english">Contribute</a> · <a href="README.md">简体中文</a></p>
 
-JMFolio is a desktop comic library organized by JM number. Import your ZIPs, fill in book details from a screenshot, or search JMComic to read online and download. Your books, reading progress and any login you choose to remember live in the library folder you select.
+**JMFolio is a third-party desktop reader and library manager for JMComic.** Search for doujinshi by JM number, read online or download a copy for offline reading.
 
-![JMFolio's main window with book covers on the left and the selected title on the right](docs/media/library-en.png)
+If you want to come back to a book later, save just the listing and cover. You can also browse your JMComic favorites or import ZIPs you already have. Keep an original and a translation under the same JM number, each with its own reading position.
+
+![My library in JMFolio with six covers on the left and details for After Hours on the right](docs/media/library-en.png)
+
+## What can you do with JMFolio?
+
+| Feature | How it works |
+| --- | --- |
+| [Search JMComic](#examples) | Look up a JM number, search by keyword or browse new releases and rankings. |
+| [Read online](docs/user-guide.en.md#read) | Turn pages or scroll continuously, jump to a chapter and read comments and replies. |
+| [Download books](docs/user-guide.en.md#online) | Save a book as you read, queue missing ZIPs in batches and check progress or retry from the bottom of the window. |
+| [JM account](#favorites) | Browse favorites folders, check your level and coins, and check in daily. |
+| [Import a listing](#listing) | Extract the JM number, title and author locally from a screenshot of a JMComic listing. |
+| [Organize your library](#library) | Combine tags, storage and status filters, hide unwanted tags and export a reading list to Excel. |
+| [Private cloud library](#cloud) | Connect your own Cloudflare R2 bucket to read the same collection on multiple computers. |
 
 <a id="start"></a>
 
-## Getting started
+## Download and install
 
-On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the end of the file name to your computer. For example, the Windows installer ends in `-windows-x64-setup.exe`. Each download includes Python.
+On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the end of the file name to your system below. Python is included.
 
 | Windows 10+ (x64) | macOS 15+ (Apple silicon) | macOS 15+ (Intel) | Linux x64 (glibc 2.39+) |
 | --- | --- | --- | --- |
 | `windows-x64-setup.exe` | `macos-arm64.dmg` | `macos-x86_64.dmg` | `linux-x64.tar.gz` |
 
-1. Open JMFolio and choose a folder for your library.
-2. Drop a comic ZIP into the window, tick it in the preview, then click **Import selected**. You can also click **Import files…**. Use that button on an Intel Mac. [Try a sample comic](docs/examples/JM9900000101.zip)
-3. Select the book in **My library** and click **Read**. Next time it opens on the page you left. [Installation instructions](docs/user-guide.en.md#install)
+The first time you open JMFolio, choose a folder for your library. It holds your downloaded ZIPs, reading positions and any login details you choose to save.
+
+- **Have a JM number?** Look it up in **Explore JMComic** and choose **Read online**.
+- **Have a ZIP?** Drop it into the window or choose **Import → Import files…**. On an Intel Mac, use the menu. Tick the ZIP in the preview and click **Import selected**. Double-click the book in **My library** to start reading.
+
+[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.3 changes](docs/releases/1.0.3.md#english)
 
 <a id="examples"></a>
 
-## Add a book from a screenshot
+## Search JMComic and read online
 
-Copy a listing screenshot and click **Recognize clipboard screenshot**. JMFolio reads the JM number, title and other details on your device. In the example it picked up the title *Cape Light*, the author Lin and the cover on the left.
+Open **Explore JMComic**, type a JM number or keywords and press Enter. Select a result, then choose an action on the right.
 
-![The sample listing beside the cover and details JMFolio read from it](docs/media/ocr-en.png)
+- **Read online** opens the reader right away. You can still click **Download to library** while reading.
+- **Add to library** saves just the listing and cover. Open **My library** later to read it online or download it.
+- **Download and add** saves the entire book for offline reading. Keep browsing and click the progress area at the bottom to check the queue.
 
-[Download the sample screenshot](docs/examples/listing.png) · [Read and review the details](docs/user-guide.en.md#screenshot)
+![Looking up a JM number in Explore JMComic, opening the online reader and turning to page two](docs/media/online-en.gif)
 
-## Read online
+Search cover previews stay in memory. Closing the reader clears temporary pages fetched from JMComic. ZIPs you downloaded to your library stay there. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
 
-In **Explore JMComic**, search by JM number or keyword, select a result and click **Read online**. To keep the whole book, click **Download to library** in the reader. To keep a book for later without downloading it, click **Add to library**: you can find it in your library and read it online from there. Search cover previews stay in memory. Closing the reader clears the temporary pages fetched from JM. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
+<a id="favorites"></a>
 
-![Opening a search result in the online reader and turning from page one to page two](docs/media/online-en.gif)
+## Your JMComic account and favorites
 
-## Back up a reading list with Excel
+Click **Log in to JMComic…** at the top right. In **My favorites**, switch between folders, sort by date added or last updated, and pick a book to read online or download. To add or remove a favorite, visit the JMComic website.
 
-Export an Excel catalog from the **Library** menu, then drop it into JMFolio on another computer. Tick the books you want and click **Download the missing ones**. Here the catalog has three books and the new library already has one, so only two downloads enter the queue. Back up the entire library if you want to keep specific ZIPs or reading positions.
+<a href="docs/user-guide.en.md#account"><img src="docs/media/favorites-en.png" width="430" alt="Three books in the sample account's My favorites tab"></a>
 
-![Importing the three-book catalog, selecting the books and seeing two completed downloads](docs/media/excel-en.gif)
+Click **JM account** to see your level, experience, coins and monthly check-in calendar. [Sign-in, daily check-in and saved logins](docs/user-guide.en.md#account)
 
-[Download the sample catalog](docs/examples/field-notes.en.xlsx) · [Export, import and download missing books](docs/user-guide.en.md#excel)
+<a id="listing"></a>
 
-## Account and library
+## Add a catalog entry from a JMComic listing screenshot
 
-- **Favorites and check-in.** Sign in to browse your JM favorites, read a book or download it. Click **JM account** to see your level, experience, coins and monthly check-in calendar. Select **Remember account and password** to have both fields filled in when you sign in again, even if your session expires. [Account and favorites guide](docs/user-guide.en.md#account)
-- **Reading and organizing.** Filter by tags or hide the tags you do not want to see, keep multiple editions and jump to a page or chapter. Open a book's comments and replies from its details or the reader. [Organize your library](docs/user-guide.en.md#organize) · [Read and view comments](docs/user-guide.en.md#read)
-- **Your own cloud library (optional).** If you manage your own cloud storage, connect a Cloudflare R2 bucket to share ZIPs across computers. A folder on your computer is enough for local reading. [Set up an R2 library](docs/user-guide.en.md#r2)
+Copy a screenshot of the book's **JMComic listing** with the **JM number, title and author** clearly visible. Choose **Import → Recognize clipboard screenshot**. JMFolio reads the text on your device to fill in the catalog entry. When it recognizes the layout, it can also crop the cover from the screenshot.
 
-<a href="docs/user-guide.en.md#account"><img src="docs/media/favorites-en.png" width="430" alt="My favorites showing three books in the sample account"></a>
+![A sample JMComic listing beside the title After Hours, author Mori and cover extracted from it](docs/media/ocr-en.png)
 
-[Account and check-in calendar](docs/user-guide.en.md#account) · [Verify and update books](docs/user-guide.en.md#organize) · [Check for app updates](docs/user-guide.en.md#help)
+[Download the sample listing screenshot](docs/examples/listing.png) · [Review the recognized details](docs/user-guide.en.md#screenshot)
 
-All screenshots and animations show the running app. You can read the sample ZIP offline and import the screenshot or workbook. The books, account and JM numbers are fictional. The online demos use simulated responses. To try a real download, use a book you can access on JM.
+<a id="library"></a>
+
+## Organize your collection
+
+- **Pick up where you left off.** Choose **Last read** under **View & sort**. Double-click a local book to resume, choosing an edition if you have more than one.
+- **Narrow down the list.** To find Chinese-language books you can read right now, combine the `中文` tag with **Status → Ready** under **Filter**. This also works in the large icon view. Hidden tags stay visible below the search box.
+- **Check for updates on JMComic.** **Library tools → Update all comics from JM…** checks details and matching ZIPs across the entire library, including books hidden by filters or tags. New versions can replace existing files. Review the scope before confirming.
+
+[Tags, editions and files](docs/user-guide.en.md#organize) · [Check for JMFolio updates](docs/user-guide.en.md#help)
+
+## Back up a reading list and download missing books
+
+Moving to a new computer? Choose **Library → Export to Excel…** and import the workbook into your new library. Turn on **Multi-select**, tick the books you want and click **Download the missing ones**. The demo selects three books. One already has a local copy, so only two enter the queue.
+
+![The Excel import preview, three selected books and two completed downloads](docs/media/excel-en.gif)
+
+The workbook restores catalog entries and cover thumbnails. To keep your own translations, ZIPs, notes and reading positions, [back up the whole library](docs/user-guide.en.md#files).
+
+[Download the sample workbook](docs/examples/field-notes.en.xlsx) · [Export, import and download missing books](docs/user-guide.en.md#excel)
+
+<a id="cloud"></a>
+
+## Set up a private cloud library (optional)
+
+Connect your own Cloudflare R2 bucket to read the same books on multiple computers. Read directly from the cloud or save a ZIP locally. Each computer keeps its own notes and reading positions. For local use, a folder on your computer is enough. [Set up an R2 library](docs/user-guide.en.md#r2)
+
+## Contribute to JMFolio
+
+[Report a bug or suggest an improvement](https://github.com/expldfsh/JM-Folio/issues/new/choose). Translations, documentation, tests and code are welcome. Start from **dev** and send regular PRs to **dev**. **main** holds the stable release.
+
+[Contribution guide](CONTRIBUTING.md#english) · [Setup, tests and project structure](docs/development.md) · [Good first issues](https://github.com/expldfsh/JM-Folio/labels/good%20first%20issue)
+
+## About JMFolio
+
+JMFolio is an independent open-source project with no official affiliation with JMComic. Online features rely on JMComic's services. The project does not host or distribute books from JMComic. Please follow local laws and the terms of the services you use.
+
+The screenshots and recordings show JMFolio in use. You can read the sample ZIP offline and import the listing screenshot or workbook. The books, author names, account and JM numbers are fictional. The cover art and pages are AI-generated. The online demos use simulated data. To try a real download, choose a book you can access on JMComic.
 
 ## Acknowledgements
 

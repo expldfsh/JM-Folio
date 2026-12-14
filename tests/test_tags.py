@@ -1,6 +1,6 @@
 import unittest
 
-from tags import split_tags, tag_key, tag_spans
+from jmfolio.library.tags import NONE, TagOptions, split_tags, tag_key, tag_spans
 
 
 class TagTests(unittest.TestCase):
@@ -30,6 +30,51 @@ class TagTests(unittest.TestCase):
 
     def test_other_values_are_read_as_text(self):
         self.assertEqual(split_tags(2024), {"2024": "2024"})
+
+
+class TagOptionsTests(unittest.TestCase):
+    def setUp(self):
+        self.options = TagOptions({}, {}, {"a": ["A", 10], "b": ["B", 6], "c": ["C", 4]}, {})
+        self.options.update()
+        self.options.sort(False, str)
+
+    def test_counts_change_in_place_until_the_next_explicit_sort(self):
+        options = self.options
+        options.included["c"] = "C"
+        options.counts.clear()
+        options.counts.update({"c": ["C", 4], "a": ["A", 2]})
+        options.update()
+        self.assertEqual(list(options.names), ["a", "b", "c"])
+        self.assertEqual([options.count(k) for k in options.names], [2, 0, 4])
+        options.sort(False, str)
+        self.assertEqual(list(options.names), ["c", "a", "b"])
+        options.sort(True, str)
+        self.assertEqual(list(options.names), ["a", "b", "c"])
+
+    def test_hidden_tags_keep_their_place_and_their_own_counts(self):
+        options = self.options
+        del options.counts["b"]
+        options.hidden.update({"b": "B", "other": "Other"})
+        options.hidden_counts["b"] = 6
+        options.update()
+        self.assertEqual(list(options.names), ["a", "b", "c", "other"])
+        self.assertEqual(options.matching("", True, "无标签"), ["b", "other"])
+        self.assertEqual(options.matching("ＯＴＨ", True, "无标签"), ["other"])
+        self.assertEqual(options.count("b"), 6)
+        self.assertEqual(options.count("other"), 0)
+        options.hidden.clear()
+        options.update()
+        self.assertEqual(options.matching("", True, "无标签"), [])
+        self.assertEqual(options.count("b"), 0)
+
+    def test_search_only_narrows_the_options_and_special_row_is_searchable(self):
+        options = self.options
+        options.included.update({"out": "Out", NONE: ""})
+        options.update()
+        self.assertEqual(options.matching("标签", False, "无标签"), [NONE])
+        self.assertEqual(options.matching("B", False, "无标签"), ["b"])
+        self.assertEqual(options.included, {"out": "Out", NONE: ""})
+        self.assertEqual(options.count("out"), 0)
 
 
 if __name__ == "__main__":

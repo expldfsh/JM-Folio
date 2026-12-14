@@ -4,7 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import components
+from jmfolio.updates import components
 
 SOURCE = ("INTERFACE = {interface}\nMISSING = ''\n{extra}\ndef version():\n    import jmcomic\n    return jmcomic.__version__\n"
           "def new_control():\n    return object()\n")

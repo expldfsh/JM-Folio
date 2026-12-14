@@ -12,11 +12,11 @@ import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import jm_source
+from jmfolio.jm import jm_source
 # The exceptions of the jmcomic this jm_source was loaded with; other tests load components of their own.
 jm_exception = jm_source.jm_exception
 jmcomic = jm_source.jmcomic
-from library_files import pack_pages
+from jmfolio.library.library_files import pack_pages
 
 
 def timed_out(message="no answer"):
@@ -287,6 +287,22 @@ class JmSourceTests(unittest.TestCase):
             with self.assertRaises(jm_source.Unreachable):
                 source.account()
             source.logout()
+            self.assertIsNone(source.profile)
+
+    def test_account_check_recovers_the_number_needed_for_check_in(self):
+        with self.account_requests(user_id="") as (source, client, request):
+            request.side_effect = [self.reply({"uid": 7, "username": "reader"}), self.reply({"daily_id": 72})]
+            source.account()
+            self.assertEqual(source.session_data()["user_id"], "7")
+            source.calendar()
+            self.assertEqual(request.call_args.kwargs["params"], {"user_id": "7"})
+
+    def test_another_accounts_response_cannot_replace_the_saved_cookie(self):
+        with self.account_requests() as (source, client, request):
+            request.return_value = self.reply({"uid": 8, "username": "another", "s": "wrong"})
+            with self.assertRaises(jm_source.LoggedOut):
+                source.account()
+            self.assertEqual(source.session_data()["cookies"], {"AVS": "test-session"})
             self.assertIsNone(source.profile)
 
     def test_the_answer_to_a_login_describes_the_account(self):

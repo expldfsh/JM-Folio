@@ -19,7 +19,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import components  # noqa: E402
+from jmfolio.updates import components  # noqa: E402
 
 # The package each system updates from, by the end of its file name.
 SUFFIXES = {"windows-x64": "-windows-x64.zip", "macos-arm64": "-macos-arm64.zip",
@@ -60,7 +60,7 @@ def manifest(folder, version, base_url):
 
 
 def write(folder, data, seed):
-    from updater import sign
+    from jmfolio.updates.updater import sign
     data = json.dumps(data, indent=2, sort_keys=True).encode("utf-8")
     (Path(folder) / "update.json").write_bytes(data)
     (Path(folder) / "update.json.sig").write_bytes(sign(data, seed))
