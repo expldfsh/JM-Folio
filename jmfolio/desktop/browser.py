@@ -4,7 +4,7 @@ from jmfolio.desktop.constants import BROWSE_LABELS, COLUMN_LABELS, FAVORITES_PA
 from jmfolio.desktop.controller import Controller
 from jmfolio.desktop.metadata import canon
 from jmfolio.i18n import tr
-from jmfolio.ui import dialogs, task_feedback
+from jmfolio.ui import dialogs, task_feedback, theme
 
 
 # The JM side of the search bar and the details. A tab that is not the library lists comics of JMComic in the
@@ -74,13 +74,32 @@ class Browser(Controller):
         self.app.search_mode.set("jm")
         self.set_search_mode()
 
-    def show_connection(self):
-        """Switch between the connection prompt and the regular search and results widgets."""
+    def connection_hint(self):
         app = self.app
-        if self.online_tab() and app.session.connected:
-            app.disconnect_button.pack(side="right")
+        if app.session.connected:
+            if app.JM.user:
+                return tr("Logged in to JMComic as {name}", name=app.JM.user)
+            return tr("Connected as a guest. Log in to JMComic to see your favorites.")
+        if app.session.connecting:
+            return tr("Connecting to JMComic…")
+        return app.session.error or tr("Open Explore to connect to JMComic. This does not send a request.")
+
+    def show_connection(self):
+        """Keep JM status visible on every tab. Only online tabs replace the results with a prompt."""
+        app = self.app
+        if app.session.connected:
+            label, role = tr("JM connected"), "success"
+            app.disconnect_button.pack(side="right", padx=(theme.px(10), 0))
         else:
             app.disconnect_button.pack_forget()
+            if app.session.connecting:
+                label, role = tr("Connecting to JM…"), "warning"
+            elif app.session.error:
+                label, role = tr("JM connection failed"), "error"
+            else:
+                label, role = tr("JM disconnected"), "muted"
+        app.jm_status.configure(text="● " + label, foreground=theme.color(role))
+
         if not self.online_tab() or app.session.connected:
             if app.connect_page.winfo_manager():
                 app.connect_page.pack_forget()
@@ -570,7 +589,7 @@ class Browser(Controller):
                 )
             )
         else:
-            app.result_text.set(tr("Connected to JMComic") if app.session.connected else tr("JM disconnected"))
+            app.result_text.set("")
         if not app.jm_results["busy"] and 0 < shown < app.jm_results["total"]:
             if not app.more_button.winfo_manager():
                 app.more_button.pack(side="right", padx=6)

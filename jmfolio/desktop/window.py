@@ -176,6 +176,24 @@ class MainWindow(Controller):
         else:
             app.catalog.sort_catalog(order)
 
+    def arrange_tabs(self, _=None):
+        """Keep the connection text and action together, even at larger interface zooms."""
+        app = self.app
+        width = app.tabs.winfo_width()
+        # Measure one line even after wrapping, so resizing doesn't alternate between the layouts.
+        tabs_width = sum(tab.winfo_reqwidth() for tab in app.tab_buttons if tab.winfo_manager())
+        narrow = width < tabs_width + app.jm_controls.winfo_reqwidth()
+        side = "bottom" if narrow else "right"
+        if app.jm_controls.pack_info()["side"] != side:
+            app.jm_controls.pack_configure(side=side, pady=(0, 4) if narrow else 0)
+
+        if app.favorites_tab.winfo_manager():
+            wrapped = app.favorites_tab.pack_info()["side"] == "bottom"
+            if width < tabs_width and not wrapped:
+                app.favorites_tab.pack_configure(side="bottom", anchor="w", before=app.tab_buttons[0])
+            elif width >= tabs_width and wrapped:
+                app.favorites_tab.pack_configure(side="left", anchor="center", after=app.tab_buttons[1])
+
     def arrange_search(self, _=None):
         app = self.app
         narrow = (

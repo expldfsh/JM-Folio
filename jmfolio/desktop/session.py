@@ -70,7 +70,7 @@ class JMSession(Controller):
             try:
                 session, warning = future.result()
             except Exception as exc:
-                self.error = self.jm_message(exc)
+                self.error = self.jm_message(exc) or tr("Could not connect to JMComic")
                 app.account.update_login_button()
                 app.browser.show_connection()
                 app.footer.say(tr("Could not connect to JMComic"), "failed", notice=False)

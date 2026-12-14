@@ -27,7 +27,7 @@ class Account(Controller):
         app = self.app
         if not app.session.connected:
             app.login_button.configure(
-                text=tr("Connecting to JMComic…") if app.session.connecting else tr("JM disconnected · Open Explore"),
+                text=tr("Open JM connection page"),
                 state="disabled" if app.session.connecting else "normal",
                 command=app.browser.open_explore,
             )

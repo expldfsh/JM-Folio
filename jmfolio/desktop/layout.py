@@ -123,7 +123,7 @@ def build_header(app: Application):
     app.tools_button = toolbar.button(app.file_actions, tr("Library tools"), app.window.show_tools_menu)
     app.import_button.pack(side="left", padx=3)
     app.tools_button.pack(side="left", padx=3)
-    app.login_button = ttk.Button(app.header, text=tr("JM disconnected · Open Explore"), command=app.browser.open_explore, width=0)
+    app.login_button = ttk.Button(app.header, text=tr("Open JM connection page"), command=app.browser.open_explore, width=0)
     app.login_button.grid(row=0, column=1, padx=6, sticky="e")
 
     app.header.bind("<Configure>", app.window.arrange_header)
@@ -139,6 +139,20 @@ def build_search(app: Application):
     # never goes online; Explore JMComic searches on Enter or with the button. The current tab is bold and underlined.
     app.tabs = ttk.Frame(app.search)
     app.tabs.pack(fill="x", pady=(0, 8))
+    # Pack the connection controls first so they can wrap below the tabs on narrow windows.
+    app.jm_controls = ttk.Frame(app.tabs)
+    app.jm_controls.pack(side="right", anchor="e")
+    app.jm_status_font = tkfont.nametofont("TkDefaultFont").copy()
+    app.jm_status_font.configure(weight="bold")
+    app.jm_status = ttk.Label(app.jm_controls, font=app.jm_status_font)
+    app.jm_status.pack(side="left")
+    hint(app.jm_status, app.browser.connection_hint)
+    app.disconnect_button = ttk.Button(
+        app.jm_controls, text=tr("Disconnect from JMComic"), command=app.session.disconnect
+    )
+    hint(app.disconnect_button, tr("Stop using JMComic for now. Your saved login stays in this library."))
+    app.tab_choices = ttk.Frame(app.tabs)
+    app.tab_choices.pack(side="left")
     # Large enough to be seen as the two places to look in, not as a caption of the box.
     app.tab_font = tkfont.nametofont("TkDefaultFont").copy()
     app.tab_font.configure(size=app.tab_font.cget("size") + 5)
@@ -166,7 +180,7 @@ def build_search(app: Application):
         # The current tab is bold, which is wider: each tab has the room of its bold name, so that none is cut short.
         app.tab_buttons.append(
             ttk.Radiobutton(
-                app.tabs,
+                app.tab_choices,
                 text=label,
                 value=value,
                 variable=app.search_mode,
@@ -180,10 +194,8 @@ def build_search(app: Application):
             app.tab_buttons[-1].pack(side="left")
     # Shown while an account is logged in (see update_login_button).
     app.favorites_tab = app.tab_buttons[-1]
-    app.disconnect_button = ttk.Button(
-        app.tabs, text=tr("Disconnect from JMComic"), command=app.session.disconnect
-    )
-    hint(app.disconnect_button, tr("Stop using JMComic for now. Your saved login stays in this library."))
+    for row in (app.tabs, app.tab_choices, app.jm_controls):
+        row.bind("<Configure>", app.window.arrange_tabs)
     app.search_row = ttk.Frame(app.search)
     app.search_row.pack(fill="x", pady=(0, 4))
     # Keep view and sort together. On narrow windows they can move below the search field.

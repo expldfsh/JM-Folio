@@ -317,6 +317,7 @@ def activate(app: Application, settings):
     app.query.trace_add("write", app.browser.update_search_button)
     app.catalog.refresh()
     app.account.update_login_button()
+    app.browser.show_connection()
     if app.AFTER_UPDATE:
         app.footer.say(tr("Updated to JMFolio {version}", version=VERSION), "ok")
     # A quiet check a few seconds after start, unless it is turned off in the update window.

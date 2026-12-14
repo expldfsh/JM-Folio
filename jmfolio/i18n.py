@@ -1083,7 +1083,12 @@ ZH = {
     "Test connection…": "测试连接…",
     "Test JMComic connection…": "测试 JM 连接…",
     "JM disconnected": "JM 未连接",
-    "JM disconnected · Open Explore": "JM 未连接 · 打开探索",
+    "JM connected": "JM 已连接",
+    "Connecting to JM…": "JM 连接中…",
+    "JM connection failed": "JM 连接失败",
+    "Open JM connection page": "打开 JM 连接页",
+    "Connected as a guest. Log in to JMComic to see your favorites.":
+        "当前以访客身份连接。登录 JM 账号后可查看收藏。",
     "JMComic is still connecting. Try this action again once connected.": "正在连接 JMComic，请在连接完成后再试一次。",
     "A JMComic reader is opening. Close it before disconnecting.": "正在打开 JM 在线阅读窗口，请等待窗口打开并关闭它，再断开连接。",
     "Connect to JMComic": "连接 JMComic",

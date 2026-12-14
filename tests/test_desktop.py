@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from jmfolio import app_paths, i18n
 from jmfolio.desktop import bootstrap
 from jmfolio.desktop.app import Application, activate
+from jmfolio.ui import theme
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,6 +76,57 @@ with patch("tkinter.Tk", side_effect=AssertionError("unexpected Tk start")), \\
                     bootstrap.create_root()
                 self.assertEqual(Path.cwd(), original)
                 self.assertEqual(os.environ["TCL_LIBRARY"], "original")
+
+
+class ConnectionStatusTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(i18n.set_language, i18n.language)
+        i18n.set_language("zh")
+        self.app = app = Application()
+        app.search_mode = Mock()
+        app.search_mode.get.return_value = "library"
+        app.jm_status = Mock()
+        app.disconnect_button = Mock()
+        app.connect_page = Mock()
+        app.connect_page.winfo_manager.return_value = ""
+        app.JM = Mock(user=None)
+
+    def check_status(self, text, role):
+        self.app.browser.show_connection()
+        status = self.app.jm_status.configure.call_args.kwargs
+        self.assertIn(text, status["text"])
+        self.assertEqual(status["foreground"], theme.color(role))
+
+    def test_connection_state_and_disconnect_button_follow_the_session_across_tabs(self):
+        app = self.app
+        app.session.connected = True
+        for tab in ("jm", "favorites", "library"):
+            with self.subTest(tab=tab):
+                app.search_mode.get.return_value = tab
+                app.disconnect_button.reset_mock()
+                self.check_status("JM 已连接", "success")
+                app.disconnect_button.pack.assert_called_once()
+                app.disconnect_button.pack_forget.assert_not_called()
+        self.assertIn("访客", app.browser.connection_hint())
+        app.JM.user = "reader"
+        self.assertIn("reader", app.browser.connection_hint())
+        app.session.connected = False
+        self.check_status("JM 未连接", "muted")
+        app.disconnect_button.pack_forget.assert_called_once()
+        app.search_mode.set.assert_not_called()
+        app.connect_page.pack.assert_not_called()
+
+    def test_library_shows_progress_and_failure_without_opening_explore(self):
+        app = self.app
+        self.check_status("JM 未连接", "muted")
+        app.session.connecting = True
+        self.check_status("JM 连接中", "warning")
+        app.session.connecting = False
+        app.session.error = "example error"
+        self.check_status("JM 连接失败", "error")
+        self.assertEqual(app.browser.connection_hint(), app.session.error)
+        app.disconnect_button.pack.assert_not_called()
+        app.connect_page.pack.assert_not_called()
 
 
 class LibraryUpdateTests(unittest.TestCase):

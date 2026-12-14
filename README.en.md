@@ -90,7 +90,7 @@ After each launch or library switch, open **Explore JMComic** and click **Connec
 
 If you start an online read, download, comment lookup or book update while disconnected, a prompt explains what needs JMComic. Confirm to connect and continue, or cancel to stay disconnected.
 
-Choose **Disconnect from JMComic** in Explore to end the connection and keep your saved login. App updates and R2 use separate settings. [Connection guide](docs/user-guide.en.md#online)
+The right side of the tab bar shows your JM connection status on every tab. Once connected, choose **Disconnect from JMComic** there, even in **My library**. Your saved login stays in the library. App updates and R2 use separate settings. [Connection guide](docs/user-guide.en.md#online)
 
 **Select a search result to see these options on the right.**
 
