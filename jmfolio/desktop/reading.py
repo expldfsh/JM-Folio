@@ -80,22 +80,15 @@ class Reading(Controller):
         return str(error)
 
     def read_online(self, number):
+        """The reader has already chosen to go online. Only a new JM connection needs consent."""
         app = self.app
         key = "JM" + str(number)
-
-        def missing():
-            if app.cloud.identifier and app.session.connected and not dialogs.confirm_action(
-                app.root, tr("Read from JMComic"),
-                tr("No copy of {key} was found in R2. Read it from JMComic?", key=key),
-                tr("Read from JMComic"), primary=True,
-            ):
-                return
-            self.read_jm_online(number)
-
+        if app.cloud.identifier:
+            app.footer.say(tr("Checking R2 for {key}…", key=key), notice=False)
         app.cloud.resolve_online(
             key,
             lambda doc: app.remote.receive_cloud(key, doc, reading=True),
-            missing,
+            lambda: self.read_jm_online(number),
             lambda error: app.remote.cloud_read_error(key, error),
             lambda: not app.switch_pending and not app.tasks.stopping,
         )
@@ -105,21 +98,21 @@ class Reading(Controller):
         list are read first; what goes wrong then is said in a dialog, and no reader opens."""
         app = self.app
         number = str(number)
+        key = "JM" + number
         if ("online", number) in app.readers:
             app.readers[("online", number)].lift()
             app.readers[("online", number)].focus_force()
+            app.footer.say(tr("Reading {key} from JMComic.", key=key), notice=False)
             return
         if number in app.online_opening or app.switch_pending:
             return
         if not app.session.connected:
-            app.session.request(
-                tr("Connect and read"), tr("To read {key} online, connect to JMComic.", key="JM" + number),
-                lambda: self.read_jm_online(number),
-            )
+            reason = tr("To read {key} online, connect to JMComic.", key=key)
+            app.footer.say(reason, notice=False)
+            app.session.request(tr("Connect and read"), reason, lambda: self.read_jm_online(number))
             return
-        key = "JM" + number
         app.online_opening.add(number)
-        app.footer.say(tr("Opening {key} to read online…", key=key))
+        app.footer.say(tr("Loading {key} from JMComic…", key=key), notice=False)
         session, reached = app.JM, app.online_positions.get(number, 0)
 
         def work():
@@ -165,7 +158,7 @@ class Reading(Controller):
                         tr("Could not read online"), f"{key}\n\n{self.page_problem(error)}", parent=app.root
                     )
                 return
-            app.footer.say(tr("Reading {key} online. It is not in your library.", key=key))
+            app.footer.say(tr("Reading {key} from JMComic.", key=key), notice=False)
             app.viewer.open_reader(OnlineVolume(self.app, number, reading, lengths))
 
         app.root.after(100, finish)

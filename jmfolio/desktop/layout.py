@@ -20,7 +20,7 @@ from jmfolio.desktop.constants import (
     VIEW_LABELS,
     ZOOMS,
 )
-from jmfolio.desktop.help_text import hint
+from jmfolio.desktop.help_text import hint, online_read_hint
 from jmfolio.desktop.metadata import natural
 from jmfolio.desktop.progress import task_operation
 from jmfolio.desktop.table import Catalog, Checkboxes, trade_column_widths
@@ -227,6 +227,8 @@ def build_search(app: Application):
     )
     app.filter_button = toolbar.button(app.filter_controls, tr("Filter"), app.filters.show_filters)
     app.filter_button.pack(side="left", padx=(8, 0))
+    app.random_button = toolbar.random_button(app.filter_controls, app.catalog.pick_random)
+    app.random_button.pack(side="left", padx=(8, 0))
     app.style.configure("Chip.TButton", padding=(6, 1), width=0)
     app.tag_row = ttk.Frame(app.search, height=1)
     app.tag_row.bind("<Configure>", app.filters.flow_tags)
@@ -704,7 +706,7 @@ def bind_hints(app: Application):
         lambda: (
             tr("Open the reader on this comic, at the page you stopped at.")
             if app.catalog.current() and app.catalog.readable().get(app.catalog.current())
-            else tr("Read from R2 if available. If there is no copy, choose whether to read from JMComic.")
+            else online_read_hint()
         ),
     )
     hint(
@@ -731,6 +733,11 @@ def bind_hints(app: Application):
     hint(
         app.filter_button,
         tr("Filter by tags, storage location or status. Saved hidden tags stay visible below the search box."),
+    )
+    hint(
+        app.random_button,
+        app.catalog.random_hint,
+        tr("No comics to pick from. Import a comic or adjust your search and filters."),
     )
     hint(
         app.multi_button,

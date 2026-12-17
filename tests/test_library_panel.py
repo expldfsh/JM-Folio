@@ -70,29 +70,82 @@ class ReadingTests(unittest.TestCase):
         self.ui.online_positions = {}
         self.ui.tree.selection.return_value = ("JM123",)
 
-    def test_cloud_read_never_connects_to_jm_by_itself(self):
+    def prepare_online(self):
         del self.ui.reading.read_online
-        self.ui.session.connected = False
+        self.ui.status = Mock()
+        self.ui.tasks = Mock(stopping=False)
         self.ui.online_opening = set()
+        self.ui.cloud = Mock(identifier="r2")
+        self.ui.JM = Mock()
+        self.ui.session.jm_call = Mock()
+
+    def test_online_button_prefers_r2_without_connecting_to_jm(self):
+        self.prepare_online()
+        self.ui.session.connected = False
         self.ui.session.request = Mock()
         self.ui.remote.receive_cloud = Mock()
-        self.ui.cloud = Mock(identifier="r2")
-        self.ui.reading.read_online("123")
-        _, found, missing, _, _ = self.ui.cloud.resolve_online.call_args.args
-        found({"editions": {"one": {}}})
-        self.ui.remote.receive_cloud.assert_called_once()
+        self.ui.reading.read()
+        key, found, _, _, alive = self.ui.cloud.resolve_online.call_args.args
+        self.assertEqual(key, "JM123")
+        self.assertTrue(alive())
+        self.assertIn("R2", self.ui.status.set.call_args.args[0])
+        doc = {"editions": {"one": {}}}
+        found(doc)
+        self.ui.remote.receive_cloud.assert_called_once_with(key, doc, reading=True)
         self.ui.session.request.assert_not_called()
+        self.mock_dialogs.confirm_action.assert_not_called()
+
+    @patch("jmfolio.desktop.reading.OnlineVolume")
+    def test_online_button_opens_jm_reader_directly_when_r2_has_no_copy(self, volume):
+        self.prepare_online()
+        app = self.ui
+        app.jm_futures = set()
+        app.reading.read()
+        _, _, missing, _, _ = app.cloud.resolve_online.call_args.args
+        app.session.jm_call.assert_not_called()
         missing()
-        self.ui.session.request.assert_called_once()
-        self.assertIn("JM123", self.ui.session.request.call_args.args[1])
-        self.ui.session.connected = True
+        self.mock_dialogs.confirm_action.assert_not_called()
+        app.session.jm_call.assert_called_once()
+        self.assertIn("JMComic", app.status.set.call_args.args[0])
+        future = app.session.jm_call.return_value
+        future.result.return_value = (Mock(), [12])
+        app.root.after.call_args.args[1]()
+        app.viewer.open_reader.assert_called_once_with(volume.return_value)
+
+    @patch("jmfolio.desktop.session.dialogs.confirm_action", return_value=False)
+    def test_disconnected_cloud_miss_only_asks_for_the_jm_connection(self, confirm):
+        self.prepare_online()
+        self.ui.session.connected = False
+        self.ui.session._start_connection = Mock()
+        self.ui.reading.read()
+        _, _, missing, _, _ = self.ui.cloud.resolve_online.call_args.args
+        missing()
+        self.mock_dialogs.confirm_action.assert_not_called()
+        confirm.assert_called_once()
+        self.assertIn("18+", confirm.call_args.args[2])
+        self.assertIn("JM123", confirm.call_args.args[2])
+        self.ui.session._start_connection.assert_not_called()
+        self.ui.session.jm_call.assert_not_called()
+
+    def test_double_click_confirms_online_reading_only_once_on_a_cloud_miss(self):
+        self.prepare_online()
         self.ui.reading.read_jm_online = Mock()
-        self.mock_dialogs.confirm_action.return_value = False
-        missing()
-        self.ui.reading.read_jm_online.assert_not_called()
         self.mock_dialogs.confirm_action.return_value = True
+        self.ui.reading.open_selected()
+        _, _, missing, _, _ = self.ui.cloud.resolve_online.call_args.args
         missing()
+        self.mock_dialogs.confirm_action.assert_called_once()
         self.ui.reading.read_jm_online.assert_called_once_with("123")
+
+    @patch("jmfolio.desktop.remote.r2_ui.choose_action", return_value=None)
+    def test_r2_error_still_offers_retry_without_contacting_jm(self, choose):
+        self.prepare_online()
+        self.ui.reading.read()
+        _, _, _, failed, _ = self.ui.cloud.resolve_online.call_args.args
+        failed(OSError("offline"))
+        choose.assert_called_once()
+        self.assertEqual([key for key, label in choose.call_args.args[2]], ["retry", "jm"])
+        self.ui.session.jm_call.assert_not_called()
 
     def test_activation_asks_once_and_explicit_action_is_direct(self):
         ask = self.mock_dialogs.confirm_action
@@ -117,6 +170,65 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(self.mock_LibraryVolume.call_args.args[2], "b")
         self.ui.reading.read_online.assert_not_called()
         self.mock_dialogs.confirm_action.assert_not_called()
+
+
+class RandomPickTests(unittest.TestCase):
+    def setUp(self):
+        self.app = app = Application()
+        app.tree = Mock()
+        app.tree.get_children.return_value = ("JM1", "JM2", "JM3")
+        app.tree.selection.return_value = ()
+        app.tree.set.return_value = "After Hours"
+        app.search_mode = Mock()
+        app.search_mode.get.return_value = "library"
+        app.cards = Mock()
+        app.footer.say = Mock()
+        app.reading = Mock()
+        app.viewer = Mock()
+        app.session = Mock()
+
+    @patch("jmfolio.desktop.catalog.random.choice", side_effect=lambda rows: rows[-1])
+    def test_pick_selects_focuses_and_reveals_another_result_without_opening_it(self, choose):
+        app = self.app
+        app.tree.selection.return_value = ("JM2",)
+        app.catalog.pick_random()
+        self.assertEqual(tuple(choose.call_args.args[0]), ("JM1", "JM3"))
+        app.tree.selection_set.assert_called_once_with("JM3")
+        app.tree.focus.assert_called_once_with("JM3")
+        app.tree.see.assert_called_once_with("JM3")
+        self.assertEqual(app.cards.anchor, "JM3")
+        self.assertIn("After Hours", app.footer.say.call_args.args[0])
+        self.assertIn("3", app.footer.say.call_args.args[0])
+        self.assertFalse(app.reading.mock_calls or app.viewer.mock_calls or app.session.mock_calls)
+
+    def test_a_single_result_can_be_picked_again(self):
+        app = self.app
+        app.tree.get_children.return_value = app.tree.selection.return_value = ("JM1",)
+        app.catalog.pick_random()
+        app.tree.selection_set.assert_called_once_with("JM1")
+        app.tree.see.assert_called_once_with("JM1")
+
+    def test_empty_library_and_online_tabs_do_not_pick_anything(self):
+        app = self.app
+        for tab, rows in (("library", ()), ("jm", ("jm:1",)), ("favorites", ("jm:2",))):
+            app.search_mode.get.return_value = tab
+            app.tree.get_children.return_value = rows
+            app.catalog.pick_random()
+        app.tree.selection_set.assert_not_called()
+
+    def test_hint_counts_the_visible_comics_and_explains_the_scope(self):
+        app = self.app
+        app.query = Mock()
+        app.query.get.return_value = ""
+        app.filters.filter_count = Mock(return_value=0)
+        app.hidden_tags = {}
+        app.sort_data = dict.fromkeys(app.tree.get_children())
+        self.assertIn("3 comics in your library", app.catalog.random_hint())
+        app.hidden_tags = {"c": "C"}
+        del app.sort_data["JM3"]
+        self.assertIn("2 matching comics", app.catalog.random_hint())
+        app.sort_data.clear()
+        self.assertEqual(app.catalog.random_hint(), "")
 
 
 class LayoutTests(unittest.TestCase):
@@ -240,6 +352,9 @@ class CatalogTests(unittest.TestCase):
         app.sort_data = {}
         app.catalog.sort_catalog = Mock()
         app.list_boxes = Mock()
+        app.random_button = Mock()
+        app.cards = Mock()
+        app.footer.say = Mock()
         app.catalog.detail = Mock()
         app.catalog.show_empty_state = Mock()
         app.tag_panel = Mock()
@@ -259,6 +374,11 @@ class CatalogTests(unittest.TestCase):
         app.tag_filter["a"] = "A"
         app.catalog.refresh(announce=False)
         self.assertEqual(tree.get_children(), ("JM5",))
+        app.random_button.configure.assert_called_with(state="normal")
+        app.catalog.pick_random()
+        tree.selection_set.assert_called_once_with("JM5")
+        self.assertEqual(app.tag_filter, {"a": "A"})
+        self.assertEqual(location.get(), "Cloud only")
         app.tag_panel.fill.assert_called_with(excluded=0)
         self.assertEqual(app.filters.column_counts(status), {"Ready": 1})
         self.assertEqual(app.tag_counts, {"a": ["A", 1]})
@@ -266,6 +386,9 @@ class CatalogTests(unittest.TestCase):
         query.get.return_value = "JM1"
         app.catalog.refresh(announce=False)
         self.assertFalse(tree.get_children())
+        app.random_button.configure.assert_called_with(state="disabled")
+        app.catalog.pick_random()
+        self.assertEqual(tree.selection_set.call_count, 1)
         self.assertEqual(app.filters.column_counts(location), {"Cloud only": 0, "Local only": 1})
         query.get.return_value = ""
         cloud.verified = False

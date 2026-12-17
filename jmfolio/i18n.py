@@ -118,6 +118,16 @@ ZH = {
     "Choose a view and sort order. Select the same order again to reverse it.": "切换视图或排序方式。再点一次当前排序项可反向排列。",
     "Copy a listing screenshot first, or paste it with {shortcut}.": "先复制作品页截图，也可直接按 {shortcut} 粘贴。",
     "Filter by tags, storage location or status. Saved hidden tags stay visible below the search box.": "按标签、存储位置或状态筛选。已屏蔽的标签始终显示在搜索框下方。",
+    "Pick at random": "随机选一本",
+    "Pick one of the {count} comics in your library at random and show its details.":
+        "从书库中的 {count} 本漫画里随机选一本，显示作品详情。",
+    "Pick one of the {count} matching comics at random and show its details.":
+        "从当前筛选结果的 {count} 本漫画里随机选一本，显示作品详情。",
+    "Show details for the only comic in the results.": "当前只有一本漫画，点击查看作品详情。",
+    "No comics to pick from. Import a comic or adjust your search and filters.":
+        "当前没有可供随机选择的作品。请先导入漫画，或调整搜索和筛选条件。",
+    "Picked “{title}” from {count} comics.": "已从 {count} 本漫画中随机选中《{title}》。",
+    "Selected the only matching comic, “{title}”.": "已选中唯一符合条件的作品《{title}》。",
     "Import files or recognize a screenshot from the clipboard.": "导入文件，或识别剪贴板中的截图。",
     "New details and matching ZIPs are applied automatically. Replaced local ZIPs go to Recently Deleted. Notes and reading progress stay intact.": "发现新版时自动更新资料和匹配的 ZIP。本地旧 ZIP 移到最近删除，保留备注和阅读进度。",
     "The selection changed. Check the comic and try again.": "作品状态已变化，请核对后重试。",
@@ -127,7 +137,8 @@ ZH = {
         "本地内容已移到最近删除，云端删除未完成。请在任务列表中查看。",
     "Check the connection and finish this comic’s other tasks before retrying.":
         "请核对云端连接，等待该作品的其他任务完成后再重试。",
-    "Read from R2 if available. If there is no copy, choose whether to read from JMComic.": "优先从 R2 阅读。云端没有副本时，由你选择是否从 JMComic 阅读。",
+    "Read from R2 when available. Otherwise, use JMComic. If disconnected, confirm the connection first.":
+        "优先从 R2 阅读。没有云端副本时直接从 JMComic 阅读，尚未连接 JM 时需先确认连接。",
     "Edit manually or check for updated details and ZIPs on JM.": "手动编辑，或从 JM 检查并更新作品资料和 ZIP。",
     "Choose what to remove from this device or the cloud.": "选择要从本机或云端删除的内容。",
     "Compare editions and choose which side to keep.": "核对本地和云端版本，选择以哪一端为准。",
@@ -868,9 +879,12 @@ ZH = {
     "Read online": "在线阅读",
     "{title} · reading online": "{title} · 在线阅读",
     "Reading online · not in your library": "在线阅读，未入库",
-    "Opening {key} to read online…": "正在打开 {key}，准备在线阅读…",
+    "Checking R2 for {key}…": "正在检查 {key} 的 R2 云端副本…",
+    "Loading {key} from R2…": "正在从 R2 加载 {key}…",
+    "Loading {key} from JMComic…": "正在从 JMComic 加载 {key}…",
+    "Reading {key} from R2.": "正在从 R2 阅读 {key}。",
+    "Reading {key} from JMComic.": "正在从 JMComic 阅读 {key}。",
     "Could not open {key} to read online": "没能打开 {key}",
-    "Reading {key} online. It is not in your library.": "正在在线阅读 {key}，它没有入库。",
     "Could not read online": "无法在线阅读",
     "JMComic returned an empty page list for {key}. Try again?": "JMComic 返回的 {key} 页面列表为空。要重试吗？",
     "JMComic returned an empty page list. Try again in a moment.": "JMComic 返回的页面列表为空，请稍后再试。",
@@ -1133,7 +1147,6 @@ ZH = {
     "Comments on {key} are loaded from JMComic.": "要从 JMComic 加载 {key} 的评论吗？",
     "Some failed downloads or checks need JMComic. Retry all failed tasks?": "部分下载或核对任务需要连接 JMComic。要重试所有失败的任务吗？",
     "Test the JMComic catalog and, if selected, this comic’s images.": "将测试 JMComic 的目录服务。如果选中了一部漫画，还会测试它的图片能否加载。",
-    "No copy of {key} was found in R2. Read it from JMComic?": "R2 中没有找到 {key} 的文件。要改从 JMComic 在线阅读吗？",
     "About JMFolio…": "关于 JMFolio…",
     "About JMFolio": "关于 JMFolio",
     "JMFolio is an open-source project for technical research and discussion, released under the MIT License.":
@@ -1217,8 +1230,6 @@ ZH = {
         "从 JM 下载这部作品并加入书库。",
     "Choose this comic's ZIP on this computer; it is copied into the library.":
         "在这台电脑上选这部作品的 ZIP，它会被复制进书库。",
-    "Read this comic from JMComic now, without downloading it. Nothing is added to the library.":
-        "不下载，直接从 JM 读这部作品。书库里不增加任何东西。",
     "Go to this comic in your library.":
         "到书库里查看这部作品。",
     "Stop this download. The pages it has fetched are removed.":
