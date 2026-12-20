@@ -61,7 +61,7 @@ class FeedbackTests(unittest.TestCase):
             ("waiting", "Waiting to download"),
             ("cancelling", "Canceling…"),
             ("failed", "Download failed · Retry"),
-            ("cancelled", "Download to library"),
+            ("cancelled", "Download locally"),
         ):
             self.assertEqual(ui.reader_caption(download(state=state), False)[0], label)
         self.assertEqual(ui.reader_caption(download(state="done"), True), ("In library", "success"))

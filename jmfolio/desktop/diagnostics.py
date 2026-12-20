@@ -384,9 +384,11 @@ class SelfTest(Controller):
                 raise RuntimeError("Opening Explore initiated a JM request or restored a login")
             if not app.connect_page.winfo_manager() or app.body.winfo_manager():
                 raise RuntimeError("Explore did not show the connection prompt")
+            if app.random_button.winfo_manager():
+                raise RuntimeError("Explore showed the library's random pick button")
             app.search_mode.set("library")
             app.browser.set_search_mode()
-            if app.connect_page.winfo_manager() or not app.body.winfo_manager():
+            if app.connect_page.winfo_manager() or not app.body.winfo_manager() or not app.random_button.winfo_manager():
                 raise RuntimeError("Returning from Explore did not show the library")
             return "Explore waits for a manual connection"
 
@@ -407,7 +409,12 @@ class SelfTest(Controller):
                         raise RuntimeError(f"The {palette} appearance did not reach the styles")
                     for mode in VIEWS:
                         app.catalog.set_view(mode)
+                        previous = app.catalog.current()
+                        app.random_button.invoke()
                         app.root.update()
+                        picked = app.catalog.current()
+                        if not picked or picked == previous or app.tree.focus() != picked or app.readers:
+                            raise RuntimeError(f"Random pick did not select another comic in {mode}")
                         if app.catalog.list_area().winfo_manager() == "" or (
                             mode != "list" and not app.cards.rows
                         ):
@@ -425,7 +432,7 @@ class SelfTest(Controller):
                 app.root.update()
             if "test" not in app.tag_counts:
                 raise RuntimeError(f"The tags of the library were not counted: {sorted(app.tag_counts)}")
-            return f"{len(theme.PALETTES)} appearances, {len(VIEWS)} views, {len(app.tag_counts)} tags"
+            return f"{len(theme.PALETTES)} appearances, random picks in {len(VIEWS)} views, {len(app.tag_counts)} tags"
 
         def r2_support():
             # Exercise the SDK's packaged service model and the credential cipher without contacting R2.

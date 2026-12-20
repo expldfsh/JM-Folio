@@ -243,7 +243,7 @@ class Cloud:
         self.background(work, done)
 
     def resolve_online(self, key, found, missing, failed, alive):
-        """A confirmed absence lets the caller offer JMComic. A cloud error stays separate."""
+        """Only a confirmed absence or no R2 connection falls back to JMComic automatically."""
         if not alive():
             return
         if not self.identifier:

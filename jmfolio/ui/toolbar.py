@@ -2,7 +2,9 @@
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-from jmfolio.ui import menus
+from PIL import Image, ImageDraw, ImageTk
+
+from jmfolio.ui import menus, theme
 from jmfolio.ui.dialogs import screen_at
 from jmfolio.i18n import tr
 
@@ -11,6 +13,27 @@ def button(parent, title, show):
     control = ttk.Button(parent, text=title + " ▾", width=0, command=lambda: show(control))
     control.menu = tk.Menu(control, tearoff=False)
     control.bind("<Down>", lambda _: control.invoke())
+    return control
+
+
+def random_button(parent, pick):
+    """Draw a five-pip die so the button also works with fonts missing dice symbols."""
+    control = ttk.Button(parent, text=tr("Pick at random"), width=0, compound="left", command=pick)
+
+    def die(role):
+        image = Image.new("RGBA", (64, 64))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((2, 2, 61, 61), radius=12, fill=theme.color(role))
+        for x, y in ((16, 16), (47, 16), (32, 32), (16, 47), (47, 47)):
+            draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(0, 0, 0, 0))
+        return ImageTk.PhotoImage(image.resize((theme.px(16),) * 2, Image.Resampling.LANCZOS), master=control)
+
+    def recolor():
+        control.icons = (die("accent"), die("disabledfg"))
+        control.configure(image=(control.icons[0], "disabled", control.icons[1]))
+
+    recolor()
+    theme.listeners.append(recolor)
     return control
 
 

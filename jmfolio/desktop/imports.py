@@ -510,7 +510,7 @@ class Imports(Controller):
     def import_zip_for(self, key):
         """Import a ZIP as an edition of key, through the Import preview."""
         path = filedialog.askopenfilename(
-            parent=self.app.root, title=tr("Choose the ZIP of {key}", key=key), filetypes=[("ZIP", "*.zip")]
+            parent=self.app.root, title=tr("Choose a ZIP to import into {key}", key=key), filetypes=[("ZIP", "*.zip")]
         )
         if path:
             self.app.preview.add([path], key=key)

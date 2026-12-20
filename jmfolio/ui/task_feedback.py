@@ -69,7 +69,7 @@ def reader_caption(task, ready):
             return (tr("Upload failed · Retry") if task.get("local_saved") else tr("Download failed · Retry")), "error"
     if ready:
         return tr("In library"), "success"
-    return tr("Download to library"), ""
+    return tr("Download locally"), ""
 
 
 class ProgressBar(ttk.Progressbar):

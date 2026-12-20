@@ -67,11 +67,13 @@ Select a book to see its details and cover. Choose an action based on what you w
 
 | Goal | Button | What JMFolio saves |
 | --- | --- | --- |
-| Read now | Read online | Closing the reader clears the temporary pages. Click **Download to library** while reading to keep the whole book. |
+| Read now | Read online | Closing the reader clears the temporary pages. Click **Download locally** while reading to keep the whole book. |
 | Save for later | Add to library | The listing and cover. Return to **My library** to read online or download the book. |
 | Read offline | Download and add | The full ZIP and catalog entry once the download passes verification. |
 
-**Add to library** leaves your [JMComic favorites](#account) unchanged. For an existing entry with no local file, choose **Download to library** or **Import ZIP…**. Cover previews in search results, rankings and favorites stay in memory.
+**Add to library** leaves your [JMComic favorites](#account) unchanged. Cover previews in search results, rankings and favorites stay in memory.
+
+**Already have a library entry but no file?** In the details panel, click **Download locally** to get the comic from JMComic. If the ZIP is already on your computer, click **Import existing ZIP…**, choose the file, then click **Import selected** in the preview. This adds the ZIP as an edition of the selected comic.
 
 **Where is my download?** The bottom of the window confirms when you queue a comic. Select it to see its place in the queue, the pages downloaded and the percentage. While waiting for page one or packing the ZIP, JMFolio shows the current step. You can switch tabs and still see the active download and how many tasks are waiting. In the online reader, the download button shows progress and lets you retry a failed download.
 
@@ -85,7 +87,9 @@ Select a book to see its details and cover. Choose an action based on what you w
 
 Select one book in **My library**. The orange button at the top opens the book, resumes at the saved page or starts **Read online**. If you have several local editions, choose one using its page count and saved position.
 
-Double-click a book or press Enter in any of the three views to open a local ZIP. If you have only a catalog entry or cloud copy, the ZIP is missing or the download is pending, JMFolio asks whether to read online. Review the source and action, or press Esc to cancel. Even when you click **Read online** directly, reading from JMComic while disconnected requires **Connect and read**. Use **Download to library** or **Save to this device** to keep a local copy. The reading button changes when the local download finishes.
+**Read online** checks R2 first. If you haven’t set up R2 or it confirms there’s no copy, JMFolio opens the book directly from JMComic when connected. If disconnected, read the 18+ notice and choose **Connect and read** to continue. The status bar shows which source JMFolio is checking or loading.
+
+Double-clicking a book or pressing Enter looks for a local ZIP first. If it’s missing, JMFolio asks whether to read online. When JMComic is the only option and you’re disconnected, the connection prompt also names the book. Press Esc to cancel. To keep a local copy, use **Download locally** for JMComic or **Save to this device** for R2.
 
 - **Turn or jump to a page.** Type a number in the page box and press Enter. The first and last page buttons, or Home and End, jump to either end. Click the sides of a page in single-page mode or use the wheel and Page Up / Page Down in continuous mode. Books with chapters also have a chapter picker and a page box for the current chapter.
 - **Zoom and resume.** Use Ctrl with plus or minus (Command on Mac). **Fit to window** restores the fit, F11 opens full screen and Esc leaves it. Local editions remember their reading positions individually. JM online reading preloads a few pages. Save that book in the same session to continue from the page you reached.
@@ -118,7 +122,7 @@ Capture the **JMComic listing** with the **JM number, title and author** clearly
 
 1. **Import the listing screenshot.** Copy it and choose **Import → Recognize clipboard screenshot**, or press Ctrl+V in the main window (Command+V on Mac). For a saved PNG, JPEG or WebP, choose **Import → Import files…**, tick the file and click **Import selected**.
 2. **Confirm the JM number.** If prompted, check the number against the listing or enter it manually. When importing a file, you can also double-click the screenshot's row in the preview to correct the number.
-3. **Review the details.** Find the JM number in **My library**. If **Review recognition** appears, open it to check each field. The screenshot adds catalog details only. Choose **Read online** or **Download to library** to read the book. To check the details and existing files online, choose **Update details… → Check for updates on JM**.
+3. **Review the details.** Find the JM number in **My library**. If **Review recognition** appears, open it to check each field. The screenshot adds catalog details only. Choose **Read online** or **Download locally** to read the book. To check the details and existing files online, choose **Update details… → Check for updates on JM**.
 
 ![The sample listing beside the recognized title After Hours, author Mori and page count of six](media/ocr-en.png)
 
@@ -147,6 +151,14 @@ Try importing the [sample ZIP](examples/JM9900000101.zip) before the workbook. O
 <a id="organize"></a>
 
 ## Organize your library and check for updates on JMComic
+
+<a id="random"></a>
+
+**Pick at random.** In **My library**, click **Pick at random** next to **Filter**. The list, cards or large icons scroll to the chosen book and its details appear on the right. Picking works offline. Open the reader when you’re ready by clicking **Read**, **Continue** or **Read online**.
+
+By default, JMFolio picks from your entire library, excluding books with hidden tags. Searches and filters for tags, storage location and status narrow the selection to all matching books, including those outside the current screen. To pick a Chinese-language book stored locally, for example, select the Chinese tag and **Local only** first.
+
+Hover over the button to see how many books are eligible. Click again for a different book if there’s more than one. A single match is selected directly. If the button is disabled, change the search or filters, or import a book.
 
 In **My library**, you can filter the list, cards or large icons directly. **Ready** includes books with a readable local file or a verified cloud copy. For example, select **Filter → Storage location → Cloud only** to see just the books stored in the cloud. Use **Status** to find books that are ready to read, have no file, have a queued or active transfer, or failed to download. Each menu shows the count for each available choice. A selected choice stays visible even if its count drops to zero.
 
@@ -224,7 +236,7 @@ If an older version remembered a passphrase in the system keyring, select the co
 
 1. On device A, select a book with a local ZIP and choose **Upload to cloud**. Look for **Local and cloud** when it finishes. With write access you can also send a batch of imported ZIPs or JM downloads to the device, the cloud or both.
 2. On device B, connect to the same bucket and prefix, then click **Connect / refresh**. Select a **Cloud only** book and choose **Save to this device**. Once checked and saved, it can be read offline. Use **Import existing bucket ZIPs…** to add existing ZIPs in the bucket to its catalog.
-3. To read once, choose **Read online**. An available cloud version opens from a checked temporary ZIP, which is cleared when the reader closes. If the cloud confirms it has no copy, JMFolio asks whether to use JMComic. If disconnected, choose **Connect and read** to proceed. If it cannot check the cloud, you can choose **Retry R2** or **Read from JMComic**.
+3. To read once, choose **Read online**. If there are several cloud editions, select one. JMFolio verifies the temporary ZIP and removes it when the reader closes. When R2 confirms there’s no copy, JMFolio opens the book directly from JMComic if connected. If disconnected, choose **Connect and read** to proceed. If the cloud check fails, choose **Retry R2** or **Read from JMComic**.
 
 ![The storage column showing three books kept locally, in both locations and in the cloud](media/cloud-status-en.png)
 

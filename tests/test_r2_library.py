@@ -426,6 +426,14 @@ class ConnectionFlowTests(unittest.TestCase):
         self.assertFalse(self.cloud.profiles.path(self.identifier).exists())
         self.assertTrue((self.folder / "settings.json").is_file())
 
+    def test_online_reading_without_an_r2_connection_goes_straight_to_jm(self):
+        found, jm, failed = Mock(), Mock(), Mock()
+        self.assertFalse(self.cloud.identifier)
+        self.cloud.resolve_online("JM7", found, jm, failed, lambda: True)
+        jm.assert_called_once_with()
+        found.assert_not_called()
+        failed.assert_not_called()
+
     def test_online_reading_uses_r2_then_confirmed_absence_uses_jm(self):
         found, jm, failed = Mock(), Mock(), Mock()
         store = Mock()

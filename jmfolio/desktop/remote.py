@@ -218,11 +218,14 @@ class CloudActions(Controller):
         app = self.app
         selected = edition or self.choose_cloud_edition(doc)
         if not selected:
+            if reading:
+                app.footer.say(tr("Canceled"), notice=False)
             return
         digest, item = selected
         identity = ("r2:" + app.cloud.identifier + ":" + key, digest)
         if reading and identity in app.readers:
             app.readers[identity].lift()
+            app.footer.say(tr("Reading {key} from R2.", key=key), notice=False)
             return
 
         def work(store, folder, check, progress):
@@ -233,6 +236,7 @@ class CloudActions(Controller):
         def finish(result):
             path, pages = result
             if reading:
+                app.footer.say(tr("Reading {key} from R2.", key=key), notice=False)
                 if identity in app.readers:
                     app.readers[identity].lift()
                     return
@@ -255,9 +259,15 @@ class CloudActions(Controller):
                 )
 
         def failure(error):
-            if reading and not isinstance(error, app.jm_source.Cancelled) and not app.tasks.stopping:
+            if not reading or app.tasks.stopping:
+                return
+            if isinstance(error, app.jm_source.Cancelled):
+                app.footer.say(tr("Canceled"), notice=False)
+            else:
                 self.cloud_read_error(key, error)
 
+        if reading:
+            app.footer.say(tr("Loading {key} from R2…", key=key), notice=False)
         app.tasks.cloud_job(
             key,
             tr("Read from cloud") if reading else tr("Save to this device"),
@@ -448,6 +458,7 @@ class CloudActions(Controller):
 
     def cloud_read_error(self, key, error):
         app = self.app
+        app.footer.say(tr("Could not read from R2"), "failed", notice=False)
         choice = r2_ui.choose_action(
             app.root,
             tr("Could not read from R2"),

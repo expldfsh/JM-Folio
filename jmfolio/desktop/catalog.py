@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import random
 import shutil
 import tempfile
 import zipfile
@@ -107,6 +108,40 @@ class CatalogActions(Controller):
         """The selected library comics; JM search results are not among them."""
         return [item for item in self.app.tree.selection() if not item.startswith("jm:")]
 
+    def random_hint(self):
+        app = self.app
+        count = len(app.sort_data)
+        if not count:
+            return ""
+        if count == 1:
+            return tr("Show details for the only comic in the results.")
+        if app.query.get().strip() or app.filters.filter_count() or app.hidden_tags:
+            return tr("Pick one of the {count} matching comics at random and show its details.", count=f"{count:,}")
+        return tr("Pick one of the {count} comics in your library at random and show its details.", count=f"{count:,}")
+
+    def pick_random(self):
+        """Pick from the filtered rows shared by all three views, including rows off screen."""
+        app = self.app
+        if app.closing or app.browser.online_tab():
+            return
+        rows = app.tree.get_children()
+        if not rows:
+            return
+        current = self.current()
+        choices = [row for row in rows if row != current] if current and len(rows) > 1 else rows
+        key = random.choice(choices)
+        # The normal selection event fills the details panel without opening a reader.
+        app.tree.selection_set(key)
+        app.tree.focus(key)
+        app.cards.anchor = key
+        app.tree.see(key)
+        title = app.tree.set(key, "Title") or key
+        app.footer.say(
+            tr("Picked “{title}” from {count} comics.", title=title, count=f"{len(rows):,}")
+            if len(rows) > 1 else tr("Selected the only matching comic, “{title}”.", title=title),
+            notice=False,
+        )
+
     def refresh(self, *_, announce=True, notice=True):
         app = self.app
         if app.browser.online_tab():
@@ -174,6 +209,7 @@ class CatalogActions(Controller):
         app.list_boxes.fill()
         self.sort_catalog()
         shown = len(app.tree.get_children())
+        app.random_button.configure(state="normal" if shown else "disabled")
         # A list that leaves comics out says how many of the library's it shows.
         if announce:
             app.footer.say(

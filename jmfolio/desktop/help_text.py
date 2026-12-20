@@ -7,6 +7,12 @@ from jmfolio.i18n import tr
 from jmfolio.ui import dialogs
 
 
+def online_read_hint():
+    return tr(
+        "Read from R2 when available. Otherwise, use JMComic. If disconnected, confirm the connection first."
+    )
+
+
 # Hints: resting the pointer on a button says what it does; while it is gray it also says why, and a click on it
 # says so in a dialog (see dialogs.Hint).
 def button_help(text):
@@ -29,16 +35,19 @@ def button_help(text):
         tr("Move to Recently Deleted"): tr(
             "Take this out of the library. It can be put back from Library → Recently Deleted."
         ),
-        tr("Download to library"): tr("Download this comic from JMComic and keep it in the library."),
+        tr("Download locally"): tr(
+            "Download this comic from JMComic to your local library. If you have write access to R2, "
+            "you can also choose cloud storage."
+        ),
         tr("Download and add"): tr("Download this comic from JMComic and add it to the library."),
         tr("Add to library"): tr(
             "Keep this comic in your library without downloading it: its details and cover are saved. "
             "Read it online from the library, or download it later."
         ),
-        tr("Import ZIP…"): tr("Choose this comic's ZIP on this computer; it is copied into the library."),
-        tr("Read online"): tr(
-            "Read this comic from JMComic now, without downloading it. Nothing is added to the library."
+        tr("Import existing ZIP…"): tr(
+            "Choose a ZIP on this computer. In the preview, click “Import selected” to add it as an edition of this comic."
         ),
+        tr("Read online"): online_read_hint(),
         tr("Read"): tr("Open the reader on this comic."),
         tr("Comments"): tr(
             "Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any."

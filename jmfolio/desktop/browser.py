@@ -146,9 +146,11 @@ class Browser(Controller):
         if online:
             app.tag_panel.close()
             app.filter_button.pack_forget()
+            app.random_button.pack_forget()
             app.multi_button.pack_forget()
         else:
             app.filter_button.pack(side="left", padx=(8, 0))
+            app.random_button.pack(side="left", padx=(8, 0))
             app.multi_button.pack(side="right", padx=(12, 0), before=app.display_button)
         self.show_checkboxes()
         app.filters.show_tag_row()
