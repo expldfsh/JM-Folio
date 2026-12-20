@@ -67,11 +67,13 @@ Select a book to see its details and cover. Choose an action based on what you w
 
 | Goal | Button | What JMFolio saves |
 | --- | --- | --- |
-| Read now | Read online | Closing the reader clears the temporary pages. Click **Download to library** while reading to keep the whole book. |
+| Read now | Read online | Closing the reader clears the temporary pages. Click **Download locally** while reading to keep the whole book. |
 | Save for later | Add to library | The listing and cover. Return to **My library** to read online or download the book. |
 | Read offline | Download and add | The full ZIP and catalog entry once the download passes verification. |
 
-**Add to library** leaves your [JMComic favorites](#account) unchanged. For an existing entry with no local file, choose **Download to library** or **Import ZIP…**. Cover previews in search results, rankings and favorites stay in memory.
+**Add to library** leaves your [JMComic favorites](#account) unchanged. Cover previews in search results, rankings and favorites stay in memory.
+
+**Already have a library entry but no file?** In the details panel, click **Download locally** to get the comic from JMComic. If the ZIP is already on your computer, click **Import existing ZIP…**, choose the file, then click **Import selected** in the preview. This adds the ZIP as an edition of the selected comic.
 
 **Where is my download?** The bottom of the window confirms when you queue a comic. Select it to see its place in the queue, the pages downloaded and the percentage. While waiting for page one or packing the ZIP, JMFolio shows the current step. You can switch tabs and still see the active download and how many tasks are waiting. In the online reader, the download button shows progress and lets you retry a failed download.
 
@@ -87,7 +89,7 @@ Select one book in **My library**. The orange button at the top opens the book, 
 
 **Read online** checks R2 first. If you haven’t set up R2 or it confirms there’s no copy, JMFolio opens the book directly from JMComic when connected. If disconnected, read the 18+ notice and choose **Connect and read** to continue. The status bar shows which source JMFolio is checking or loading.
 
-Double-clicking a book or pressing Enter looks for a local ZIP first. If it’s missing, JMFolio asks whether to read online. When JMComic is the only option and you’re disconnected, the connection prompt also names the book. Press Esc to cancel. Use **Download to library** or **Save to this device** to keep a local copy.
+Double-clicking a book or pressing Enter looks for a local ZIP first. If it’s missing, JMFolio asks whether to read online. When JMComic is the only option and you’re disconnected, the connection prompt also names the book. Press Esc to cancel. To keep a local copy, use **Download locally** for JMComic or **Save to this device** for R2.
 
 - **Turn or jump to a page.** Type a number in the page box and press Enter. The first and last page buttons, or Home and End, jump to either end. Click the sides of a page in single-page mode or use the wheel and Page Up / Page Down in continuous mode. Books with chapters also have a chapter picker and a page box for the current chapter.
 - **Zoom and resume.** Use Ctrl with plus or minus (Command on Mac). **Fit to window** restores the fit, F11 opens full screen and Esc leaves it. Local editions remember their reading positions individually. JM online reading preloads a few pages. Save that book in the same session to continue from the page you reached.
@@ -120,7 +122,7 @@ Capture the **JMComic listing** with the **JM number, title and author** clearly
 
 1. **Import the listing screenshot.** Copy it and choose **Import → Recognize clipboard screenshot**, or press Ctrl+V in the main window (Command+V on Mac). For a saved PNG, JPEG or WebP, choose **Import → Import files…**, tick the file and click **Import selected**.
 2. **Confirm the JM number.** If prompted, check the number against the listing or enter it manually. When importing a file, you can also double-click the screenshot's row in the preview to correct the number.
-3. **Review the details.** Find the JM number in **My library**. If **Review recognition** appears, open it to check each field. The screenshot adds catalog details only. Choose **Read online** or **Download to library** to read the book. To check the details and existing files online, choose **Update details… → Check for updates on JM**.
+3. **Review the details.** Find the JM number in **My library**. If **Review recognition** appears, open it to check each field. The screenshot adds catalog details only. Choose **Read online** or **Download locally** to read the book. To check the details and existing files online, choose **Update details… → Check for updates on JM**.
 
 ![The sample listing beside the recognized title After Hours, author Mori and page count of six](media/ocr-en.png)
 

@@ -114,8 +114,8 @@ class LibraryPanel(ttk.Frame):
         self.gap = theme.px(3)
         self.buttons = {}
         labels = {
-            "read": tr("Read"), "download": tr("Download to library"), "save": tr("Save to this device"),
-            "import": tr("Import ZIP…"), "upload": tr("Upload to cloud"), "compare": tr("Resolve editions…"),
+            "read": tr("Read"), "download": tr("Download locally"), "save": tr("Save to this device"),
+            "import": tr("Import existing ZIP…"), "upload": tr("Upload to cloud"), "compare": tr("Resolve editions…"),
             "comments": tr("Comments"), "update": tr("Update details…"), "manage": tr("Manage files…"),
             "delete": tr("Delete…"), "review": "",
         }

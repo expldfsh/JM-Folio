@@ -322,7 +322,7 @@ class SelectionActions(Controller):
         elif app.catalog.in_library(key):
             choices = [(tr("Show in library"), lambda: app.catalog.go_to_library(key))]
             if not app.catalog.readable().get(key):
-                choices += self.download_choices_for(key, tr("Download to library"))
+                choices += self.download_choices_for(key, tr("Download locally"))
         else:
             choices = self.download_choices_for(key, tr("Download and add"))
             choices.append((tr("Add to library"), lambda: self.add_to_library(number)))

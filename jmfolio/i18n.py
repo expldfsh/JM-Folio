@@ -936,9 +936,9 @@ ZH = {
     "Adding {key} to the library…": "正在把 {key} 添加到书库…",
     "Added {key} to the library without downloading it": "已把 {key} 添加到书库（未下载）",
     "Could not add {key} to the library: {reason}": "未能把 {key} 添加到书库：{reason}",
-    "Download to library": "下载到书库",
-    "Import ZIP…": "导入 ZIP…",
-    "Choose the ZIP of {key}": "选择 {key} 的 ZIP",
+    "Download locally": "下载到本地书库",
+    "Import existing ZIP…": "导入现有 ZIP…",
+    "Choose a ZIP to import into {key}": "选择要导入到 {key} 的 ZIP 文件",
     "Try again": "重试",
     "Cancel this download": "取消下载",
     "Loading details…": "正在读取详情…",
@@ -1224,12 +1224,13 @@ ZH = {
         "把选中的作品移出书库。之后可以在「书库 → 最近删除」里还原。",
     "Go through what was recognized from the screenshot where it differs from the saved details.":
         "逐项核对截图识别结果和已保存信息不一致的地方。",
-    "Download this comic from JMComic and keep it in the library.":
-        "从 JM 下载这部作品，保存在书库里。",
+    "Download this comic from JMComic to your local library. If you have write access to R2, "
+    "you can also choose cloud storage.":
+        "从 JMComic 下载这部作品到本地书库。若有 R2 写入权限，也可以选择保存到云端。",
     "Download this comic from JMComic and add it to the library.":
         "从 JM 下载这部作品并加入书库。",
-    "Choose this comic's ZIP on this computer; it is copied into the library.":
-        "在这台电脑上选这部作品的 ZIP，它会被复制进书库。",
+    "Choose a ZIP on this computer. In the preview, click “Import selected” to add it as an edition of this comic.":
+        "选择电脑上已有的 ZIP 文件。在预览中点「导入所选」，将它添加为当前作品的一个版本。",
     "Go to this comic in your library.":
         "到书库里查看这部作品。",
     "Stop this download. The pages it has fetched are removed.":

@@ -99,7 +99,7 @@ The right side of the tab bar shows your JM connection status on every tab. Once
 
 **Select a search result to see these options on the right.**
 
-- **Read online** opens the reader right away. You can still click **Download to library** while reading.
+- **Read online** opens the reader right away. You can still click **Download locally** while reading.
 - **Add to library** saves just the listing and cover. Open **My library** later to read it online or download it.
 - **Download and add** saves the entire book for offline reading. Keep browsing and click the progress area at the bottom to check the queue.
 
