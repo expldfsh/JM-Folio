@@ -188,6 +188,7 @@ class JMSession(Controller):
         for comments in app.comment_windows.values():
             comments.close()
         app.comment_windows.clear()
+        app.connection.clear()
         app.connection.update(catalog="", pages="", time="")
         app.account.use_jm_session(app.jm_source.Source())
         app.browser.show_connection()

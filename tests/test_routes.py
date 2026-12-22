@@ -123,6 +123,21 @@ class ClientTests(unittest.TestCase):
         directory.req_api_domain_server.assert_called_once_with(HOSTS[0])
         probe.assert_not_called()
 
+    def test_disconnect_during_a_request_prevents_the_next_retry(self):
+        source = jm.Source()
+        source.routes.activate(HOSTS[0])
+        source.routes.stopped = stopped = threading.Event()
+        client = source.fresh().client()
+
+        def stop(*args, **kwargs):
+            stopped.set()
+            raise OSError("offline")
+
+        with patch.object(client.postman, "get", side_effect=stop) as get:
+            with self.assertRaises(jm.Cancelled):
+                client.get("/setting")
+        get.assert_called_once()
+
     def test_service_failover_tracks_actual_host_and_keeps_original_image_choice(self):
         source = jm.Source()
         source.routes.order = HOSTS

@@ -427,6 +427,10 @@ class _ApiClient(jmcomic.JmApiClient if jmcomic else object):
         pass
 
     def _pick_domain(self, candidates, use_image_domains=False):
+        # The component calls this again before each retry. Do not start another
+        # request for a disconnected session, even if a previous attempt just ended.
+        if self.routes and self.routes.stopped is not None and self.routes.stopped.is_set():
+            raise Cancelled()
         current = self.routes.image if self.routes and use_image_domains else ""
         if current and current in candidates:
             # Keep a working CDN across login changes and chapter clients. The component
@@ -897,6 +901,7 @@ class Source:
             raise Cancelled()
         if not chosen:
             raise Unreachable("No service route answered")
+        self.routes.stopped = stopped
         result, reply = chosen
         data = reply.model_data
         self._guest_cookies = dict(reply.resp.cookies)

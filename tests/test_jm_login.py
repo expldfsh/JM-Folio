@@ -337,6 +337,34 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.ui.jm_pool.submit.assert_called_once()
         self.assertFalse(self.ui.session.connected)
 
+    def test_late_route_check_cannot_overwrite_a_reconnected_session(self):
+        ui = self.ui
+        ui.session.connected = True
+        ui.online_opening, ui.online_volumes = set(), set()
+        ui.tasks.rows = {}
+        ui.comment_windows = {}
+        ui.connection = {"key": "JM123", "image_ok": True}
+        ui.component_update = {"pending": None}
+        old = self.future
+        old.set_running_or_notify_cancel()
+        ui.route_panel.start_test(True)
+        finish = ui.root.after.call_args.args[1]
+        ui.session.disconnect()
+        self.assertNotIn("key", ui.connection)
+        ui.jm_pool.submit.return_value = self.future = Future()
+        self.account.side_effect = None
+        self.run_connection()
+        ui.root.after.call_args.args[1]()
+        self.assertEqual(ui.jm_futures, {old})
+        self.assertTrue(ui.session.connected)
+        ui.connection["catalog"] = "new session"
+        old.set_result({"catalog": 100, "pages": True})
+        finish()
+        self.assertEqual(ui.connection["catalog"], "new session")
+        self.assertFalse(ui.connection["pages"])
+        self.assertTrue(ui.session.connected)
+        self.assertFalse(ui.jm_futures)
+
     def test_failed_probe_stays_offline_and_manual_retry_resumes_once(self):
         resume = Mock()
         self.connect.side_effect = jm_source.Unreachable()

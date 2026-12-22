@@ -43,6 +43,7 @@ class Routes:
     def __init__(self):
         self.results = ()
         self.order = ()
+        self.stopped = None
         self.service = ""
         self.image = ""
         self.image_ms = None
