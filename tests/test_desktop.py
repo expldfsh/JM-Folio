@@ -11,10 +11,26 @@ from unittest.mock import Mock, patch
 
 from jmfolio import app_paths, i18n
 from jmfolio.desktop import bootstrap
+from jmfolio.desktop.viewer import bind_reader_keys
 from jmfolio.desktop.app import Application, activate
 from jmfolio.ui import theme
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReaderKeyTests(unittest.TestCase):
+    def test_arrows_move_one_page_and_leave_both_page_fields_and_chapter_picker_alone(self):
+        keys, calls = {}, []
+        window = SimpleNamespace(bind=keys.__setitem__)
+        inputs = [object(), object(), object()]
+        bind_reader_keys(window, inputs, calls.append, Mock(), Mock(), lambda d: calls.append(10 * d))
+        for field in inputs:
+            for callback in keys.values():
+                self.assertIsNone(callback(SimpleNamespace(widget=field)))
+        self.assertEqual(calls, [])
+        for key in ("<Left>", "<Up>", "<Down>", "<Down>", "<Right>", "<Prior>", "<Next>"):
+            keys[key](SimpleNamespace(widget=window))
+        self.assertEqual(calls, [-1, -1, 1, 1, 1, -10, 10])
 
 
 class StartupTests(unittest.TestCase):

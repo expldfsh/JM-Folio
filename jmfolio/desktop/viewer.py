@@ -18,6 +18,21 @@ from jmfolio.ui import dialogs, task_feedback, theme
 from jmfolio.ui.continuous_reader import ContinuousReader
 
 
+def bind_reader_keys(window, inputs, turn, first, last, screen):
+    """Arrows move by comic page in both modes. Leave navigation within an input to Tk."""
+    def bind(key, action):
+        window.bind(key, lambda event: None if event.widget in inputs else action())
+
+    for key in ("<Left>", "<Up>"):
+        bind(key, lambda: turn(-1))
+    for key in ("<Right>", "<Down>"):
+        bind(key, lambda: turn(1))
+    bind("<Home>", first)
+    bind("<End>", last)
+    bind("<Prior>", lambda: screen(-1))
+    bind("<Next>", lambda: screen(1))
+
+
 class ReaderWindow(Controller):
     def open_reader(self, volume):
         """Open the reading window on volume, a LibraryVolume or an OnlineVolume."""
@@ -617,7 +632,7 @@ class ReaderWindow(Controller):
                 "<FocusIn>", lambda _: chapter_entry.after_idle(lambda: chapter_entry.selection_range(0, "end"))
             )
             chapter_entry.bind("<FocusOut>", lambda _: update_controls())
-            page_boxes.append(chapter_entry)
+            page_boxes.extend((chapter_entry, chapter_box))
             fill_chapters()
         ttk.Label(tools_bar, style="Reader.TLabel", text=tr("Zoom")).pack(side="left", padx=(0, 8))
         smaller = ttk.Button(tools_bar, style="Reader.TButton", text="−", width=3, command=lambda: zoom_step(-1))
@@ -728,26 +743,12 @@ class ReaderWindow(Controller):
         viewport.bind("<ButtonPress-1>", start_pan)
         viewport.bind("<B1-Motion>", pan)
 
-        def reader_key(action):
-            # Keys typed into a page box edit the number instead of turning pages.
-            return lambda event: None if event.widget in page_boxes else action()
+        def screen(direction):
+            if continuous.enabled:
+                return scroll_strip(direction * max(1, viewport.winfo_height() - 48))
+            return turn(direction)
 
-        win.bind("<Right>", reader_key(lambda: turn(1)))
-        win.bind("<Left>", reader_key(lambda: turn(-1)))
-        win.bind("<Home>", reader_key(lambda: show(0)))
-        win.bind("<End>", reader_key(finish_book))
-        win.bind(
-            "<Prior>",
-            reader_key(
-                lambda: scroll_strip(-max(1, viewport.winfo_height() - 48)) if continuous.enabled else turn(-1)
-            ),
-        )
-        win.bind(
-            "<Next>",
-            reader_key(
-                lambda: scroll_strip(max(1, viewport.winfo_height() - 48)) if continuous.enabled else turn(1)
-            ),
-        )
+        bind_reader_keys(win, page_boxes, turn, lambda: show(0), finish_book, screen)
         win.bind("<Escape>", lambda _: toggle_fullscreen() if fullscreen else close())
         win.protocol("WM_DELETE_WINDOW", close)
         viewport.bind("<Configure>", resized)

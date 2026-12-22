@@ -1309,10 +1309,8 @@ ZH = {
         "保存修改并关闭这个窗口。",
     "Go to the first page.":
         "到第一页。",
-    "Go back one page.":
-        "上一页。",
-    "Go on one page.":
-        "下一页。",
+    "Previous page (↑ or ←).": "上一页（↑ 或 ←）。",
+    "Next page (↓ or →).": "下一页（↓ 或 →）。",
     "Go to the last page.":
         "到最后一页。",
     "This is the first page.":
