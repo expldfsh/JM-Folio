@@ -126,7 +126,7 @@ class JMSession(Controller):
                 app.account.update_login_button()
                 app.browser.show_connection()
                 app.footer.say(tr("Could not connect to JMComic"), "failed", notice=False)
-                if not app.browser.online_tab():
+                if not app.browser.online_tab() and app.route_panel.window is None:
                     messagebox.showwarning(tr("Could not connect to JMComic"), self.error, parent=app.root)
                 return
             if saved and read_session(app.library) != saved:
@@ -176,6 +176,7 @@ class JMSession(Controller):
             app.task_list.show()
             return
         self.stopped.set()
+        app.route_panel.check = None
         self.remember_route()
         self.connected = False
         self.results = ()

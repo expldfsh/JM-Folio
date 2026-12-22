@@ -49,6 +49,7 @@ from jmfolio.desktop.queue import Tasks
 from jmfolio.desktop.reading import Reading
 from jmfolio.desktop.remote import CloudActions
 from jmfolio.desktop.review import Review
+from jmfolio.desktop.route_panel import RoutePanel
 from jmfolio.desktop.selection import SelectionActions
 from jmfolio.desktop.session import JMSession
 from jmfolio.desktop.startup import (
@@ -86,6 +87,7 @@ class Application:
         self.review = Review(self)
         self.files = Files(self)
         self.session = JMSession(self)
+        self.route_panel = RoutePanel(self)
         self.progress = Progress(self)
         self.reading = Reading(self)
         self.remote = CloudActions(self)

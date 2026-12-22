@@ -146,9 +146,11 @@ def build_search(app: Application):
     app.jm_controls.pack(side="right", anchor="e")
     app.jm_status_font = tkfont.nametofont("TkDefaultFont").copy()
     app.jm_status_font.configure(weight="bold")
-    app.jm_status = ttk.Label(app.jm_controls, font=app.jm_status_font)
+    app.jm_status = ttk.Label(app.jm_controls, font=app.jm_status_font, cursor="hand2", takefocus=True)
     app.jm_status.pack(side="left")
-    hint(app.jm_status, app.browser.connection_hint)
+    for key in ("<Button-1>", "<Return>", "<space>"):
+        app.jm_status.bind(key, lambda _: app.route_panel.show())
+    hint(app.jm_status, lambda: app.browser.connection_hint() + "\n" + tr("Click to view JM connection and routes."))
     app.disconnect_button = ttk.Button(
         app.jm_controls, text=tr("Disconnect from JMComic"), command=app.session.disconnect
     )
@@ -262,6 +264,7 @@ def build_search(app: Application):
         text=tr("Connect to search JMComic, read online or access your favorites. Local comics are always available."),
         justify="center",
     ).pack()
+    app.route_panel.build_selector(panel)
     app.connect_button = ttk.Button(panel, style="Read.TButton", command=app.session.connect)
     app.connect_button.pack(pady=theme.px(16))
     WrapLabel(

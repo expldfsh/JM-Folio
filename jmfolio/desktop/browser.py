@@ -87,8 +87,14 @@ class Browser(Controller):
     def show_connection(self):
         """Keep JM status visible on every tab. Only online tabs replace the results with a prompt."""
         app = self.app
+        app.route_panel.refresh()
         if app.session.connected:
             label, role = tr("JM connected"), "success"
+            route = tr("Automatic routing")
+            if app.session.applied:
+                route = (tr("Preferred route") if app.session.applied == app.JM.routes.service
+                         else tr("Backup route"))
+            label += " · " + route
             app.disconnect_button.pack(side="right", padx=(theme.px(10), 0))
         else:
             app.disconnect_button.pack_forget()

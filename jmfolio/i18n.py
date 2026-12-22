@@ -1095,7 +1095,44 @@ ZH = {
     "Canceled": "已取消",
     "JM features need the jmcomic package, which could not be loaded: {reason}": "JM 功能需要 jmcomic 组件，但它没能加载：{reason}",
     "Test connection…": "测试连接…",
-    "Test JMComic connection…": "测试 JM 连接…",
+    "JM connection and routes…": "JM 连接与线路设置…",
+    "JM connection and routes": "JM 连接与线路设置",
+    "Service route": "服务线路",
+    "Route settings…": "线路设置…",
+    "Route {number}": "线路 {number}",
+    "Automatic (recommended)": "自动选择（推荐）",
+    "Automatic routing": "自动选线",
+    "Preferred route": "优先线路",
+    "Backup route": "备用线路",
+    "Click to view JM connection and routes.": "点击查看 JM 连接状态和线路设置。",
+    "View response times, check the connection or choose a preferred route.":
+        "查看各条线路的响应时间、检测连接，或选择优先使用的线路。",
+    "Automatic uses a working route on this network. If a preferred route fails, another is tried.":
+        "自动选择当前网络可用的线路。指定的优先线路无法连接时，会自动尝试其他线路。",
+    "Prefer selected route": "优先使用所选线路",
+    "Use automatic selection": "恢复自动选择",
+    "Try this route first on the next connection. Other routes remain available.":
+        "下次连接时先尝试这条线路，如果连接失败会自动尝试其他线路。",
+    "Remove the preference and let JMFolio choose a working route.": "取消优先线路，让 JMFolio 自动选择可用线路。",
+    "{state} · Next connection: {route}": "{state}　·　下次连接：{route}",
+    "Route use": "使用情况",
+    "Response time": "响应时间",
+    "Selected server: {host}": "所选线路的域名：{host}",
+    "Select a route to see its server.": "选中一条线路可查看域名，也可设为优先线路。",
+    "In use": "正在使用",
+    "In use · Preferred": "正在使用 · 优先",
+    "Preferred": "优先使用",
+    "Timed out": "连接超时",
+    "Slow": "响应较慢",
+    "Available": "可用",
+    "{ms} ms": "{ms} 毫秒",
+    "{host} · {time}": "{host} · {time}",
+    "Image loading failed. Select a comic and test again.": "图片加载失败，请选中作品后重新检测。",
+    "The choice applies next time you connect. Testing also checks the first image of {key}.":
+        "线路设置在下次连接时生效。检测时也会尝试加载 {key} 的第一页。",
+    "The choice applies next time you connect. Select a comic before opening this window to test images.":
+        "线路设置在下次连接时生效。要检测图片，请先选中一部作品再打开此窗口。",
+    "Check routes again": "重新检测线路",
     "JM disconnected": "JM 未连接",
     "JM connected": "JM 已连接",
     "Connecting to JM…": "JM 连接中…",
@@ -1155,8 +1192,6 @@ ZH = {
         "软件按现状提供，不附带任何明示或暗示的担保。完整许可及免责条款请参阅 {file} 文件。",
     "Connecting to JMComic…": "正在连接 JMComic…",
     "Could not connect to JMComic": "无法连接至 JMComic",
-    "Test connection": "测试连接",
-    "Test this comic's connection": "测试本书连接",
     "Catalog service": "目录服务",
     "Comic images": "漫画图片",
     "Not tested": "未测试",
@@ -1198,8 +1233,6 @@ ZH = {
         "把 ZIP、Excel 目录或作品页截图加入书库。原件留在原处。",
     "Log in for account-only comics. You can keep your login in this library.":
         "登录后可查看仅账号可见的作品。可在当前书库保持登录。",
-    "Check whether JMComic's catalog and its pictures can be reached from this computer.":
-        "测试这台电脑能不能连上 JM 的目录和图片。",
     "Check whether JMComic can be reached from this computer.":
         "测试这台电脑能不能连上 JM。",
     "Your own comics. Typing in the box filters them, and nothing goes online.":
@@ -1345,10 +1378,6 @@ ZH = {
         "这部作品已经在书库里了。",
     "Send the account name and the password to JMComic.":
         "把账号和密码发给 JM 验证。",
-    "Run the test now.":
-        "现在开始测试。",
-    "Run the test now, with this comic's pictures.":
-        "现在开始测试，用这部作品的图片。",
     "Close JMFolio, install the version that was downloaded and open it again.":
         "关闭 JMFolio，安装已下载的新版本，再重新打开。",
     "No newer version has been downloaded yet.":

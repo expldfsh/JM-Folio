@@ -1,10 +1,13 @@
 """Offline routing, guest isolation and independent media failover."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import threading
 import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
+from jmfolio.desktop.route_panel import check_services
 from jmfolio.jm import jm_source as jm
 from jmfolio.jm.routes import MAX_ROUTES, Routes, service_hosts
 
@@ -59,6 +62,40 @@ class RouteTests(unittest.TestCase):
         probe.reset_mock()
         routes.check(HOSTS, probe, full=True, stopped=stopped)
         probe.assert_not_called()
+
+
+class DiagnosticTests(unittest.TestCase):
+    def test_image_test_stays_inside_library_even_on_failure(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "library" / "temporary"
+            folder.mkdir(parents=True)
+            source = Mock()
+
+            def fail(number, target):
+                self.assertEqual(number, "123")
+                self.assertEqual(target.parent, folder)
+                (target / "partial.png").write_bytes(b"partial")
+                raise OSError("interrupted")
+
+            source.test_images.side_effect = fail
+            result = check_services(source, "JM123", folder, threading.Event(), retest=True)
+            self.assertIsInstance(result["pages error"], OSError)
+            self.assertFalse(list(folder.iterdir()))
+            source.test_routes.assert_called_once()
+            source.test_catalog.assert_called_once()
+            self.assertNotIn("catalog error", result)
+
+    def test_no_selection_skips_files_and_disconnect_stops_later_requests(self):
+        stopped = threading.Event()
+        source = Mock()
+        check_services(source, None, None, stopped, retest=False)
+        source.test_images.assert_not_called()
+        source.test_routes.assert_not_called()
+        source.test_catalog.assert_called_once()
+        source.test_routes.side_effect = lambda event: event.set()
+        self.assertEqual(check_services(source, "JM123", None, stopped, retest=True), {})
+        source.test_images.assert_not_called()
+        source.test_catalog.assert_called_once()
 
 
 class ClientTests(unittest.TestCase):

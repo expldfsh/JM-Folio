@@ -110,9 +110,9 @@ class MainWindow(Controller):
                     ),
                 ),
                 (
-                    tr("Test JMComic connection…"),
+                    tr("JM connection and routes…"),
                     self.app.account.test_connection,
-                    tr("Check whether JMComic's catalog and its pictures can be reached from this computer."),
+                    tr("View response times, check the connection or choose a preferred route."),
                 ),
             ],
         )

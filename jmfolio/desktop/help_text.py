@@ -18,9 +18,6 @@ def online_read_hint():
 def button_help(text):
     """What a button does, by what it says: for the buttons whose text alone tells them apart."""
     return {
-        tr("Test JMComic connection…"): tr(
-            "Check whether JMComic's catalog and its pictures can be reached from this computer."
-        ),
         tr("Search JMComic"): tr(
             "Search JMComic for what is in the box. A whole JM number looks up that one comic."
         ),
@@ -120,8 +117,6 @@ def button_help(text):
         tr("Downloading…"): tr("This comic is being downloaded into your library."),
         tr("In library"): tr("This comic is in your library now."),
         tr("Log in"): tr("Send the account name and the password to JMComic."),
-        tr("Test connection"): tr("Run the test now."),
-        tr("Test this comic's connection"): tr("Run the test now, with this comic's pictures."),
         tr("Restart and update"): tr("Close JMFolio, install the version that was downloaded and open it again."),
         tr("Check again"): tr("Look for a newer version now."),
         tr("Releases page"): tr("Open JMFolio's download page in the browser."),

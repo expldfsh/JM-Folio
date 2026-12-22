@@ -386,11 +386,18 @@ class SelfTest(Controller):
                 raise RuntimeError("Explore did not show the connection prompt")
             if app.random_button.winfo_manager():
                 raise RuntimeError("Explore showed the library's random pick button")
+            app.route_panel.settings.invoke()
+            try:
+                if (app.session.connecting or app.jm_futures or app.session.results
+                        or not app.route_panel.table.get_children()):
+                    raise RuntimeError("Route settings should show component routes without testing them")
+            finally:
+                app.route_panel.close()
             app.search_mode.set("library")
             app.browser.set_search_mode()
             if app.connect_page.winfo_manager() or not app.body.winfo_manager() or not app.random_button.winfo_manager():
                 raise RuntimeError("Returning from Explore did not show the library")
-            return "Explore waits for a manual connection"
+            return "Explore and route settings wait for a manual connection"
 
         def appearances_and_views():
             """Both appearances and the three views draw, and the tags of the imported comic are counted. The

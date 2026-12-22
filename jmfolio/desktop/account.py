@@ -1,10 +1,6 @@
 """JM authentication, persisted sessions and connectivity."""
 
-import datetime
-import shutil
-import tempfile
 import tkinter as tk
-from pathlib import Path
 from tkinter import messagebox, ttk
 
 from jmfolio.desktop.controller import Controller
@@ -292,95 +288,7 @@ class Account(Controller):
         return guest, tr("Your JM login expired. Log in again.")
 
     def test_connection(self):
-        """Test the catalog service, and with one comic selected the pages of that comic, separately."""
-        app = self.app
-        selection = app.tree.selection()
-        key = app.catalog.current() or (
-            "JM" + selection[0][3:] if len(selection) == 1 and selection[0].startswith("jm:") else None
-        )
-        window = dialogs.Window(app.root)
-        window.title(tr("Test connection"))
-        window.resizable(False, False)
-        window.transient(app.root)
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
-        catalog = tk.StringVar(master=window, value=app.connection["catalog"] or tr("Not tested"))
-        pages = tk.StringVar(master=window, value=app.connection["pages"] or tr("Not tested"))
-        when = tk.StringVar(
-            master=window,
-            value=tr("Last test: {time}", time=app.connection["time"]) if app.connection["time"] else "",
-        )
-        for row, (label, value) in enumerate(((tr("Catalog service"), catalog), (tr("Comic images"), pages))):
-            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="nw", pady=4, padx=(0, 12))
-            WrapLabel(frame, 320, textvariable=value, justify="left").grid(row=row, column=1, sticky="w", pady=4)
-        ttk.Label(frame, textvariable=when).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
-
-        def run():
-            if not app.session.connected:
-                app.session.request(
-                    tr("Connect and test"), tr("Test the JMComic catalog and, if selected, this comic’s images."),
-                    lambda: run() if window.winfo_exists() else None,
-                )
-                return
-            button.configure(state="disabled")
-            catalog.set(tr("Testing…"))
-            pages.set(tr("Testing…") if key else tr("Not tested · select one comic to test its images"))
-            folder = Path(tempfile.mkdtemp(prefix="jm-test-", dir=app.temp_dir))
-            session = app.JM
-
-            def work():
-                out = {}
-                try:
-                    out["catalog"] = session.test_catalog()
-                except Exception as error:
-                    out["catalog error"] = error
-                if key and session is app.JM:
-                    try:
-                        out["pages"] = session.test_images(key[2:], folder)
-                    except Exception as error:
-                        out["pages error"] = error
-                return out
-
-            future = app.session.jm_call(work)
-
-            def finish():
-                if not future.done():
-                    app.root.after(150, finish)
-                    return
-                shutil.rmtree(folder, ignore_errors=True)
-                app.jm_futures.discard(future)
-                if session is not app.JM:
-                    if window.winfo_exists():
-                        window.destroy()
-                    return
-                out = future.result()
-                app.connection["catalog"] = (
-                    tr("The catalog is reachable")
-                    if "catalog" in out
-                    else app.session.jm_message(out["catalog error"])
-                )
-                if key:
-                    app.connection["pages"] = (
-                        tr("Images of {key} can be loaded", key=key)
-                        if "pages" in out
-                        else app.session.jm_message(out["pages error"])
-                    )
-                app.connection["time"] = datetime.datetime.now().strftime("%H:%M:%S")
-                if window.winfo_exists():
-                    catalog.set(app.connection["catalog"])
-                    pages.set(
-                        app.connection["pages"] if key else tr("Not tested · select one comic to test its images")
-                    )
-                    when.set(tr("Last test: {time}", time=app.connection["time"]))
-                    button.configure(state="normal")
-
-            app.root.after(150, finish)
-
-        button = ttk.Button(
-            frame, text=tr("Test this comic's connection") if key else tr("Test connection"), command=run
-        )
-        button.grid(row=3, column=1, sticky="e", pady=(12, 0))
-        window.bind("<Escape>", lambda _: window.destroy())
+        self.app.route_panel.show()
 
     def keep_session(self, session):
         """Save renewed cookies or a recovered account number for the current kept session."""
