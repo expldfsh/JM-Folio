@@ -44,7 +44,7 @@ The first time you open JMFolio, choose a folder for your library. It holds your
 - **Have a ZIP?** Drop it into the window or choose **Import → Import files…**. On an Intel Mac, use the menu. Tick the ZIP in the preview and click **Import selected**. Double-click the book in **My library** to start reading.
 - **Want to read online?** Choose **Explore JMComic → Connect to JMComic**. Once connected, enter a JM number or keywords and press Enter.
 
-[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.5 changes](docs/releases/1.0.5.md#english)
+[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.6 changes](docs/releases/1.0.6.md#english)
 
 You can read the sample ZIP offline. The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated.
 
@@ -53,6 +53,7 @@ You can read the sample ZIP offline. The sample books, author names, account and
 ## Organize your collection
 
 - **Pick up where you left off.** Choose **Last read** under **View & sort**. Double-click a local book to resume, choosing an edition if you have more than one.
+- **Turn pages with the arrow keys.** In either reading mode, press ↑ or ← for the previous page and ↓ or → for the next.
 - **Narrow down the list.** To find Chinese-language books you can read right now, combine the `中文` tag with **Status → Ready** under **Filter**. This also works in the large icon view. Hidden tags stay visible below the search box.
 - **Pick at random.** In **My library**, click **Pick at random** to see the details of a book from the current results. Click again for another pick, or open the reader when you’re ready. [How picks work](docs/user-guide.en.md#random)
 - **Check for book updates.** After you connect to JMComic, **Library tools → Update all comics from JM…** checks details and matching ZIPs across the entire library, including books hidden by filters or tags. New versions can replace existing files. Review the scope before confirming.
@@ -92,6 +93,8 @@ Connect your own Cloudflare R2 bucket to read the same books on multiple compute
 ## Connect to JMComic when you need it
 
 After each launch or library switch, open **Explore JMComic** and click **Connect to JMComic**. Read the prompt and choose whether to continue. Once you confirm, JMFolio checks the site and any saved login. It waits for you to search or choose a list before loading books.
+
+JMFolio selects a service route automatically. Click the JM status at the top right to [check response times, choose a preferred route or troubleshoot images](docs/user-guide.en.md#routes). Opening settings never starts a connection.
 
 If you start an online read, download, comment lookup or book update while disconnected, a prompt explains what needs JMComic. Confirm to connect and continue, or cancel to stay disconnected.
 

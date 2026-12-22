@@ -52,6 +52,21 @@ You can drop several ZIPs, an Excel catalog and screenshots of JMComic listings 
 
 **Check the connection.** The right side of the tab bar always shows the JM connection status. Gray means **JM disconnected**, amber means **Connecting to JM…**, green means **JM connected** and red means **JM connection failed**. Hover over the status to see whether you are a guest or signed in, or to see why the connection failed.
 
+<a id="routes"></a>
+
+### Choose and check routes
+
+Click the JM status at the top right or choose **Library tools → JM connection and routes…**. Viewing the settings and choosing a route never start a connection.
+
+- **Automatic (recommended).** After you confirm, JMFolio first tries the last working service route for this library. On first use or if that route fails, it compares valid replies from several servers and favors a quick response. It does not look up your location.
+- **Prefer a route.** Choose a service route in **Explore JMComic** or select a row in settings to see the server name and click **Prefer selected route**. The change applies on your next connection. Current downloads and readers continue uninterrupted. If your preferred route fails, JMFolio tries a backup. Choose **Use automatic selection** to clear the preference.
+- **Check response times.** While disconnected, click **Connect and test** and review the 18+ prompt. While connected, click **Check routes again**. The table shows response times and status. **Not tested** means that route has not been checked yet. Retesting does not force a change to the active session.
+- **Search works but images fail.** Images use separate servers with automatic retries. Select a comic in your library or search results before opening settings and running a test. JMFolio checks the catalog and that book’s first image separately. The image test uses the library’s temporary folder and cleans up afterwards.
+
+Only the preferred and last working service routes are saved in this library’s `settings.json`. Response times, failures and image routes stay in memory.
+
+### Connecting and disconnecting from the library
+
 **Starting from the library.** While disconnected, a JM search, online read, comment lookup, download, book update or connection test opens a prompt explaining what needs JMComic. For example, **Connect and read** continues opening the selected comic after connecting. Choose **Cancel** to stay disconnected. ZIP import, screenshot recognition, local filtering and local reading all work without JMComic.
 
 **Disconnecting and reconnecting.** The 18+ warning appears each time you reconnect or retry a failed connection. It stays out of the way while connected. Choose **Disconnect from JMComic** next to the status in **My library**, **Explore JMComic** or **My favorites**. Close any JM online readers first. Let queued or active JM downloads and checks finish, or cancel them in **Library → Task list…**. Disconnecting clears the online results and keeps your library and saved login. Connect manually after each restart or library switch.
@@ -252,6 +267,6 @@ For **Cloud unverified**, refresh the catalog. If the connection fails, compare 
 
 ## Updates and troubleshooting
 
-- **How do I update the app?** **Check for updates** at the bottom right downloads a release. It installs on the next launch, or you can choose **Restart and update**. You can turn off the startup check in the same window. The project can also publish a separate JM component update. It waits for the current download to finish or for a signed-in session to end. When the program folder is read-only, use the releases page. On Windows, install over the old copy. When moving portable versions, keep the library and `.folio-library`.
-- **Local reading works but JM does not load.** **Library tools → Test JMComic connection…** checks the catalog and image services separately. If a book requires an account, log in and retry. A failed page in the online reader has its own retry action. If disconnected, select **Connect and test**. Startup skips the JM check.
+- **How do I update the app?** **Check for updates** at the bottom right downloads a release. It installs on the next launch, or you can choose **Restart and update**. You can turn off the startup check in the same window. The project can also publish a separate JM component update. While connected, JMFolio waits for you to disconnect or restart before using it. When the program folder is read-only, use the releases page. On Windows, install over the old copy. When moving portable versions, keep the library and `.folio-library`.
+- **Local reading works but JM does not load.** Select a comic, click the JM status and [check the catalog and image services](#routes). If a book requires an account, log in and retry. A failed page in the online reader has its own retry action.
 - **Do I need extra software?** The release packages include their runtime. The install and screenshot sections cover Intel Mac file import and Linux clipboard support. To run from source, test or build a package, see the [developer notes](development.md).

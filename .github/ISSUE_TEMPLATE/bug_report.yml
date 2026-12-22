@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: JMFolio 版本 / Version
-      placeholder: 1.0.5 or dev + commit
+      placeholder: 1.0.6 or dev + commit
     validations:
       required: true
   - type: dropdown
