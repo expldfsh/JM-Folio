@@ -49,7 +49,7 @@ class Routes:
         self.image_failed = False
         self._lock = threading.Lock()
 
-    def check(self, hosts, probe, *, preferred="", last="", full=False, stopped=None):
+    def check(self, hosts, probe, *, preferred="", last="", full=False, stopped=None, discover=None):
         """Try the requested route first. Race the alternatives only on a miss or explicit retest."""
         priority = next((h for h in (preferred, last) if h in hosts), None)
         checked = {}
@@ -70,7 +70,11 @@ class Routes:
             first = measure(priority)
             if first is not None:
                 checked[priority] = first
+        if stopped is not None and stopped.is_set():
+            return None
         if priority not in checked or checked[priority][0].error:
+            if discover is not None:
+                hosts = discover()
             others = [host for host in hosts if host not in checked]
             with ThreadPoolExecutor(max_workers=4, thread_name_prefix="jm-route") as pool:
                 for pair in pool.map(measure, others):

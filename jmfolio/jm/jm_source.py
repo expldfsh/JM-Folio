@@ -393,17 +393,27 @@ class Reading:
             raise translate(error) from error
 
 
-def route_hosts(refresh=False):
+def route_hosts(refresh=False, stopped=None):
     """The component's candidates, never a URL from a library setting or a web page."""
     if jmcomic is None:
         return ()
     config = jmcomic.JmModuleConfig
-    if refresh and config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
+    latest = config.DOMAIN_API_UPDATED_LIST
+    if refresh and not latest and config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
         config.disable_jm_log()
-        # Use the component's built-in directory sources, without any account cookies.
-        latest = _guest_client().fetch_latest_api_domain_for_module()
-    else:
-        latest = config.DOMAIN_API_UPDATED_LIST
+        # Only query the component's own directories, without any login. A disconnect
+        # must stop the next attempt even if one directory was already in flight.
+        directory = _guest_client()
+        for url in config.API_URL_DOMAIN_SERVER_LIST:
+            if stopped is not None and stopped.is_set():
+                break
+            try:
+                latest = service_hosts(directory.req_api_domain_server(url))
+            except Exception:
+                continue
+            if latest:
+                config.DOMAIN_API_UPDATED_LIST = list(latest)
+                break
     return service_hosts(latest, config.DOMAIN_API_LIST)
 
 
@@ -874,11 +884,15 @@ class Source:
             raise Unavailable(MISSING)
         config = jmcomic.JmModuleConfig
         config.disable_jm_log()
+
+        def discover():
+            return route_hosts(refresh=True, stopped=stopped)
+
+        # Defer the directory lookup when we already know a route we can try first.
         hosts = route_hosts()
-        # A known working built-in host avoids a directory lookup on the fast path.
-        if full or (preferred or last) not in hosts:
-            hosts = route_hosts(refresh=True)
-        chosen = self.routes.check(hosts, _probe, preferred=preferred, last=last, full=full, stopped=stopped)
+        known = not full and (preferred or last) in hosts
+        chosen = self.routes.check(hosts if known else discover(), _probe, preferred=preferred, last=last,
+                                   full=full, stopped=stopped, discover=discover if known else None)
         if stopped is not None and stopped.is_set():
             raise Cancelled()
         if not chosen:
@@ -899,7 +913,7 @@ class Source:
 
     def test_routes(self, stopped):
         """A diagnostic does not switch an authenticated or busy session."""
-        self.routes.check(route_hosts(refresh=True), _probe, full=True, stopped=stopped)
+        self.routes.check(route_hosts(refresh=True, stopped=stopped), _probe, full=True, stopped=stopped)
 
     def test_catalog(self):
         """An explicit catalog diagnostic, independent of connecting."""

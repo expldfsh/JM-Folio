@@ -63,6 +63,17 @@ class RouteTests(unittest.TestCase):
         routes.check(HOSTS, probe, full=True, stopped=stopped)
         probe.assert_not_called()
 
+    def test_new_directory_routes_only_needed_after_known_server_fails(self):
+        routes = Routes()
+        discover = Mock(return_value=HOSTS)
+        probe = Mock(side_effect=[True, TimeoutError(), True, True])
+        routes.check(HOSTS[:1], probe, last=HOSTS[0], discover=discover)
+        discover.assert_not_called()
+        answer, _ = routes.check(HOSTS[:1], probe, last=HOSTS[0], discover=discover)
+        discover.assert_called_once()
+        self.assertIn(answer.host, HOSTS[1:])
+        self.assertEqual(probe.call_count, 4)
+
 
 class DiagnosticTests(unittest.TestCase):
     def test_image_test_stays_inside_library_even_on_failure(self):
@@ -99,6 +110,41 @@ class DiagnosticTests(unittest.TestCase):
 
 
 class ClientTests(unittest.TestCase):
+    def test_disconnecting_during_directory_request_stops_remaining_requests(self):
+        stopped = threading.Event()
+        directory = Mock()
+        directory.req_api_domain_server.side_effect = lambda url: stopped.set()
+        with patch.multiple(jm.jmcomic.JmModuleConfig, DOMAIN_API_UPDATED_LIST=None,
+                            FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN=True, API_URL_DOMAIN_SERVER_LIST=HOSTS), \
+                patch.object(jm, "_guest_client", return_value=directory), \
+                patch.object(jm, "_probe", side_effect=AssertionError) as probe:
+            with self.assertRaises(jm.Cancelled):
+                jm.Source().connect(stopped=stopped)
+        directory.req_api_domain_server.assert_called_once_with(HOSTS[0])
+        probe.assert_not_called()
+
+    def test_service_failover_tracks_actual_host_and_keeps_original_image_choice(self):
+        source = jm.Source()
+        source.routes.order = HOSTS
+        source.routes.service = HOSTS[0]
+        source.routes.image = "cdn.invalid"
+        client = source.client()
+        seen = []
+
+        def get(url, **kwargs):
+            seen.append(urlsplit(url).hostname)
+            if seen[-1] == HOSTS[0]:
+                raise OSError("offline")
+            return SimpleNamespace(request=SimpleNamespace(url=url), status_code=200, text='{"code":200}')
+
+        with patch.object(client.postman, "get", side_effect=get):
+            client.get("/setting")
+            client.get("/setting")
+        self.assertEqual(seen, [HOSTS[0], HOSTS[1], HOSTS[1]])
+        self.assertEqual(source.routes.service, HOSTS[1])
+        self.assertEqual(source.routes.image, "cdn.invalid")
+        self.assertEqual(source.fresh().client().get_domain_list()[0], HOSTS[1])
+
     def test_offline_host_listing_does_not_build_a_client_or_contact_a_directory(self):
         with patch.object(jm, "_guest_client", side_effect=AssertionError), \
                 patch.object(jm.jmcomic.JmModuleConfig, "DOMAIN_API_UPDATED_LIST", [HOSTS[1]]):
