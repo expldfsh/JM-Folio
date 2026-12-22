@@ -43,18 +43,18 @@ class RoutePanel(Controller):
         self.hosts = ()
         self.key = None
 
-    def build_selector(self, panel):
+    def build_selector(self, panel, wrap):
         row = ttk.Frame(panel)
         row.pack(pady=(theme.px(12), theme.px(4)))
         ttk.Label(row, text=tr("Service route")).pack(side="left", padx=(0, 8))
-        self.selector = ttk.Combobox(row, width=24, state="readonly")
+        self.selector = ttk.Combobox(row, width=22, state="readonly")
         self.selector.pack(side="left")
         self.selector.bind("<<ComboboxSelected>>", self.select)
         self.settings = ttk.Button(row, text=tr("Route settings…"), command=self.show)
         self.settings.pack(side="left", padx=(8, 0))
         hint(self.settings, tr("View response times, check the connection or choose a preferred route."))
         dialogs.WrapLabel(
-            panel, 470, justify="center", style="Empty.TLabel",
+            panel, wrap, justify="center", style="Empty.TLabel",
             text=tr("Automatic uses a working route on this network. If a preferred route fails, another is tried."),
         ).pack()
 
@@ -73,6 +73,8 @@ class RoutePanel(Controller):
     def name(self, host):
         if host in self.hosts:
             return tr("Route {number}", number=self.hosts.index(host) + 1)
+        if host:
+            return tr("Saved route (unverified)")
         return tr("Automatic (recommended)")
 
     def refresh(self):
@@ -83,10 +85,17 @@ class RoutePanel(Controller):
         self.hosts = tuple(sorted(self.app.jm_source.route_hosts()))
         if self.selector is not None:
             labels = [self.name("")] + [self.name(h) for h in self.hosts]
+            if session.preferred and session.preferred not in self.hosts:
+                labels.append(self.name(session.preferred))
             self.selector.configure(values=labels, state="disabled" if session.connecting else "readonly")
-            self.selector.current(self.hosts.index(session.preferred) + 1 if session.preferred in self.hosts else 0)
+            self.selector.current(labels.index(self.name(session.preferred)))
         if self.window is not None:
             self.render()
+        if session.connected and self.poll_job is None:
+            self.watch()
+        elif not session.connected and self.poll_job is not None:
+            self.app.root.after_cancel(self.poll_job)
+            self.poll_job = None
 
     def show(self):
         app = self.app
@@ -150,9 +159,6 @@ class RoutePanel(Controller):
 
     def close(self, _=None):
         if self.window is not None:
-            if self.poll_job is not None:
-                self.window.after_cancel(self.poll_job)
-                self.poll_job = None
             self.window.destroy()
             self.window = None
 
@@ -223,8 +229,6 @@ class RoutePanel(Controller):
             text=tr("Testing…") if busy else tr("Check routes again") if session.connected else tr("Connect and test"),
             state="disabled" if busy else "normal",
         )
-        if self.poll_job is None:
-            self.watch()
 
     def watch(self):
         # Display failovers observed by actual reads. This timer never starts a request.
@@ -238,14 +242,18 @@ class RoutePanel(Controller):
 
         def tick():
             self.poll_job = None
-            if self.app.closing:
+            if self.app.closing or not self.app.session.connected:
                 return
-            if source is not self.app.JM or previous != current():
+            changed = current()
+            if source is not self.app.JM or previous[0] != changed[0]:
+                self.app.session.remember_route()
                 self.app.browser.show_connection()
             else:
+                if self.window is not None and previous != changed:
+                    self.render()
                 self.watch()
 
-        self.poll_job = self.window.after(800, tick)
+        self.poll_job = self.app.root.after(800, tick)
 
     def run(self):
         app = self.app

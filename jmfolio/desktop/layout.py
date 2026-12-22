@@ -255,23 +255,57 @@ def build_search(app: Application):
 
     # While disconnected, replace the entire results area, including the details and search controls.
     app.connect_page = ttk.Frame(app.root)
-    panel = ttk.Frame(app.connect_page, padding=theme.px(12))
-    panel.pack(expand=True)
+    canvas = tk.Canvas(app.connect_page, highlightthickness=0, background=theme.color("frame"))
+    scroll = ttk.Scrollbar(app.connect_page, command=canvas.yview)
+    canvas.configure(yscrollcommand=scroll.set)
+    canvas.pack(side="left", fill="both", expand=True)
+    panel = ttk.Frame(canvas, padding=theme.px(8))
+    content = canvas.create_window(0, 0, anchor="n", window=panel)
+    wrap = min(470, int(755 / theme.zoom))
+
+    def arrange_prompt(_):
+        if app.closing:
+            return
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        needed = panel.winfo_reqheight()
+        canvas.coords(content, width // 2, max(0, (height - needed) // 2))
+        canvas.configure(scrollregion=(0, 0, width, max(height, needed)))
+        if needed > height and not scroll.winfo_manager():
+            scroll.pack(side="right", fill="y", before=canvas)
+        elif needed <= height and scroll.winfo_manager():
+            scroll.pack_forget()
+
+    canvas.bind("<Configure>", arrange_prompt)
+    panel.bind("<Configure>", arrange_prompt)
     app.connect_title = ttk.Label(panel, font=app.current_tab_font)
     app.connect_title.pack(pady=(0, theme.px(10)))
     WrapLabel(
-        panel, 470,
+        panel, wrap,
         text=tr("Connect to search JMComic, read online or access your favorites. Local comics are always available."),
         justify="center",
     ).pack()
-    app.route_panel.build_selector(panel)
+    app.route_panel.build_selector(panel, wrap)
     app.connect_button = ttk.Button(panel, style="Read.TButton", command=app.session.connect)
     app.connect_button.pack(pady=theme.px(16))
     WrapLabel(
-        panel, 470, style="Empty.TLabel", justify="center",
+        panel, wrap, style="Empty.TLabel", justify="center",
         text=tr("JMFolio will contact JMComic directly. A saved login will be checked after connecting."),
     ).pack()
-    app.connect_error = WrapLabel(panel, 470, justify="center")
+    app.connect_error = WrapLabel(panel, wrap, justify="center", foreground=theme.color("error"))
+
+    def reveal(event):
+        if scroll.winfo_manager():
+            top = event.widget.winfo_rooty() - panel.winfo_rooty()
+            margin = max(0, (canvas.winfo_height() - event.widget.winfo_height()) // 2)
+            canvas.yview_moveto(max(0, top - margin) / max(1, panel.winfo_reqheight()))
+
+    for control in (app.route_panel.selector, app.route_panel.settings, app.connect_button):
+        control.bind("<FocusIn>", reveal, add="+")
+    for widget in (canvas, panel, *panel.winfo_children()):
+        widget.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        if app.WINDOWING == "x11" and tk.TkVersion < 9:
+            widget.bind("<Button-4>", lambda _: canvas.yview_scroll(-1, "units"))
+            widget.bind("<Button-5>", lambda _: canvas.yview_scroll(1, "units"))
 
 
 def build_details(app: Application):

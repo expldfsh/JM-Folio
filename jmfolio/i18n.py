@@ -1101,6 +1101,7 @@ ZH = {
     "Route settings…": "线路设置…",
     "Route {number}": "线路 {number}",
     "Automatic (recommended)": "自动选择（推荐）",
+    "Saved route (unverified)": "已保存的线路（待验证）",
     "Automatic routing": "自动选线",
     "Preferred route": "优先线路",
     "Backup route": "备用线路",

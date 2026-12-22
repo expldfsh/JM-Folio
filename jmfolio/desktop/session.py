@@ -132,6 +132,8 @@ class JMSession(Controller):
             if saved and read_session(app.library) != saved:
                 # A late reply must not undo a logout.
                 session, warning = guest, ""
+            if preferred not in guest.routes.order:
+                self.applied = ""
             self.connected = True
             app.account.use_jm_session(session)
             self.remember_route()
