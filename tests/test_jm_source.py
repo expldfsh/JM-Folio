@@ -137,12 +137,17 @@ class Album:
 
 class JmSourceTests(unittest.TestCase):
     def test_connect_only_checks_settings(self):
-        client = MagicMock()
         source = jm_source.Source()
-        source.client = lambda: client
-        source.connect()
-        client.setting.assert_called_once_with()
-        self.assertEqual(len(client.mock_calls), 1)
+        client = MagicMock()
+        client.req_api.return_value.model_data.jm3_version = "1.0.0"
+        client.req_api.return_value.model_data.get.return_value = None
+        with patch.object(jm_source, "route_hosts", return_value=SERVERS), \
+                patch.object(jm_source, "_guest_client", return_value=client) as guest:
+            source.connect(last=SERVERS[1])
+        guest.assert_called_once_with(SERVERS[1])
+        client.req_api.assert_called_once_with("/setting")
+        self.assertEqual(source.routes.service, SERVERS[1])
+        self.assertEqual(source.client().get_domain_list()[0], SERVERS[1])
 
     def test_restored_session_authenticates_new_clients_until_log_out(self):
         config = jmcomic.JmModuleConfig

@@ -16,6 +16,8 @@ import threading
 import time
 from urllib.parse import quote, urlsplit
 
+from jmfolio.jm.routes import PROBE_SECONDS, Routes, service_hosts
+
 # Imported here, not when first used: each copy of this module, the built-in one or a component's,
 # stays with the jmcomic it was loaded with.
 try:
@@ -30,7 +32,7 @@ except ImportError as error:
 else:
     MISSING = ""
 
-INTERFACE = 8
+INTERFACE = 9
 # A request gives up when the site does not connect within this many seconds, or sends nothing for as long.
 NO_RESPONSE_LIMIT = 10
 # Tries of one request, the first one included.
@@ -391,11 +393,81 @@ class Reading:
             raise translate(error) from error
 
 
+def route_hosts(refresh=False):
+    """The component's candidates, never a URL from a library setting or a web page."""
+    if jmcomic is None:
+        return ()
+    config = jmcomic.JmModuleConfig
+    if refresh and config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
+        config.disable_jm_log()
+        # Use the component's built-in directory sources, without any account cookies.
+        latest = _guest_client().fetch_latest_api_domain_for_module()
+    else:
+        latest = config.DOMAIN_API_UPDATED_LIST
+    return service_hosts(latest, config.DOMAIN_API_LIST)
+
+
+class _ApiClient(jmcomic.JmApiClient if jmcomic else object):
+    """A client initialized with one connection's routes, not a process-wide guest session."""
+    routes = None
+
+    def after_init(self):
+        # The normal hook discovers servers and obtains guest cookies before the first
+        # request. Here both are handled once by the connection, never by each probe.
+        pass
+
+    def _pick_domain(self, candidates, use_image_domains=False):
+        current = self.routes.image if self.routes and use_image_domains else ""
+        if current and current in candidates:
+            # Keep a working CDN across login changes and chapter clients. The component
+            # still demotes failures independently for API and image requests.
+            candidates = [current, *(h for h in candidates if h != current)]
+        return super()._pick_domain(candidates, use_image_domains)
+
+    def request_with_retry(self, request, url, is_image=False, **kwargs):
+        if is_image:
+            kwargs["cookies"] = {}
+        start = time.monotonic()
+        try:
+            result = super().request_with_retry(request, url, is_image, **kwargs)
+        except Exception:
+            if self.routes and is_image:
+                self.routes.failed_image()
+            raise
+        if self.routes:
+            raw = result.resp if is_image else result
+            host = urlsplit(raw.request.url).hostname
+            if host:
+                self.routes.succeeded(host, is_image, start)
+        return result
+
+
+def _guest_client(host=None):
+    postman = jmcomic.JmModuleConfig.new_postman(timeout=PROBE_SECONDS, allow_redirects=False)
+    return _ApiClient(postman, [host] if host else [], retry_times=0)
+
+
+def _probe(host):
+    """Validate a single anonymous API reply. No login, search, cover or page request."""
+    try:
+        reply = _guest_client(host).req_api("/setting")
+        if not re.fullmatch(r"\d+(?:\.\d+)+", str(reply.model_data.jm3_version)):
+            raise Unreachable("Unexpected settings response")
+        return reply
+    except Exception as error:
+        if no_response(error):
+            raise TimeoutError() from error
+        raise
+
+
 class Source:
     """One session with JMComic: a client shared by lookups, searches, tests and downloads, and its login."""
 
-    def __init__(self, image_threads=4):
+    def __init__(self, image_threads=4, *, routes=None):
         self.image_threads = image_threads
+        self.routes = routes or Routes()
+        self._guest_cookies = {}
+        self._routed_client = None
         self.user = None
         # The account's details as describe_account gives them, from the login or from account(); None until then.
         self.profile = None
@@ -416,10 +488,32 @@ class Source:
             "client": {"cache": False, "retry_times": TRIES - 1, "postman": {"meta_data": request_limits()}},
         }
 
+    def fresh(self):
+        """A new login or logout keeps routing but never shares account cookies."""
+        other = Source(self.image_threads, routes=self.routes)
+        other._guest_cookies = self._guest_cookies.copy()
+        return other
+
+    def _new_client(self, domains, cookies):
+        postman = jmcomic.JmModuleConfig.new_postman(
+            cookies=dict(cookies), allow_redirects=False, **request_limits()
+        )
+        client = _ApiClient(postman, list(domains), retry_times=TRIES - 1)
+        client.routes = self.routes
+        client._username = self._auth.get("username")
+        client._user_id = self._auth.get("user_id")
+        return client
+
     def client(self):
         if jmcomic is None:
             raise Unavailable(MISSING)
         with self._lock:
+            if self.routes.order:
+                if self._routed_client is None:
+                    current = self.routes.service
+                    domains = [current, *(d for d in self.routes.order if d != current)]
+                    self._routed_client = self._new_client(domains, self._auth.get("cookies") or self._guest_cookies)
+                return self._routed_client
             if self._option is None:
                 jmcomic.JmModuleConfig.disable_jm_log()
                 # The desktop sets tempfile.tempdir to the selected library before creating a client.
@@ -439,8 +533,12 @@ class Source:
             others.remove(proven)
             others.insert(0, proven)
         for domain in others:
-            other = option.new_jm_client(cache=False, cookies=client.get_meta_data("cookies"))
-            other.set_domain_list([domain] + [each for each in domains if each != domain])
+            ordered = [domain] + [each for each in domains if each != domain]
+            if self.routes.order:
+                other = self._new_client(ordered, client.get_meta_data("cookies") or {})
+            else:
+                other = option.new_jm_client(cache=False, cookies=client.get_meta_data("cookies"))
+                other.set_domain_list(ordered)
             yield other
 
     def page_list(self, client, photo, album):
@@ -749,6 +847,7 @@ class Source:
             self._auth = dict(record)
             self.user = record["username"]
             self._option = None
+            self._routed_client = None
         self.profile = None
 
     def cover(self, number, small=True):
@@ -764,16 +863,43 @@ class Source:
         """Forget the login by starting a new session."""
         with self._lock:
             self._option = None
+            self._routed_client = None
             self._auth = {}
             self.user = None
             self.profile = None
 
-    def connect(self):
-        """Check the site without loading any comics, covers or rankings."""
-        try:
-            self.client().setting()
-        except Exception as error:
-            raise translate(error) from error
+    def connect(self, preferred="", last="", *, full=False, stopped=None):
+        """Choose a service using guest settings only, then install the winning guest's cookies."""
+        if jmcomic is None:
+            raise Unavailable(MISSING)
+        config = jmcomic.JmModuleConfig
+        config.disable_jm_log()
+        hosts = route_hosts()
+        # A known working built-in host avoids a directory lookup on the fast path.
+        if full or (preferred or last) not in hosts:
+            hosts = route_hosts(refresh=True)
+        chosen = self.routes.check(hosts, _probe, preferred=preferred, last=last, full=full, stopped=stopped)
+        if stopped is not None and stopped.is_set():
+            raise Cancelled()
+        if not chosen:
+            raise Unreachable("No service route answered")
+        result, reply = chosen
+        data = reply.model_data
+        self._guest_cookies = dict(reply.resp.cookies)
+        # Only accept the selected service's image host and version. Probes must not race
+        # to change the component's settings as replies arrive.
+        if config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
+            config.register_image_domain(data.get("img_host"))
+        constants = jmcomic.JmMagicConstants
+        version = str(data.jm3_version)
+        if (config.FLAG_USE_VERSION_NEWER_IF_BEHIND
+                and jmcomic.JmcomicText.compare_versions(version, constants.APP_VERSION) == 1):
+            constants.APP_VERSION = version
+        self.routes.activate(result.host)
+
+    def test_routes(self, stopped):
+        """A diagnostic does not switch an authenticated or busy session."""
+        self.routes.check(route_hosts(refresh=True), _probe, full=True, stopped=stopped)
 
     def test_catalog(self):
         """An explicit catalog diagnostic, independent of connecting."""
