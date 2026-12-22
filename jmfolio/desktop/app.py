@@ -104,6 +104,7 @@ class Application:
         if self.closing:
             return
         self.closing = True
+        self.session.stopped.set()
         self.root.destroy()
 
 
@@ -173,6 +174,7 @@ def open_desktop(app: Application):
     # library_lock stays referenced for the whole session; the lock ends with the process.
     app.library, app.library_lock, app.db = app.startup.open_library()
     settings = read_settings(app.library)
+    app.session.load_routes(settings)
     app.download_threads = image_threads(settings.get("image_threads")) or DEFAULT_IMAGE_THREADS
     # A language chosen in this library wins over the system language.
     set_language(settings.get("language") or system_language())

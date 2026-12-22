@@ -1167,8 +1167,12 @@ ZH = {
     "Last test: {time}": "最近一次测试：{time}",
     "JMFolio now uses JM component {version}": "JMFolio 已改用 JM 组件 {version}",
     "JM component {version} did not load, so JMFolio keeps the one it had.": "JM 组件 {version} 没能加载，JMFolio 继续用原来的。",
-    "JM component {version} is ready. JMFolio uses it once you log out of JMComic, or the next time it starts.":
-        "JM 组件 {version} 已准备好，退出 JM 登录后或下次启动时开始使用。",
+    "JM component {version} is ready. It will be used after disconnecting from JMComic or restarting.":
+        "JM 组件 {version} 已准备好，断开 JM 连接后或下次启动时开始使用。",
+    "Checking JM service routes…": "正在检测 JM 服务线路…",
+    "This route is no longer listed. Check the routes again.": "这条线路已不在列表中，请重新检测线路。",
+    "None of the {count} JM routes responded correctly. Check your network or open Route settings to retry.":
+        "已检测 {count} 条 JM 线路，均未正常响应。请检查网络，或打开「线路设置」重试。",
     "JM component: {version}": "JM 组件：{version}",
     "JM component: {version} (built in)": "JM 组件：{version}（内置）",
     "Could not update the JM component: {error}": "无法更新 JM 组件：{error}",

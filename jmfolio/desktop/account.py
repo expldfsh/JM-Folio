@@ -80,7 +80,7 @@ class Account(Controller):
             messagebox.showerror(tr("Could not save the changes"), str(error), parent=app.root)
             return False
         app.JM.logout()
-        self.use_jm_session(app.jm_source.Source())
+        self.use_jm_session(app.JM.fresh())
         app.footer.say(tr("Logged out of JMComic"), "ok")
         # A JM component that waited for the login to end.
         app.session.try_new_component()
@@ -196,7 +196,7 @@ class Account(Controller):
             status.grid_remove()
             set_pending(True)
             previous = app.JM
-            candidate = app.jm_source.Source()
+            candidate = previous.fresh()
             future = app.session.jm_call(candidate.login, user, secret)
 
             def finish():
@@ -264,7 +264,7 @@ class Account(Controller):
         app = self.app
         if not saved:
             return guest, ""
-        session = app.jm_source.Source()
+        session = guest.fresh()
         session.restore_session(saved)
         try:
             session.account()
@@ -279,7 +279,7 @@ class Account(Controller):
         except (OSError, ValueError, ImportError):
             return guest, tr("Could not read the saved login.")
         if pair and pair[0] == saved["username"]:
-            candidate = app.jm_source.Source()
+            candidate = guest.fresh()
             try:
                 candidate.login(*pair)
             except Exception as error:

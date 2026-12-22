@@ -1,10 +1,12 @@
 """JM calls, component activation and session errors."""
 
+from threading import Event
 from tkinter import messagebox
 
 from jmfolio.desktop.controller import Controller
 from jmfolio.i18n import tr
-from jmfolio.library.library_store import read_session
+from jmfolio.jm.routes import service_hosts
+from jmfolio.library.library_store import read_session, read_settings, write_settings
 from jmfolio.ui import dialogs
 from jmfolio.updates import components
 
@@ -17,12 +19,47 @@ class JMSession(Controller):
         self.connected = False
         self.connecting = False
         self.error = ""
+        self.preferred = self.last = self.applied = ""
+        self.results = ()
+        self.stopped = Event()
+
+    def load_routes(self, settings):
+        """These are hints, never domains to add to the component's list."""
+        def host(key):
+            return next(iter(service_hosts([settings.get(key)])), "")
+
+        self.preferred = host("jm_preferred_route")
+        self.last = host("jm_last_route")
+
+    def prefer(self, host):
+        if host and host not in self.app.jm_source.route_hosts():
+            raise ValueError(tr("This route is no longer listed. Check the routes again."))
+        settings = read_settings(self.app.library)
+        if host:
+            settings["jm_preferred_route"] = host
+        else:
+            settings.pop("jm_preferred_route", None)
+        write_settings(self.app.library, settings)
+        self.preferred = host
+        self.app.browser.show_connection()
+
+    def remember_route(self):
+        routes = self.app.JM.routes
+        if not routes.service or routes.service not in routes.order or routes.service == self.last:
+            return
+        self.last = routes.service
+        try:
+            settings = read_settings(self.app.library)
+            write_settings(self.app.library, {**settings, "jm_last_route": self.last})
+        except OSError:
+            # A read-only library must not prevent the user from reading online.
+            pass
 
     def connect(self, then=None):
         """Explore and its Retry button use the same prompt as action-specific connections."""
         self.request(tr("Continue to JMComic"), "", then)
 
-    def request(self, action, reason, then):
+    def request(self, action, reason, then, *, full=False):
         """Ask once per connection, before reading a saved login or making any JM request."""
         app = self.app
         if app.switch_pending or app.tasks.stopping:
@@ -41,36 +78,51 @@ class JMSession(Controller):
         if reason:
             warning += "\n\n" + reason
         if dialogs.confirm_action(app.root, tr("18+ content warning"), warning, action, neutral=True):
-            self._start_connection(then)
+            self._start_connection(then, full=full)
 
-    def _start_connection(self, then):
+    def _start_connection(self, then, *, full=False):
         app = self.app
         self.connecting, self.error = True, ""
+        self.results = ()
+        self.stopped = stopped = Event()
+        self.applied = preferred = self.preferred
+        last = self.last
         app.account.update_login_button()
         app.browser.show_connection()
-        app.footer.say(tr("Connecting to JMComic…"), notice=False)
+        app.footer.say(tr("Checking JM service routes…"), notice=False)
 
         saved = read_session(app.library)
+        guest = app.jm_source.Source()
 
         def work():
             # Probe as a guest. Account recovery runs once, never when starting offline.
-            guest = app.jm_source.Source()
-            guest.connect()
+            guest.connect(preferred, last, full=full, stopped=stopped)
+            if stopped.is_set():
+                raise app.jm_source.Cancelled()
             return app.account.restore_login(guest, saved)
 
         future = app.jm_pool.submit(work)
         app.jm_futures.add(future)
 
         def finish():
+            if stopped.is_set() or app.closing:
+                app.jm_futures.discard(future)
+                return
             if not future.done() or app.switch_pending or app.tasks.stopping:
                 app.root.after(100, finish)
                 return
             app.jm_futures.discard(future)
             self.connecting = False
+            self.results = guest.routes.results
             try:
                 session, warning = future.result()
             except Exception as exc:
                 self.error = self.jm_message(exc) or tr("Could not connect to JMComic")
+                if self.results and all(item.error for item in self.results):
+                    self.error = tr(
+                        "None of the {count} JM routes responded correctly. Check your network or open Route settings to retry.",
+                        count=len(self.results),
+                    )
                 app.account.update_login_button()
                 app.browser.show_connection()
                 app.footer.say(tr("Could not connect to JMComic"), "failed", notice=False)
@@ -79,9 +131,10 @@ class JMSession(Controller):
                 return
             if saved and read_session(app.library) != saved:
                 # A late reply must not undo a logout.
-                session, warning = app.jm_source.Source(), ""
+                session, warning = guest, ""
             self.connected = True
             app.account.use_jm_session(session)
+            self.remember_route()
             if session.user:
                 app.account.keep_session(session)
             elif warning and saved:
@@ -122,7 +175,11 @@ class JMSession(Controller):
             )
             app.task_list.show()
             return
+        self.stopped.set()
+        self.remember_route()
         self.connected = False
+        self.results = ()
+        self.applied = ""
         for future in app.jm_futures:
             future.cancel()
         for comments in app.comment_windows.values():
@@ -176,12 +233,11 @@ class JMSession(Controller):
         return not app.tasks.workers and not app.jm_futures and not self.connecting and not app.online_volumes
 
     def try_new_component(self):
-        """Use the downloaded JM component as soon as no JM task runs: a running download finishes with the
-        one it started with. While logged in it waits, since a new component starts a new session."""
+        """Wait for disconnection. Replacing the component would discard the active routes and login."""
         app = self.app
 
         pending = app.component_update["pending"]
-        if pending is None or app.JM.user:
+        if pending is None or self.connected or app.JM.user:
             return
         if not self.jm_idle():
             if not app.component_update["waiting"]:

@@ -121,10 +121,10 @@ class Footer(Controller):
                 )
             if result.get("component"):
                 app.component_update["pending"] = result["component"]
-                if app.JM.user:
+                if app.session.connected:
                     self.say(
                         tr(
-                            "JM component {version} is ready. JMFolio uses it once you log out of JMComic, or the next time it starts.",
+                            "JM component {version} is ready. It will be used after disconnecting from JMComic or restarting.",
                             version=result["component"][0]["version"],
                         ),
                         "ok",
