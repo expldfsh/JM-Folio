@@ -86,6 +86,10 @@ class LoggedOut(JmError):
     """This private request lacks an accepted login."""
 
 
+class FavoriteMoveFailed(JmError):
+    """JM acknowledged the favorite, but moving it needs verification."""
+
+
 class CheckInFailed(JmError):
     """The site would not check the account in. The message is the site's own words."""
 
@@ -264,13 +268,14 @@ def comment_day(text):
     return (day_of(text) or text) if text.isdigit() and len(text) >= 9 else text
 
 
-def describe_comment(comment):
+def describe_comment(comment, owner=""):
     """A jmcomic comment on a comic as plain values: its id, the name its writer shows, its day (see comment_day),
     its likes, None where the site leaves them out, its text without the site's markup, whether its writer marked it
     as giving the story away, and its replies the same way, in the site's order."""
-    return {"id": str(comment.comment_id or ""), "name": str(comment.nickname or comment.username or "").strip(),
+    return {**({"own": True} if owner and str(getattr(comment, "user_id", "")) == owner else {}),
+            "id": str(comment.comment_id or ""), "name": str(comment.nickname or comment.username or "").strip(),
             "day": comment_day(comment.created_at), "likes": comment.likes, "text": str(comment.content or "").strip(),
-            "spoiler": bool(comment.is_spoiler), "replies": [describe_comment(reply) for reply in comment.replies or []]}
+            "spoiler": bool(comment.is_spoiler), "replies": [describe_comment(reply, owner) for reply in comment.replies or []]}
 
 
 # The website's address in use, found once in a run through the site's permanent address (see Source.website).
@@ -322,6 +327,7 @@ def describe(album):
         "tags": [str(t) for t in album.tags or []],
         "works": [str(w) for w in album.works or []],
         "actors": [str(a) for a in album.actors or []],
+        **({"series_id": str(album.series_id)} if getattr(album, "series_id", None) else {}),
         "chapters": len(album),
         "pages": int(album.page_count or 0),
         "published": str(album.pub_date or ""),
@@ -458,6 +464,11 @@ class _ApiClient(jmcomic.JmApiClient if jmcomic else object):
         # The normal hook discovers servers and obtains guest cookies before the first
         # request. Here both are handled once by the connection, never by each probe.
         pass
+
+    def _edit_favorite_folder(self, data, **kwargs):
+        # Unlike ordinary reads, a folder edit may have succeeded even if we lost its reply.
+        kwargs["retry_times"] = 0
+        return super()._edit_favorite_folder(data, **kwargs)
 
     def _pick_domain(self, candidates, use_image_domains=False):
         # The component calls this again before each retry. Do not start another
@@ -891,6 +902,60 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
+    def profile_details(self):
+        """Expose only display fields. Never pass the account settings response into Tk."""
+        try:
+            client, uid = self._account_client()
+            data = client.get_user_profile(user_id=uid)
+            return {field: str(data.get(field) or "").strip()
+                    for field in ("nickname", "username", "description", "intro", "photo", "avatar")}
+        except Exception as error:
+            raise translate(error) from error
+
+    def tracked(self, number):
+        try:
+            client, _ = self._account_client()
+            return client.is_album_tracked(number)
+        except Exception as error:
+            raise translate(error) from error
+
+    def change(self, action, *args):
+        """One explicit account action. Never replay a write after a transport failure."""
+        try:
+            with self._account_lock:
+                client, _ = self._account_client()
+                if action == "favorite":
+                    album, folder = args
+                    client.add_favorite_album(album)
+                    if folder and folder != "0":
+                        try:
+                            client.move_favorite_album(album, folder)
+                        except Exception as error:
+                            raise FavoriteMoveFailed() from error
+                    return
+                if action == "comment":
+                    album, body, parent = args
+                    return client.album_comment(album, body, comment_id=parent).cid
+                if action == "track":
+                    album, wanted = args
+                    if client.is_album_tracked(album) != wanted:
+                        client.toggle_album_tracking(album)
+                    return
+                if action in ("tag-add", "tag-remove"):
+                    client.update_favorite_tags([args[0]], action=action[4:])
+                    return
+                method = {
+                    "folder-new": "create_favorite_folder", "folder-rename": "rename_favorite_folder",
+                    "folder-delete": "delete_favorite_folder", "move": "move_favorite_album",
+                    "unfavorite": "delete_favorite_album", "like": "like_album",
+                    "forget": "delete_watch_list", "delete-comment": "delete_comment",
+                }[action]
+                getattr(client, method)(*args)
+        except JmError:
+            raise
+        except Exception as error:
+            raise translate(error) from error
+
     def comments(self, number, page=1):
         """A page of the comments on comic number, newest first as the site gives them, and how many comments
         the site counts for the comic, replies left out, None where it does not say: ([comment], total), each
@@ -899,7 +964,7 @@ class Source:
         try:
             found = self.client().album_pagination(str(number), page=page)
             total = found.total if isinstance(found.total, int) else None
-            return [describe_comment(each) for each in found.content], total
+            return [describe_comment(each, self._auth.get("user_id")) for each in found.content], total
         except Exception as error:
             raise translate(error) from error
 
