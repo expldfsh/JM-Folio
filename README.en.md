@@ -44,7 +44,7 @@ The first time you open JMFolio, choose a folder for your library. It holds your
 - **Have a ZIP?** Drop it into the window or choose **Import → Import files…**. On an Intel Mac, use the menu. Tick the ZIP in the preview and click **Import selected**. Double-click the book in **My library** to start reading.
 - **Want to read online?** Choose **Explore JMComic → Connect to JMComic**. Once connected, enter a JM number or keywords and press Enter.
 
-[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.6 changes](docs/releases/1.0.6.md#english)
+[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.1.0 changes](docs/releases/1.1.0.md#english)
 
 You can read the sample ZIP offline. The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated.
 

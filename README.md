@@ -45,7 +45,7 @@
 - **有本地 ZIP**　把 ZIP 拖进窗口，或点「导入 → 导入文件…」（Intel Mac 请用菜单）。在预览里勾选文件，点「导入所选」，然后到「我的书库」双击作品。
 - **需要在线功能**　打开「探索 JMComic」→「连接 JMComic」。标签栏右侧显示「JM 已连接」后，输入 JM 号或关键词，按回车搜索。
 
-[各平台安装方法](docs/user-guide.md#install) · [试读《加班后的她》（示例 ZIP，6 页日文）](docs/examples/JM9900000101.zip) · [1.0.6 改动说明](docs/releases/1.0.6.md)
+[各平台安装方法](docs/user-guide.md#install) · [试读《加班后的她》（示例 ZIP，6 页日文）](docs/examples/JM9900000101.zip) · [1.1.0 改动说明](docs/releases/1.1.0.md)
 
 示例 ZIP 可直接离线阅读。示例作品、署名、账号和 JM 号均为虚构，封面和内页由 AI 生成。
 
