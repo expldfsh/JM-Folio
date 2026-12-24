@@ -25,6 +25,8 @@ try:
     from jmcomic import jm_exception
     from jmcomic.jm_task_context import DownloadControl
     from curl_cffi import CurlOpt
+    if not hasattr(jmcomic, "parse_metadata_opf") or not hasattr(jmcomic.JmApiClient, "get_decoded_image_by_detail"):
+        raise ImportError("The installed jmcomic is outdated. Install the project requirements.")
 except ImportError as error:
     # Without jmcomic JMFolio still opens as a library; every JM call raises Unavailable.
     jmcomic = jm_exception = DownloadControl = CurlOpt = None

@@ -39,6 +39,7 @@ HEAD = [
 ]
 
 IMAGE_FORMATS = {".webp", ".jpg", ".jpeg", ".png", ".gif"}
+COMIC_PAGE_FORMATS = IMAGE_FORMATS | {".avif", ".bmp"}
 
 SWIPE_PAGE = 60  # touchpad movement that turns a page in single-page reading
 

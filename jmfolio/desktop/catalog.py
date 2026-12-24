@@ -17,7 +17,7 @@ from jmfolio.desktop.constants import (
     BROWSE_LABELS,
     COLUMN_LABELS,
     HEAD,
-    IMAGE_FORMATS,
+    COMIC_PAGE_FORMATS,
     SIDE_COVER,
     TIME_SORTS,
     VIEW_SETTING,
@@ -59,7 +59,7 @@ class CatalogActions(Controller):
                 i
                 for i in z.infolist()
                 if not i.is_dir()
-                and Path(i.filename).suffix.lower() in IMAGE_FORMATS
+                and Path(i.filename).suffix.lower() in COMIC_PAGE_FORMATS
                 and "__MACOSX" not in i.filename.split("/")
                 and not Path(i.filename).name.startswith(".")
             ]

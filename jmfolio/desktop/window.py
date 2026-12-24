@@ -3,6 +3,7 @@
 from tkinter import messagebox, ttk
 
 from jmfolio.desktop.constants import (
+    COMIC_PAGE_FORMATS,
     FAVORITE_SORTS,
     JM_SORTS,
     MENU_EXPORT,
@@ -67,7 +68,7 @@ class MainWindow(Controller):
                 return
             allowed = tuple(dict.fromkeys(v.strip().lower().lstrip(".") for v in
                             extensions.get().replace("，", ",").split(",") if v.strip()))
-            if not set(allowed) <= {"jpg", "jpeg", "png", "gif", "webp", "avif", "bmp"}:
+            if not set(allowed) <= {ext[1:] for ext in COMIC_PAGE_FORMATS}:
                 messagebox.showinfo(window.title(), tr("Use comma-separated image extensions, such as JPG, PNG, WebP."), parent=window)
                 return
             try:

@@ -57,9 +57,9 @@ if errorlevel 1 (
   ".venv\Scripts\python.exe" -m pip install "boto3>=1.38,<2" "keyring>=25,<27" "pycryptodome>=3.15,<5"
   if errorlevel 1 echo R2 setup failed. The local library remains available.
 )
-".venv\Scripts\python.exe" -c "import jmcomic" >nul 2>nul
+".venv\Scripts\python.exe" -c "import jmcomic, sys; from pathlib import Path; sys.exit(('jmcomic==' + jmcomic.__version__) not in Path('requirements.txt').read_text(encoding='utf-8').splitlines())" >nul 2>nul
 if errorlevel 1 (
-  ".venv\Scripts\python.exe" -m pip install --only-binary=:all: "jmcomic==2.7.12"
+  ".venv\Scripts\python.exe" -m pip install --only-binary=:all: -c requirements.txt jmcomic
   if errorlevel 1 echo JM setup failed. JMFolio will open; JM search and downloads stay unavailable.
 )
 exit /b 0
