@@ -1512,4 +1512,13 @@ ZH = {
     "Reply to {name}": "回复 {name}",
     "Posting publicly as {user} on JM{number}.": "将以「{user}」的身份在 JM{number} 公开发表。",
     "Post publicly to JM": "公开发表到 JM",
+    "Allowed image extensions": "允许下载的图片格式",
+    "Leave blank for all. Example JPG, PNG, WebP. If any page is excluded, the download stops to avoid an incomplete book.": "留空允许所有格式。可填写 JPG, PNG, WebP。遇到未允许的格式会停止下载，以免保存缺页的漫画。",
+    "Use comma-separated image extensions, such as JPG, PNG, WebP.": "请用逗号分隔图片格式，如 JPG, PNG, WebP。",
+    "A .{ext} page is blocked. Check Download settings and retry.": "有一页是 .{ext} 格式。请在「下载设置」中允许该格式后重试。",
+    "damaged image": "图片不完整",
+    "no response": "连接超时",
+    "download failed": "下载失败",
+    "Chapter {chapter}, page {page} · {reason}": "第 {chapter} 章第 {page} 页 · {reason}",
+    "Retry missing pages": "重试缺失页面",
 }

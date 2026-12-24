@@ -181,6 +181,7 @@ def open_desktop(app: Application):
     settings = read_settings(app.library)
     app.session.load_routes(settings)
     app.download_threads = image_threads(settings.get("image_threads")) or DEFAULT_IMAGE_THREADS
+    app.download_suffixes = tuple(settings.get("download_suffixes") or ())
     # A language chosen in this library wins over the system language.
     set_language(settings.get("language") or system_language())
     app.root.title(window_title())
@@ -392,6 +393,8 @@ def shutdown(app: Application):
         volume.closed()
     app.pool.shutdown(wait=False, cancel_futures=True)
     app.jm_pool.shutdown(wait=False, cancel_futures=True)
+    for task in app.tasks.rows.values():
+        app.tasks.forget_pages(task)
     app.db.close()
     app.library_lock.release()
 

@@ -80,6 +80,8 @@ class Tasks:
             "screenshots only": False,
             "updated": self.app.catalog.result_of(key).get("updated", ""),
         }
+        if old and old.get("resume"):
+            task["resume"] = old.pop("resume")
         self.rows[task["id"]] = self.newest[(kind, key)] = task
         return task
 
@@ -173,12 +175,19 @@ class Tasks:
                 app.trash_window["fill"]()
             app.progress.show_tasks()
 
+    @staticmethod
+    def forget_pages(task):
+        resume = task.pop("resume", None)
+        if resume:
+            shutil.rmtree(resume[0], ignore_errors=True)
+
     def remove(self, chosen):
         """Take the rows of the tasks in chosen that are over off the list, the failed ones too. The library is
         not touched. A task that waits or runs stays: it has to be canceled first."""
         removed = set()
         for task in chosen:
             if task["state"] in RESULTS and task["id"] in self.rows:
+                self.forget_pages(task)
                 del self.rows[task["id"]]
                 removed.add(task["key"])
                 if self.newest.get((task["kind"], task["key"])) is task:
@@ -397,7 +406,8 @@ class Tasks:
             if control.is_cancelled:
                 raise app.jm_source.Cancelled()
             details, pages = session.download(
-                task["key"][2:], folder / "pages", control=control, progress=report, image_threads=task["threads"]
+                task["key"][2:], folder / "pages", control=control, progress=report, image_threads=task["threads"],
+                verified=task.setdefault("verified", {}), suffixes=task.get("suffixes", ())
             )
         finally:
             self.download_slot.release()
@@ -500,7 +510,7 @@ class Tasks:
             error=None,
             pages=0,
             left=None,
-            threads=app.download_threads,
+            threads=app.download_threads, suffixes=app.download_suffixes,
         )
         self.running["download"] = task
         task["control"] = app.jm_source.new_control()
@@ -511,7 +521,12 @@ class Tasks:
 
         def work():
             try:
-                folder = result["folder"] = Path(tempfile.mkdtemp(prefix=f"jm-{key}-", dir=app.temp_dir))
+                resume = task.pop("resume", None)
+                if resume:
+                    folder, task["verified"] = resume
+                else:
+                    folder = Path(tempfile.mkdtemp(prefix=f"jm-{key}-", dir=app.temp_dir))
+                result["folder"] = folder
                 result.update(self.prepare_download(task, session, folder))
                 if task.get("destination") in ("both", "cloud"):
                     if not remote or task["target"] != app.cloud.identifier:
@@ -603,8 +618,13 @@ class Tasks:
                 # What the download leaves behind is counted before it is removed, for the report.
                 pages = folder / "pages"
                 task["pages"] = sum(1 for page in pages.rglob("*") if page.is_file()) if pages.is_dir() else 0
-                shutil.rmtree(folder, ignore_errors=True)
-                task["left"] = folder if folder.exists() else None
+                verified = task.pop("verified", {})
+                if (task["state"] == "failed" and verified and not self.stopping
+                        and getattr(task.get("error"), "step", None) == "pages"):
+                    task["resume"] = (folder, verified)
+                else:
+                    shutil.rmtree(folder, ignore_errors=True)
+                    task["left"] = folder if folder.exists() else None
         app.catalog.refresh(notice=False)
         # Between two comics: a JM component that arrived meanwhile takes over from here.
         app.session.try_new_component()
@@ -911,6 +931,7 @@ class Tasks:
             self.app.cloud.cancel_task(task)
             return
         if task["state"] == "waiting":
+            self.forget_pages(task)
             task["state"] = "cancelled"
             if task["kind"] == "cloud" and task["failed"]:
                 task["failed"](self.app.jm_source.Cancelled())
@@ -928,6 +949,7 @@ class Tasks:
 
     def cancel_waiting(self):
         for task in self.waiting():
+            self.forget_pages(task)
             task["state"] = "cancelled"
             if task["kind"] == "cloud" and task["failed"]:
                 task["failed"](self.app.jm_source.Cancelled())

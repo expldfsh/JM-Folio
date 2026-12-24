@@ -68,6 +68,14 @@ class Progress(Controller):
                 if app.JM.user
                 else tr("The comic does not exist, or only logged-in accounts can see it")
             )
+        if isinstance(error, app.jm_source.FormatExcluded):
+            return tr("A .{ext} page is blocked. Check Download settings and retry.", ext=error)
+        if getattr(error, "place", None):
+            chapter, page = error.place
+            reason = (tr("damaged image") if error.damaged else
+                      tr("no response") if error.no_response else tr("download failed"))
+            return tr("Chapter {chapter}, page {page} · {reason}",
+                      chapter=chapter, page=page, reason=reason)
         if isinstance(error, app.jm_source.Incomplete):
             counts = {"received": error.received, "total": error.total}
             if error.no_response:
@@ -266,7 +274,7 @@ class Progress(Controller):
                     lambda: app.account.log_in(then=lambda: app.tasks.retry(task)),
                 )
             ]
-        choices = [(tr("Try again"), lambda: app.tasks.retry(task))]
+        choices = [(tr("Retry missing pages") if task.get("resume") else tr("Try again"), lambda: app.tasks.retry(task))]
         if isinstance(error, app.jm_source.Unreachable) or getattr(error, "no_response", False):
             choices.append((tr("Test connection…"), app.account.test_connection))
         return choices

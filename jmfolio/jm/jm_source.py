@@ -94,6 +94,10 @@ class CheckInFailed(JmError):
     """The site would not check the account in. The message is the site's own words."""
 
 
+class FormatExcluded(JmError):
+    """The user's download allowlist would leave holes in this edition."""
+
+
 class NoPages(JmError):
     """The site gave an empty page list for a chapter, also when asked again and on its other servers."""
     step = "chapter"
@@ -1124,7 +1128,7 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def download(self, number, folder, progress=None, control=None, *, image_threads=None):
+    def download(self, number, folder, progress=None, control=None, *, image_threads=None, verified=None, suffixes=()):
         """Download the whole comic into folder. Returns (details, page files in reading order).
 
         progress(report) is called from download threads with a dict: "step" is "details" while the comic's
@@ -1138,12 +1142,17 @@ class Source:
         """
         client = self.client()
         complete = self.page_list
+        jmcomic.JmModuleConfig.FLAG_ATOMIC_SAVE_IMAGE = True
         option = jmcomic.JmOption.construct(self._settings(folder, image_threads))
         control = control if control is not None else new_control()
         state = {"step": "details", "pages": 0, "total": 0, "chapter": 0, "chapters": 0}
         counted = {"pages": 0, "chapters": 0, "failure": None}
         chapters = {}
         downloaded = {}
+        # The desktop owns a per-task index of validated pages for an explicit retry.
+        # Never trust an arbitrary file just because the crawler's path already exists.
+        validate = verified is not None or isinstance(client, _ApiClient)
+        verified = {} if verified is None else verified
         lock = threading.Lock()
 
         def report():
@@ -1203,6 +1212,25 @@ class Source:
                     report()
                 super().before_photo(photo)
 
+            def before_image(self, image, img_save_path):
+                path = Path(img_save_path)
+                suffix = Path(image.filename).suffix.lower().lstrip(".")
+                if suffixes and suffix not in suffixes:
+                    raise FormatExcluded(suffix)
+                if validate:
+                    # A chapter may have been reordered since a failed attempt.
+                    identity = (str(image.from_photo.photo_id), image.index, urlsplit(image.download_url).path)
+                    image.folio_identity = identity
+                    if image.exists and verified.get(path) != identity:
+                        path.unlink(missing_ok=True)
+                        image.exists = False
+                super().before_image(image, img_save_path)
+
+            def on_image_failed(self, image, error):
+                with lock:
+                    counted.setdefault("place", (state["chapter"], image.index))
+                super().on_image_failed(image, error)
+
             def download_by_image_detail(self, image):
                 try:
                     return super().download_by_image_detail(image)
@@ -1213,6 +1241,19 @@ class Source:
                     raise
 
             def after_image(self, image, img_save_path):
+                if validate:
+                    from PIL import Image
+                    path = Path(img_save_path)
+                    try:
+                        with Image.open(path) as page:
+                            page.load()
+                    except Exception:
+                        verified.pop(path, None)
+                        path.unlink(missing_ok=True)
+                        with lock:
+                            counted["damaged"] = True
+                        raise
+                    verified[path] = image.folio_identity
                 super().after_image(image, img_save_path)
                 with lock:
                     downloaded[str(image.from_photo.photo_id), image.index] = Path(img_save_path)
@@ -1240,6 +1281,8 @@ class Source:
                 problem = Incomplete(str(error), received, total)
                 problem.no_response = stalled
             problem.step = step
+            problem.place = counted.get("place")
+            problem.damaged = bool(counted.get("damaged"))
             if problem is not error:
                 problem.__cause__ = error
             raise problem
