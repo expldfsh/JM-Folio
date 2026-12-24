@@ -199,7 +199,7 @@ class JMTools(Controller):
         option(tr("Like on JM…"), lambda: self.confirm(
             tr("Like on JM…"), tr("Like JM{number} with your JM account?", number=number),
             "like", number))
-        info = app.jm_results["details"].get(number, {})
+        info = app.jm_results["details"].get(number) or {}
         if info.get("series_id") != "0" or app.jm_results["browse"] == "tracking":
             option(tr("Check or change series tracking…"), lambda: self.tracking(number))
         if app.jm_results["browse"] == "history":

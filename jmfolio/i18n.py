@@ -1499,4 +1499,10 @@ ZH = {
     "Weekly series": "每周连载",
     "JM viewing history": "JM 观看历史",
     "Tracked series": "我的追更",
+    "My JM activity": "我的 JM 活动",
+    "View JM profile…": "查看 JM 个人资料…",
+    "Make up": "补签",
+    "No profile bio.": "尚未填写个人简介。",
+    "Request a JM check-in for {date}? JM determines eligibility and any cost.": "申请补签 {date} 吗？补签资格及可能的扣费由 JM 决定。",
+    "This day is already checked in.": "该日期已签到。",
 }

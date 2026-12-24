@@ -907,8 +907,25 @@ class Source:
         try:
             client, uid = self._account_client()
             data = client.get_user_profile(user_id=uid)
-            return {field: str(data.get(field) or "").strip()
-                    for field in ("nickname", "username", "description", "intro", "photo", "avatar")}
+            details = {field: str(data.get(field) or "").strip()
+                       for field in ("nickname", "username", "description", "intro")}
+            photo = str(data.get("avatar") or data.get("photo") or "")
+            if photo:
+                # Only accept JM image routes, never a profile-supplied third-party host.
+                try:
+                    url = urlsplit(photo)
+                    hosts = jmcomic.JmModuleConfig.DOMAIN_IMAGE_LIST
+                    if url.scheme == "https" and url.netloc in hosts:
+                        image = photo
+                    elif re.fullmatch(r"[\w-]+\.(?:jpg|png|webp|gif)", photo, re.I) and hosts:
+                        image = f"https://{hosts[0]}/media/users/{photo}"
+                    else:
+                        image = ""
+                    if image:
+                        details["image"] = bytes(client.get_jm_image(image).content)
+                except Exception:
+                    pass  # A missing avatar does not make the profile unavailable.
+            return details
         except Exception as error:
             raise translate(error) from error
 
