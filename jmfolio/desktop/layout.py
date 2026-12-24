@@ -19,6 +19,7 @@ from jmfolio.desktop.constants import (
     VIEW_LABELS,
     ZOOMS,
 )
+from jmfolio.desktop.exchange import choose_export
 from jmfolio.desktop.help_text import hint, online_read_hint
 from jmfolio.desktop.metadata import natural
 from jmfolio.desktop.progress import task_operation
@@ -43,6 +44,7 @@ def build_menus(app: Application):
     app.library_menu.add_command(label=tr("Switch library…"), command=app.startup.switch_library)
     app.library_menu.add_command(label=tr("Export to Excel…"), command=app.imports.export)
     app.library_menu.add_command(label=tr("Recently Deleted…"), command=app.files.recently_deleted)
+    app.library_menu.add_command(label=tr("Export comics…"), command=lambda: choose_export(app))
     app.library_menu.add_command(label=tr("Task list…"), command=app.task_list.show)
     app.library_menu.add_command(label=tr("Download settings…"), command=app.window.download_settings)
     app.library_menu.add_separator()

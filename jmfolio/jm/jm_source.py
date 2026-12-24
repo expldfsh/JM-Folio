@@ -291,6 +291,31 @@ def permanent_website():
     return getattr(getattr(jmcomic, "JmModuleConfig", None), "JM_REDIRECT_URL", "") if jmcomic is not None else ""
 
 
+def parse_metadata(fmt, text):
+    """Use only the component's safe, offline parsers. No file lookup from an archive member."""
+    if not jmcomic:
+        return {}
+    if fmt in ("comicinfo", "opf") and re.search(r"<!\s*(?:DOCTYPE|ENTITY)", text, re.I):
+        raise ValueError("XML declarations are not supported")
+    if fmt == "yaml":
+        import yaml
+        # A metadata file has no need for references, merge keys or custom constructors.
+        for token in yaml.scan(text, Loader=yaml.SafeLoader):
+            if isinstance(token, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken)):
+                raise ValueError("Unsupported YAML metadata")
+    return getattr(jmcomic, "parse_metadata_" + fmt)(text)
+
+
+def serialize_metadata(fmt, data, *, cover=False):
+    from types import SimpleNamespace
+    if not jmcomic:
+        raise Unavailable(MISSING)
+    if fmt == "opf":
+        album = SimpleNamespace(id=data["album_id"], author="", **data)
+        return jmcomic.serialize_metadata_opf(album, include_cover=cover)
+    return getattr(jmcomic, "serialize_metadata_" + fmt)(data)
+
+
 def category_choices(data):
     """Normalize nested JM category lists into (slug, title, [(subslug, title)]) rows."""
     def entries(nodes):
