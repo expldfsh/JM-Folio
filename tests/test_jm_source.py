@@ -346,7 +346,7 @@ class JmSourceTests(unittest.TestCase):
             request.return_value = self.reply({"msg": "Jcoin:10 EXP:10"})
             self.assertEqual(source.check_in("72"), {"state": "done", "coins": 10, "exp": 10, "message": "Jcoin:10 EXP:10"})
             self.assertEqual((request.call_args.args, request.call_args.kwargs),
-                             ((client.API_DAILY_CHK,), {"get": False, "require_success": False, "data": {"user_id": "7", "daily_id": "72"}}))
+                             ((client.API_DAILY_CHK,), {"get": False, "require_success": False, "retry_times": 0, "data": {"user_id": "7", "daily_id": "72"}}))
             request.return_value = None
             request.side_effect = [self.reply(calendar), self.reply({"msg": "今天已经签到过了"})]
             self.assertEqual(source.check_in()["state"], "already")

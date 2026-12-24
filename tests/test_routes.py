@@ -150,7 +150,7 @@ class ClientTests(unittest.TestCase):
             seen.append(urlsplit(url).hostname)
             if seen[-1] == HOSTS[0]:
                 raise OSError("offline")
-            return SimpleNamespace(request=SimpleNamespace(url=url), status_code=200, text='{"code":200}')
+            return SimpleNamespace(url=url, request=SimpleNamespace(url=url), status_code=200, text='{"code":200}')
 
         with patch.object(client.postman, "get", side_effect=get):
             client.get("/setting")

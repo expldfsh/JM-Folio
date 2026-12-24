@@ -32,7 +32,7 @@ except ImportError as error:
 else:
     MISSING = ""
 
-INTERFACE = 9
+INTERFACE = 10
 # A request gives up when the site does not connect within this many seconds, or sends nothing for as long.
 NO_RESPONSE_LIMIT = 10
 # Tries of one request, the first one included.
@@ -165,6 +165,8 @@ def translate(error):
         return error
     if jm_exception is None:
         return Unavailable(MISSING)
+    if isinstance(error, jm_exception.AuthExpiredException):
+        return LoggedOut("the site refused this session")
     if isinstance(error, jm_exception.MissingAlbumPhotoException):
         return NotFound(str(error))
     if isinstance(error, jm_exception.DownloadCancelledException):
@@ -486,6 +488,8 @@ class Source:
         # The account's details as describe_account gives them, from the login or from account(); None until then.
         self.profile = None
         self._auth = {}
+        # A bearer token belongs only to this live account, never the persisted cookie record.
+        self._jwt = None
         self._lock = threading.Lock()
         self._account_lock = threading.Lock()
         self._option = None
@@ -516,6 +520,7 @@ class Source:
         client.routes = self.routes
         client._username = self._auth.get("username")
         client._user_id = self._auth.get("user_id")
+        client.jwt_token = self._jwt
         return client
 
     def client(self):
@@ -560,6 +565,11 @@ class Source:
         list came empty (see EMPTY_LIST_PAUSES), of the same server and then of the others. Returns the
         chapter, whose list is still empty when every answer was, and the client that got the list, which
         is the one to ask next."""
+        # 2.7.13+ validates /chapter and changes domains inside request_with_retry.
+        # Never multiply that budget by the fallback for unvalidated clients.
+        if isinstance(client, jmcomic.JmApiClient):
+            return photo, client
+
         def ask(using):
             fresh = using.get_photo_detail(photo.photo_id, fetch_album=False)
             fresh.from_album = album
@@ -685,6 +695,8 @@ class Source:
                     if user_id and self._auth.get("user_id") and user_id != self._auth["user_id"]:
                         raise LoggedOut("the saved login belongs to another account")
                     self._keep_account_cookies(client, reply, data.get("s"))
+                    if data.get("jwttoken"):
+                        self._jwt = client.jwt_token = data["jwttoken"]
                     # Older saved logins can lack the account number needed by the check-in calendar.
                     if user_id and not self._auth.get("user_id"):
                         self._auth = {**self._auth, "user_id": user_id}
@@ -712,7 +724,7 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def check_in(self, calendar_id=None):
+    def check_in(self, calendar_id=None, *, day=None):
         """Check the account that is logged in in for today, on the check-in calendar_id names, or on this
         month's. Returns {"state", "coins", "exp", "message"}: state is "done" when it was checked in now,
         with the rewards the site names, and "already" when it had been today; message is the site's words.
@@ -720,8 +732,12 @@ class Source:
         try:
             client, user_id = self._account_client()
             calendar_id = calendar_id or self.calendar()["id"]
+            # Match daily_checkin but keep the raw refusal and the site's failure message.
+            payload = {"user_id": user_id, "daily_id": calendar_id}
+            if day is not None:
+                payload["date"] = str(day)
             reply = client.req_api(client.API_DAILY_CHK, get=False, require_success=False,
-                                   data={"user_id": user_id, "daily_id": calendar_id})
+                                   retry_times=0, data=payload)
             if self._refused(reply):
                 raise LoggedOut("the site does not accept this session's login")
             data = reply.res_data
@@ -789,7 +805,12 @@ class Source:
             data = self._favorites_page(page, order, folder)
             if data is None:
                 # Give a transient refusal one more read of exactly this page, without posting to /login.
-                time.sleep(1)
+                stopped = self.routes.stopped
+                if stopped is not None:
+                    if stopped.wait(1):
+                        raise Cancelled()
+                else:
+                    time.sleep(1)
                 data = self._favorites_page(page, order, folder)
                 if data is None:
                     raise LoggedOut("the site refused this favorites request")
@@ -843,6 +864,7 @@ class Source:
         except Exception as error:
             raise Unreachable(f"{type(error).__name__}: {error}") from error
         self.user = username
+        self._jwt = getattr(client, "jwt_token", None)
         self._auth = dict(username=username, cookies=dict(client.get_meta_data("cookies") or {}),
                           user_id=str(getattr(client, "_user_id", "") or ""))
         # The site describes the account in its answer to the login: no request is needed to show it.
@@ -858,6 +880,7 @@ class Source:
     def restore_session(self, record):
         """Install saved credentials only after the user has requested a connection."""
         with self._lock:
+            self._jwt = None
             self._auth = dict(record)
             self.user = record["username"]
             self._option = None
@@ -876,9 +899,12 @@ class Source:
     def logout(self):
         """Forget the login by starting a new session."""
         with self._lock:
+            if self._routed_client is not None:
+                self._routed_client.jwt_token = None
             self._option = None
             self._routed_client = None
             self._auth = {}
+            self._jwt = None
             self.user = None
             self.profile = None
 

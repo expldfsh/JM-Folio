@@ -20,7 +20,7 @@ import zipfile
 from jmfolio.app_paths import program_data_dir
 
 # The jm_source interface this JMFolio was built for.
-INTERFACE = 9
+INTERFACE = 10
 NAMES = ("jm_source", "jmcomic")
 BUILTIN_SOURCE = "jmfolio.jm.jm_source"
 
