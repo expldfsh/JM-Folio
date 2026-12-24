@@ -1502,7 +1502,7 @@ ZH = {
     "View JM profile…": "查看 JM 个人资料…",
     "Make up": "补签",
     "No profile bio.": "尚未填写个人简介。",
-    "Request a JM check-in for {date}? JM determines eligibility and any cost.": "申请补签 {date} 吗？补签资格及可能的扣费由 JM 决定。",
+    "Make up the missed check-in for {year}-{month}-{day}?": "确认补签 {year} 年 {month} 月 {day} 日吗？",
     "This day is already checked in.": "该日期已签到。",
     "Post a comment…": "发表评论…",
     "Reply": "回复",

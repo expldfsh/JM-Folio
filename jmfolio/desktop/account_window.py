@@ -344,8 +344,9 @@ class AccountWindow:
 
     def make_up(self, day):
         session = self.session
-        if messagebox.askokcancel(tr("Make up"), tr("Request a JM check-in for {date}? JM determines eligibility and any cost.", date=day),
-                                  parent=self.window) and self.session is session:
+        prompt = tr("Make up the missed check-in for {year}-{month}-{day}?",
+                    year=day.year, month=day.month, day=day.day)
+        if messagebox.askokcancel(tr("Make up"), prompt, parent=self.window) and self.session is session:
             self.check_in(day)
 
     def check_in(self, day=None):
