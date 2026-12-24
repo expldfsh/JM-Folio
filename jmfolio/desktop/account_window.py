@@ -333,7 +333,7 @@ class AccountWindow:
             if data.get("image"):
                 try:
                     with Image.open(BytesIO(data["image"])) as avatar:
-                        avatar.thumbnail((96, 96))
+                        avatar.thumbnail((theme.px(96),) * 2, Image.Resampling.LANCZOS)
                         win.avatar = ImageTk.PhotoImage(avatar, master=win)
                         ttk.Label(frame, image=win.avatar).pack(anchor="w")
                 except (ValueError, OSError, Image.DecompressionBombError):

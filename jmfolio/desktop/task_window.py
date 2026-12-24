@@ -77,7 +77,7 @@ class TaskList:
             ("status", tr("Status"), 320, 160),
         ):
             table.heading(column, text=label)
-            table.column(column, width=width, minwidth=narrowest, stretch=column != "operation")
+            table.column(column, width=theme.px(width), minwidth=theme.px(narrowest), stretch=column != "operation")
         self.boxes = Checkboxes(table)
         trade_column_widths(table, fixed=("check",))
         scrollbar = ttk.Scrollbar(frame, command=table.yview)
@@ -164,9 +164,7 @@ class TaskList:
                 return
             if self.app.WINDOWING == "x11" and window.tk.getboolean(window.attributes("-zoomed")):
                 return
-            bounds = dict(
-                x=window.winfo_x(), y=window.winfo_y(), width=window.winfo_width(), height=window.winfo_height()
-            )
+            bounds = dialogs.window_bounds(window)
             settings = read_settings(self.app.library)
             if settings.get("task_window") != bounds:
                 write_settings(self.app.library, {**settings, "task_window": bounds})

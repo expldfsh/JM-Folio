@@ -162,10 +162,16 @@ def screen_middle(window, width, height, near=None):
     return max(left, left + (right - left - outer_width) // 2), max(top, top + (bottom - top - outer_height) // 2)
 
 
+def window_bounds(window):
+    """Store logical coordinates so a DPI change does not resize a saved window twice."""
+    return dict(x=theme.logical_px(window.winfo_x()), y=theme.logical_px(window.winfo_y()),
+                width=theme.logical_px(window.winfo_width()), height=theme.logical_px(window.winfo_height()))
+
+
 def fit_saved_window(window, near, saved, default, minimum):
     """Restore normal bounds, even if a monitor moved or the zoom changed."""
     try:
-        x, y, width, height = (int(saved[k]) for k in ("x", "y", "width", "height"))
+        x, y, width, height = (theme.display_px(int(saved[k])) for k in ("x", "y", "width", "height"))
         if width <= 0 or height <= 0 or any(abs(v) > 1000000 for v in (x, y, width, height)):
             raise ValueError
     except (KeyError, TypeError, ValueError, OverflowError):

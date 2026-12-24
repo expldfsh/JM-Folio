@@ -356,7 +356,7 @@ class CatalogActions(Controller):
 
                 def load_cover():
                     with Image.open(path) as im:
-                        im.thumbnail((theme.px(SIDE_COVER[0]), theme.px(SIDE_COVER[1])))
+                        im.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                         return ImageTk.PhotoImage(im)
 
         if cover is None and app.cloud.books.get(key, {}).get("cover"):
@@ -365,7 +365,7 @@ class CatalogActions(Controller):
 
             def load_cover():
                 with Image.open(BytesIO(base64.b64decode(cloud_doc["cover"]))) as image:
-                    image.thumbnail(tuple(theme.px(n) for n in SIDE_COVER))
+                    image.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                     return ImageTk.PhotoImage(image.copy())
 
         listed = m.get("Pages", "")

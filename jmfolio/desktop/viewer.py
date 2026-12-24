@@ -41,7 +41,7 @@ class ReaderWindow(Controller):
         win = dialogs.Window(app.root)
         app.readers[volume.id] = win
         # Upright like a page; a screen that is not as tall gets its own height.
-        fit_window(win, 1050, 1680)
+        fit_window(win, 1050, 1680, minimum=(650, 320))
         win.title(volume.title)
         palette = ttk.Style(win)
         palette.configure("Reader.TFrame", background=theme.color("reader"))
@@ -64,7 +64,6 @@ class ReaderWindow(Controller):
             chapter_bar.pack(fill="x")
         tools_bar = ttk.Frame(win, style="Reader.TFrame", padding=(12, 4, 12, 8))
         tools_bar.pack(fill="x")
-        win.minsize(min(650, app.root.winfo_screenwidth() - 30), 320)
         frame = ttk.Frame(win)
         frame.pack(fill="both", expand=True)
         frame.rowconfigure(0, weight=1)

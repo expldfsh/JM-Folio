@@ -108,7 +108,7 @@ class SelectionActions(Controller):
         if photo is None and number in app.jm_cover_data:
             try:
                 with Image.open(BytesIO(app.jm_cover_data[number])) as picture:
-                    picture.thumbnail((theme.px(SIDE_COVER[0]), theme.px(SIDE_COVER[1])))
+                    picture.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                     photo = app.jm_covers[number] = ImageTk.PhotoImage(picture)
             except Exception:
                 # The text and the download do not depend on the picture.

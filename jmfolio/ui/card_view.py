@@ -13,7 +13,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import font as tkfont
 
-from PIL import ImageTk
+from PIL import Image, ImageTk
 
 from jmfolio.ui import theme
 
@@ -59,7 +59,7 @@ class Thumbnails:
     @staticmethod
     def make(load, box):
         with load() as image:
-            image.thumbnail(box)
+            image.thumbnail(box, Image.Resampling.LANCZOS)
             return image.convert("RGB")
 
     def poll(self):

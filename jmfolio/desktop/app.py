@@ -153,26 +153,17 @@ def open_desktop(app: Application):
     if app.SWITCH_CHILD or app.SELF_TEST:
         app.root.withdraw()
     app.root.title(window_title())
-    fit_window(app.root, 1680, 1050)
-    app.root.minsize(820, 520)
     # The last library is remembered next to the program, so deleting the program folder
     # and the library leaves nothing behind. None means this copy saves no pointer.
     app.POINTER = pointer_file()
 
-    theme.zoom = app.startup.saved_zoom()
-    if theme.zoom != 1.0:
-        # Everything measured in points follows: the text and the theme's own spacing. Sizes written in pixels
-        # go through theme.px().
-        app.root.tk.call("tk", "scaling", float(app.root.tk.call("tk", "scaling")) * theme.zoom)
-
+    theme.configure_scaling(app.root, app.startup.saved_zoom())
     app.last_window = app.startup.saved_window()
-    if app.last_window is not None:
-        # The size it had, or as much of it as the screen has room for, and never less than the least size.
-        app.least = app.root.minsize()
-        fit_window(app.root, max(app.last_window[0], app.least[0]), max(app.last_window[1], app.least[1]))
-        # A window that opens hidden and is shown later is maximized then (see the end of this file).
-        if app.last_window[2] and not app.SWITCH_CHILD:
-            app.startup.maximize(app.root)
+    size = app.last_window[:2] if app.last_window else (1680, 1050)
+    fit_window(app.root, *size, minimum=(820, 520))
+    # A window that opens hidden and is shown later is maximized then (see the end of this file).
+    if app.last_window and app.last_window[2] and not app.SWITCH_CHILD:
+        app.startup.maximize(app.root)
     # Until a library is open, the colors are the system's light or dark ones.
     app.style = theme.start(app.root)
     theme.apply(app.root, theme.resolve("system", app.root))
