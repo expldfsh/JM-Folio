@@ -108,7 +108,7 @@ Select a book to see its details and cover. Choose an action based on what you w
 
 **View or cancel tasks.** Click the progress area or open **Library → Task list…**. New downloads leave this window closed. Closing it lets downloads continue, and JMFolio remembers its size and position. Only a complete, checked book is added. A canceled task reports how many partial pages were cleared. If pages are missing, the connection fails or the disk fills up, the failure or pause stays visible at the bottom. Click it to see the reason, fix the problem and select **Try again**.
 
-**Retry missing pages.** After an interrupted download, the task details show how many pages are available for reuse. **Retry missing pages** reuses verified pages that still match and fetches damaged or missing ones. Removing the task or closing the library clears the partial download.
+**Retry missing pages.** After an interrupted download, the task details show how many pages are available for reuse. **Retry missing pages** reuses verified pages that still match and fetches damaged or missing ones. Removing the task, disconnecting from JM, switching accounts or closing the library clears the partial download.
 
 In **Library → Download settings…**, choose the number of simultaneous requests and optionally enter allowed image extensions, such as `JPG, PNG, WebP`. Leave the list blank to accept all formats. If the list excludes a page, the download stops to prevent saving an incomplete book.
 

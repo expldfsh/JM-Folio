@@ -9,6 +9,7 @@ import tempfile
 from PIL import Image
 
 from jmfolio.desktop.app import Application
+from jmfolio.desktop.queue import Tasks
 from jmfolio.desktop.volumes import OnlineVolume
 from jmfolio.jm import jm_source as jm
 from jmfolio.updates import components, updater
@@ -230,6 +231,20 @@ class ReadingAndDownloadTests(TestCase):
         _, pages = source.download("123", self.path, verified=verified)
         self.assertEqual(calls, [1, 2, 2, 3, 4])
         self.assertEqual(len(pages), 4)
+
+    def test_switching_accounts_discards_only_partial_downloads(self):
+        keep = self.path / "library.zip"
+        keep.write_bytes(b"old")
+        folder = self.path / "part"
+        folder.mkdir()
+        page = folder / "p.jpg"
+        page.write_bytes(b"page")
+        tasks = Tasks(Application())
+        tasks.rows[1] = {"resume": (folder, {page: ("1", 1, "/p.jpg")}), "state": "failed"}
+        tasks.discard_partial_downloads()
+        self.assertNotIn("resume", tasks.rows[1])
+        self.assertFalse(folder.exists())
+        self.assertEqual(keep.read_bytes(), b"old")
 
     def test_suffix_filter_cannot_create_partial_archive(self):
         with self.assertRaises(jm.FormatExcluded):

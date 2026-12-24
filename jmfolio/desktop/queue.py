@@ -181,6 +181,11 @@ class Tasks:
         if resume:
             shutil.rmtree(resume[0], ignore_errors=True)
 
+    def discard_partial_downloads(self):
+        """Do not reuse an account's private pages in a different session."""
+        for task in self.rows.values():
+            self.forget_pages(task)
+
     def remove(self, chosen):
         """Take the rows of the tasks in chosen that are over off the list, the failed ones too. The library is
         not touched. A task that waits or runs stays: it has to be canceled first."""
@@ -518,7 +523,7 @@ class Tasks:
         self.running["download"] = task
         task["control"] = app.jm_source.new_control()
         session = app.JM
-        result = {}
+        result = {"session": session}
         remote = app.cloud.store if task.get("destination") in ("both", "cloud") else None
         public_meta = public_fields(app.catalog.book(key))
 
@@ -623,6 +628,7 @@ class Tasks:
                 task["pages"] = sum(1 for page in pages.rglob("*") if page.is_file()) if pages.is_dir() else 0
                 verified = task.pop("verified", {})
                 if (task["state"] == "failed" and verified and not self.stopping
+                        and result.get("session") is app.JM
                         and getattr(task.get("error"), "step", None) == "pages"):
                     task["resume"] = (folder, verified)
                 else:

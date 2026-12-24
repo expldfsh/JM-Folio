@@ -49,6 +49,8 @@ class Account(Controller):
         previous_id = app.JM.session_data().get("user_id")
         same_account = previous_id and previous_id == session.session_data().get("user_id")
         retry_page = app.favorite_results.get("retry_page") if same_account else None
+        if not same_account:
+            app.tasks.discard_partial_downloads()
         app.jm_tools.reset()
         for comments in app.comment_windows.values():
             comments.close()
