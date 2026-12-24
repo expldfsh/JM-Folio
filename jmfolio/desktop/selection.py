@@ -345,6 +345,8 @@ class SelectionActions(Controller):
         choices.append((tr("Comments"), lambda: self.show_comments(number, app.catalog.comic_title(key))))
         if active:
             choices.extend(app.progress.task_choices(task))
+        choices.append((tr("JM account actions…") if app.JM.user else tr("Log in to save to JM favorites…"),
+                        lambda: app.jm_tools.comic_menu(number)))
         offer(app.result_actions, app.result_choices, choices)
         for button, (text, _) in zip(app.result_choices, choices):
             if text == tr("Upload to cloud") and not app.cloud.writable:

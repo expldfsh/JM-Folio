@@ -425,7 +425,7 @@ def build_details(app: Application):
     app.result_panel = ttk.Frame(app.panels)
     app.result_actions = ttk.Frame(app.result_panel)
     app.result_actions.pack(fill="x")
-    app.result_choices = [ttk.Button(app.result_actions) for _ in range(8)]
+    app.result_choices = [ttk.Button(app.result_actions) for _ in range(10)]
     app.result_state = tk.StringVar()
     app.result_details = tk.StringVar()
     app.result_feedback = ttk.Frame(app.result_panel)
@@ -583,7 +583,9 @@ def build_results(app: Application):
     app.favorite_refresh = ttk.Button(
         app.favorite_bar, text=tr("Refresh"), command=lambda: app.browser.show_favorites(reload_page=1)
     )
-    app.favorite_refresh.pack(side="left", padx=(0, 10))
+    app.favorite_refresh.pack(side="left", padx=(0, 6))
+    ttk.Button(app.favorite_bar, text=tr("Manage JM folders…"),
+               command=app.jm_tools.folders).pack(side="left", padx=(0, 8))
     hint(app.favorite_refresh, tr("Ask JMComic for your favorites again."))
     ttk.Label(app.favorite_bar, textvariable=app.favorite_text).pack(side="left")
     # The column of boxes that Multi-select shows is the last one, so the values of the others keep their places.

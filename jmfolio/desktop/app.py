@@ -17,6 +17,7 @@ from jmfolio.app_paths import (
     resource_dir,
 )
 from jmfolio.desktop.account import Account
+from jmfolio.desktop.jm_actions import JMTools
 from jmfolio.desktop.account_window import AccountWindow
 from jmfolio.desktop.browser import Browser
 from jmfolio.desktop.catalog import CatalogActions
@@ -96,6 +97,7 @@ class Application:
         self.browser = Browser(self)
         self.selection = SelectionActions(self)
         self.account = Account(self)
+        self.jm_tools = JMTools(self)
         self.window = MainWindow(self)
         self.footer = Footer(self)
         self.help_text = Hints(self)
