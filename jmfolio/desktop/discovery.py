@@ -38,16 +38,18 @@ class Discovery(Controller):
         self.labels = {}
 
     def build(self, host):
+        controls = []
+
         def group(label, options):
             button = ttk.Menubutton(host, text=label)
             menu = tk.Menu(button, tearoff=False)
             button.configure(menu=menu)
             for item, command in options:
                 menu.add_command(label=item, command=command)
-            button.pack(side="left", padx=(0, 4))
+            controls.append(button)
 
         def button(label, command):
-            ttk.Button(host, text=label, command=command, width=0).pack(side="left", padx=(0, 4))
+            controls.append(ttk.Button(host, text=label, command=command, width=0))
 
         def pick(kind):
             return tr(BROWSE_LABELS[kind]), lambda: self.show(kind)
@@ -59,6 +61,24 @@ class Discovery(Controller):
             (tr("Browse categories…"), lambda: self.categories(True)),
             (tr("Trending tags…"), lambda: self.tags(False))])
         button(tr("Random picks"), lambda: self.show("random"))
+
+        # Use a second row before a narrow window or large fonts hide the rightmost controls.
+        columns = 0
+
+        def arrange(event=None):
+            nonlocal columns
+            widths = [widget.winfo_reqwidth() + 5 for widget in controls]
+            available = event.width if event else sum(widths)
+            count = next(n for n in (len(controls), 3, 2, 1)
+                         if n == 1 or sum(max(widths[i::n]) for i in range(n)) <= available)
+            if count == columns:
+                return
+            columns = count
+            for index, widget in enumerate(controls):
+                row, col = divmod(index, count)
+                widget.grid(row=row, column=col, sticky="ew", padx=(0, 4), pady=1)
+        arrange()
+        host.bind("<Configure>", arrange)
 
     def show(self, kind, options=None, caption=""):
         app = self.app

@@ -516,7 +516,9 @@ def build_results(app: Application):
     app.more_button = ttk.Button(app.result_bar, text=tr("More results"), command=app.browser.more_results)
     # Each list is loaded only when explicitly selected.
     app.browse_choice = tk.StringVar()
-    app.discovery.build(navigation)
+    controls = ttk.Frame(navigation)
+    controls.pack(side="left", fill="x", expand=True)
+    app.discovery.build(controls)
     app.refresh_button = ttk.Button(
         app.result_bar, text=tr("Refresh"), command=lambda: app.browser.browse_jm(again=True)
     )
@@ -544,6 +546,7 @@ def build_results(app: Application):
     # Above the list in My favorites.
     app.favorite_bar = ttk.Frame(app.body)
     app.favorite_text = tk.StringVar()
+    ttk.Label(app.favorite_bar, textvariable=app.favorite_text).pack(side="bottom", fill="x", pady=(4, 0))
     ttk.Button(app.favorite_bar, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
         side="right"
     )
@@ -561,7 +564,7 @@ def build_results(app: Application):
     )
     # The account's folders, shown once it is known to have any (see show_favorite_bar).
     app.folder_label = ttk.Label(app.favorite_bar, text=tr("Folder:"))
-    app.folder_box = ttk.Combobox(app.favorite_bar, state="readonly", width=18)
+    app.folder_box = ttk.Combobox(app.favorite_bar, state="readonly", width=15)
     app.folder_box.bind("<<ComboboxSelected>>", app.browser.choose_folder)
     hint(app.folder_box, tr("Show one of the account's folders of favorites, or all favorites."))
     app.favorite_relogin = ttk.Button(
@@ -574,7 +577,6 @@ def build_results(app: Application):
     ttk.Button(app.favorite_bar, text=tr("Manage JM folders…"),
                command=app.jm_tools.folders).pack(side="left", padx=(0, 8))
     hint(app.favorite_refresh, tr("Ask JMComic for your favorites again."))
-    ttk.Label(app.favorite_bar, textvariable=app.favorite_text).pack(side="left")
     # The column of boxes that Multi-select shows is the last one, so the values of the others keep their places.
     app.tree = Catalog(
         app.body,

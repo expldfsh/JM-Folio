@@ -165,7 +165,7 @@ class Browser(Controller):
         # Above the list: Explore's lists, with its search button beside the box, or the row of the favorites.
         for bar, shown in ((app.result_bar, jm), (app.favorite_bar, favorites)):
             if shown:
-                bar.pack(side="top", fill="x", pady=(0, 6), before=app.scroll)
+                bar.pack(side="top", fill="x", pady=(0, 6), before=app.side)
             else:
                 bar.pack_forget()
         if jm:
@@ -635,7 +635,7 @@ class Browser(Controller):
         if not app.jm_results["busy"] and (more_filtered or (0 < shown and (
                 shown < app.jm_results["total"] or (app.jm_results["browse"] == "updates" and not app.jm_results.get("end"))))):
             if not app.more_button.winfo_manager():
-                app.more_button.pack(side="right", padx=6)
+                app.more_button.pack(side="right", padx=6, before=app.result_label)
         else:
             app.more_button.pack_forget()
         app.catalog.show_empty_state()
