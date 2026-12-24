@@ -733,7 +733,7 @@ class Files(Controller):
         def replace_zip(fingerprint):
             nonlocal working
             chosen = filedialog.askopenfilename(
-                parent=window, title=tr("Choose the new ZIP"), filetypes=[("ZIP", "*.zip")]
+                parent=window, title=tr("Choose the new ZIP"), filetypes=[("ZIP / CBZ", "*.zip *.cbz")]
             )
             regrab()
             if not chosen:

@@ -92,7 +92,7 @@ def dropped_paths(items):
         if item.is_dir():
             try:
                 inside = sorted(
-                    (p for p in item.iterdir() if p.suffix.lower() in (".zip", ".xlsx") and p.is_file()),
+                    (p for p in item.iterdir() if p.suffix.lower() in (".zip", ".cbz", ".xlsx") and p.is_file()),
                     key=lambda p: natural(p.name),
                 )
             except OSError:
@@ -183,6 +183,13 @@ class Imports(Controller):
         app.root.wait_window(dialog)
         return result[0] if result else None
 
+    def prepare_preview(self, path):
+        from jmfolio.library.exchange import embedded_details
+        prepared = self.prepare_import(path)
+        if path.suffix.lower() in (".zip", ".cbz"):
+            return prepared, embedded_details(path, self.app.jm_source.parse_metadata)
+        return prepared, {}
+
     def prepare_import(self, path):
         extension = path.suffix.lower()
         if extension == ".xlsx":
@@ -191,7 +198,7 @@ class Imports(Controller):
             with Image.open(path) as original:
                 picture = ImageOps.exif_transpose(original)
             return prepare_screenshot(picture)
-        if extension == ".zip":
+        if extension in (".zip", ".cbz"):
             return self.app.catalog.index_zip(path), file_digest(path)
         raise ValueError(tr("Choose a ZIP, XLSX, PNG, JPEG or WebP file"))
 
@@ -415,7 +422,7 @@ class Imports(Controller):
         paths = filedialog.askopenfilenames(
             parent=parent or self.app.root,
             filetypes=[
-                (tr("Catalog files"), "*.zip *.xlsx *.png *.jpg *.jpeg *.webp *.jmfolio-r2"),
+                (tr("Catalog files"), "*.zip *.cbz *.xlsx *.png *.jpg *.jpeg *.webp *.jmfolio-r2"),
                 (tr("All files"), "*.*"),
             ],
         )
@@ -510,7 +517,7 @@ class Imports(Controller):
     def import_zip_for(self, key):
         """Import a ZIP as an edition of key, through the Import preview."""
         path = filedialog.askopenfilename(
-            parent=self.app.root, title=tr("Choose a ZIP to import into {key}", key=key), filetypes=[("ZIP", "*.zip")]
+            parent=self.app.root, title=tr("Choose a ZIP to import into {key}", key=key), filetypes=[("ZIP / CBZ", "*.zip *.cbz")]
         )
         if path:
             self.app.preview.add([path], key=key)

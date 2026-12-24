@@ -1539,4 +1539,8 @@ ZH = {
     "Exported {count} of {total} comics to {path}": "已导出 {count}/{total} 部漫画到 {path}",
     "Open the export folder?": "打开导出文件夹吗？",
     "Exporting {key} · {current}/{total}": "正在导出 {key} · {current}/{total}",
+    " · Metadata says {key}": " · 内嵌资料为 {key}",
+    "Use {key} and ignore the different number and details in this archive?": "使用 {key} 并忽略压缩包中不一致的 JM 号和资料吗？",
+    "Review archive details": "核对压缩包资料",
+    "{key} has different details. Each line shows library / archive. Keep your edits and fill empty fields? Choose No to import pages only.": "{key} 的资料有差异。下方每行依次为书库和压缩包的内容。保留现有资料并补齐空白字段吗？选「否」仅导入文件。",
 }
