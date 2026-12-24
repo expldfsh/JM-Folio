@@ -67,6 +67,23 @@ class SelfTest(Controller):
 
         from jmfolio.library.listing_ocr import tessdata_dir
 
+        def display():
+            """Check the running executable as well as source launches on Windows."""
+            tk_dpi = app.root.winfo_fpixels("1i")
+            if app.WINDOWING != "win32":
+                return f"Tk {tk_dpi:.1f} DPI"
+            import ctypes
+
+            user = ctypes.WinDLL("user32")
+            if not user.IsProcessDPIAware():
+                raise RuntimeError("Windows is bitmap-scaling the application")
+            native = user.GetDpiForWindow(ctypes.c_void_p(app.root.winfo_id()))
+            if native <= 0 or abs(native * theme.zoom - tk_dpi) > 1.5:
+                raise RuntimeError(f"Window DPI {native}, Tk DPI {tk_dpi:.1f}, zoom {theme.zoom}")
+            if abs(theme.px(360) - 360 * native * theme.zoom / 96) > 2:
+                raise RuntimeError("Pixel sizes do not match the native display scale")
+            return f"Windows {native} DPI, Tk {tk_dpi:.1f} DPI, UI zoom {theme.zoom:.0%}"
+
         def import_archive():
             source = app.temp_dir / "123456.zip"
             with zipfile.ZipFile(source, "w") as archive:
@@ -539,6 +556,7 @@ class SelfTest(Controller):
 
         checks = {}
         for name, step in (
+            ("display", display),
             ("manual_connection", manual_connection),
             ("import", import_archive),
             ("ocr", recognize),
