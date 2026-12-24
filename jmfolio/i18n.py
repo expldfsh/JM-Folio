@@ -306,10 +306,10 @@ ZH = {
     "Multi-select": "多选",
     "JM number": "车牌号",
     "Select a comic to see its details": "选中一部作品查看信息",
-    "Your library is empty. Drag ZIPs, an Excel catalog or listing screenshots here, or click Import files….":
-        "书库还是空的。把 ZIP、Excel 目录或作品页截图拖进窗口，或点「导入文件…」。",
-    "Your library is empty. Click Import files… to add ZIPs, an Excel catalog or listing screenshots.":
-        "书库还是空的。点「导入文件…」添加 ZIP、Excel 目录或作品页截图。",
+    "Your library is empty. Drag ZIPs, CBZs, an Excel catalog or listing screenshots here, or click Import files….":
+        "书库还是空的。把 ZIP、CBZ、Excel 书单或作品页截图拖进窗口，或点「导入文件…」。",
+    "Your library is empty. Click Import files… to add ZIPs, CBZs, an Excel catalog or listing screenshots.":
+        "书库还是空的。点「导入文件…」添加 ZIP、CBZ、Excel 书单或作品页截图。",
     "You can also drag files into the window.": "也可以把文件拖进窗口。",
     "Nothing in your library matches “{text}”.": "书库里没有和「{text}」匹配的作品。",
     "Importing. Try again when it finishes.": "正在导入，完成后再试。",
@@ -564,7 +564,7 @@ ZH = {
     "Already in the library": "书库里已有这个版本",
     "Damaged file: {reason}": "文件损坏：{reason}",
     "Unsupported format": "不支持的格式",
-    "No ZIP or Excel catalog directly in this folder": "这个文件夹里直接放着的没有 ZIP 或 Excel 目录",
+    "No ZIP, CBZ or Excel catalog directly in this folder": "此文件夹的当前层没有 ZIP、CBZ 或 Excel 书单",
     "Waiting to import": "等待导入",
     "Importing…": "正在导入…",
     "Imported": "已导入",
@@ -599,14 +599,14 @@ ZH = {
     "Password-protected ZIP": "ZIP 文件有密码保护",
     "Duplicate page paths": "页面路径重复",
     "Page exceeds 128 MB": "页面超过 128 MB",
-    "Choose a ZIP, XLSX, PNG, JPEG or WebP file": "请选择 ZIP、XLSX、PNG、JPEG 或 WebP 文件",
+    "Choose a ZIP, CBZ, XLSX, PNG, JPEG or WebP file": "请选择 ZIP、CBZ、XLSX、PNG、JPEG 或 WebP 文件",
     "Confirm JM number": "确认车牌号",
-    "Which JM number is this ZIP?\n{name}": "这个 ZIP 是哪个车牌号？\n{name}",
+    "Which JM number belongs to this archive?\n{name}": "这份漫画文件对应哪个 JM 号？\n{name}",
     "A JM number is digits only, such as 350234 or JM350234.": "车牌号只能是数字，例如 350234 或 JM350234。",
     "The first page did not decode. The other pages can still be opened.": "第一页无法解码，其他页面仍可打开。",
     "{key} cover could not be imported: {error}": "{key} 的封面无法导入：{error}",
-    "This ZIP changed after preview. Close the preview and add the file again.":
-        "预览后 ZIP 已更改。请关闭预览，重新添加这个文件。",
+    "This archive changed after preview. Close the preview and add the file again.":
+        "预览后文件已更改。请关闭预览，重新添加这个文件。",
     "The workbook needs a JM number column and at least one row with a JM number": "工作簿需要有「车牌号」（或 JM号、JM number）列，并且至少有一行带车牌号",
     # Screenshots and OCR
     "There is no picture on the clipboard. Copy a listing screenshot first, then click Recognize clipboard screenshot. "
@@ -937,8 +937,8 @@ ZH = {
     "Added {key} to the library without downloading it": "已把 {key} 添加到书库（未下载）",
     "Could not add {key} to the library: {reason}": "未能把 {key} 添加到书库：{reason}",
     "Download locally": "下载到本地书库",
-    "Import existing ZIP…": "导入现有 ZIP…",
-    "Choose a ZIP to import into {key}": "选择要导入到 {key} 的 ZIP 文件",
+    "Import existing ZIP or CBZ…": "导入现有 ZIP / CBZ…",
+    "Choose a ZIP or CBZ to import into {key}": "选择要导入到 {key} 的 ZIP 或 CBZ 文件",
     "Try again": "重试",
     "Cancel this download": "取消下载",
     "Loading details…": "正在读取详情…",
@@ -1057,8 +1057,8 @@ ZH = {
         "你的 JM 账号：等级、金币、每日签到、网站上的个人资料，以及退出登录。",
     "Comments": "查看评论",
     "Comments {count}": "评论 {count}",
-    "Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any.":
-        "看看 JM 上大家对这部作品的评论。JMFolio 只显示评论，不会发评论。",
+    "Read public comments on JMComic. Log in to post a comment or reply.":
+        "查看 JM 上的公开评论。登录后可发表评论或回复。",
     "Comments · {key} {title}": "评论 · {key} {title}",
     "Read the comments from JMComic again, from the newest.": "向 JM 重新读取评论，从最新的开始。",
     "Reading comments from JMComic…": "正在从 JM 读取评论…",
@@ -1229,8 +1229,8 @@ ZH = {
         "选中的作品都已经可以阅读，或者已在下载或等待中。",
     "Results on JMComic are handled one at a time.":
         "JM 上的结果一次只能处理一部。",
-    "Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are.":
-        "把 ZIP、Excel 目录或作品页截图加入书库。原件留在原处。",
+    "Add ZIPs, CBZs, an Excel catalog or listing screenshots to the library. The originals stay where they are.":
+        "把 ZIP、CBZ、Excel 书单或作品页截图加入书库。原件留在原处。",
     "Log in for account-only comics. You can keep your login in this library.":
         "登录后可查看仅账号可见的作品。可在当前书库保持登录。",
     "Check whether JMComic can be reached from this computer.":
@@ -1266,8 +1266,8 @@ ZH = {
         "从 JMComic 下载这部作品到本地书库。若有 R2 写入权限，也可以选择保存到云端。",
     "Download this comic from JMComic and add it to the library.":
         "从 JM 下载这部作品并加入书库。",
-    "Choose a ZIP on this computer. In the preview, click “Import selected” to add it as an edition of this comic.":
-        "选择电脑上已有的 ZIP 文件。在预览中点「导入所选」，将它添加为当前作品的一个版本。",
+    "Choose a ZIP or CBZ on this computer. In the preview, click “Import selected” to add it as an edition of this comic.":
+        "选择电脑上已有的 ZIP 或 CBZ 文件。在预览中点「导入所选」，将它添加为当前作品的一个版本。",
     "Go to this comic in your library.":
         "到书库里查看这部作品。",
     "Stop this download. The pages it has fetched are removed.":

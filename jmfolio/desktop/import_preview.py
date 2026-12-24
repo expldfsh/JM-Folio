@@ -185,7 +185,7 @@ class ImportPreview:
         elif state == "imported":
             text = tr("Imported · {note}", note=row["detail"]) if row["detail"] else tr("Imported")
         elif state == "unsupported" and row["path"].is_dir():
-            text = tr("No ZIP or Excel catalog directly in this folder")
+            text = tr("No ZIP, CBZ or Excel catalog directly in this folder")
         else:
             text = texts[state]
         check = ("☑" if row["checked"] else "☐") if state in self.CHOOSABLE + ("needs number",) else ""

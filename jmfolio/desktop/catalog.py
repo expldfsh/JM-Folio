@@ -309,11 +309,11 @@ class CatalogActions(Controller):
             app.jm_hint.place(in_=self.list_area(), relx=0.5, rely=0.55, anchor="center")
         elif app.DROPS:
             message = tr(
-                "Your library is empty. Drag ZIPs, an Excel catalog or listing screenshots here, or click Import files…."
+                "Your library is empty. Drag ZIPs, CBZs, an Excel catalog or listing screenshots here, or click Import files…."
             )
         else:
             message = tr(
-                "Your library is empty. Click Import files… to add ZIPs, an Excel catalog or listing screenshots."
+                "Your library is empty. Click Import files… to add ZIPs, CBZs, an Excel catalog or listing screenshots."
             )
         app.empty_label.configure(text=message)
         app.empty_label.place(in_=self.list_area(), relx=0.5, rely=0.4, anchor="center")

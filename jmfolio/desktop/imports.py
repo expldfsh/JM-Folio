@@ -200,7 +200,7 @@ class Imports(Controller):
             return prepare_screenshot(picture)
         if extension in (".zip", ".cbz"):
             return self.app.catalog.index_zip(path), file_digest(path)
-        raise ValueError(tr("Choose a ZIP, XLSX, PNG, JPEG or WebP file"))
+        raise ValueError(tr("Choose a ZIP, CBZ, XLSX, PNG, JPEG or WebP file"))
 
     def paste_screenshot(self, event=None):
         app = self.app
@@ -272,7 +272,7 @@ class Imports(Controller):
             return "" if app.review.apply_screenshot(prepared, path=path, confirmed=confirmed) else None
         if not key:
             entry = ask_text(
-                app.root, tr("Confirm JM number"), tr("Which JM number is this ZIP?\n{name}", name=path.name)
+                app.root, tr("Confirm JM number"), tr("Which JM number belongs to this archive?\n{name}", name=path.name)
             )
             if entry is None:
                 return None
@@ -288,7 +288,7 @@ class Imports(Controller):
         installed = None
         try:
             if (pages, fingerprint) != prepared:
-                raise ValueError(tr("This ZIP changed after preview. Close the preview and add the file again."))
+                raise ValueError(tr("This archive changed after preview. Close the preview and add the file again."))
             try:
                 cover = page_image(staged, pages[0], (460, 460))
             except (OSError, ValueError, zipfile.BadZipFile):
@@ -517,7 +517,7 @@ class Imports(Controller):
     def import_zip_for(self, key):
         """Import a ZIP as an edition of key, through the Import preview."""
         path = filedialog.askopenfilename(
-            parent=self.app.root, title=tr("Choose a ZIP to import into {key}", key=key), filetypes=[("ZIP / CBZ", "*.zip *.cbz")]
+            parent=self.app.root, title=tr("Choose a ZIP or CBZ to import into {key}", key=key), filetypes=[("ZIP / CBZ", "*.zip *.cbz")]
         )
         if path:
             self.app.preview.add([path], key=key)

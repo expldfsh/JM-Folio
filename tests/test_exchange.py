@@ -56,6 +56,15 @@ class ExchangeTests(TestCase):
         self.assertEqual(book["authors"], ["A", "B"])
         self.assertEqual(book["published"], "2025-03-17")
 
+    def test_cbz_preserves_chapter_boundaries_without_reusing_paths(self):
+        with zipfile.ZipFile(self.source, "a") as archive:
+            archive.writestr("../next/1.png", b"second chapter")
+        self.pages.append("../next/1.png")
+        path = self.export() / "JM456.cbz"
+        with zipfile.ZipFile(path) as archive:
+            self.assertEqual(archive.namelist(), ["ComicInfo.xml", "00001/000001.png",
+                                                  "00001/000002.png", "00002/000003.png"])
+
     def test_export_does_not_overwrite_or_escape(self):
         first = self.export("zip")
         second = self.export("zip")

@@ -94,7 +94,7 @@ class MainWindow(Controller):
                     tr("Import files…"),
                     self.app.imports.choose,
                     tr(
-                        "Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are."
+                        "Add ZIPs, CBZs, an Excel catalog or listing screenshots to the library. The originals stay where they are."
                     ),
                 ),
                 (

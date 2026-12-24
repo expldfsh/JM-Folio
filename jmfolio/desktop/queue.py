@@ -418,7 +418,10 @@ class Tasks:
         with zipfile.ZipFile(archive) as packed:
             if len(packed.infolist()) != len(pages) or packed.testzip() is not None:
                 raise VerifyProblem(tr("The downloaded ZIP did not pass its page check."))
-        return dict(details=details, zip=archive, prepared=app.imports.prepare_import(archive), pages=len(pages))
+        prepared = app.imports.prepare_import(archive)
+        if len(prepared[0]) != len(pages):
+            raise VerifyProblem(tr("The downloaded ZIP did not pass its page check."))
+        return dict(details=details, zip=archive, prepared=prepared, pages=len(pages))
 
     def cloud_job(self, key, label, work, done, failed=None, *, save_to_device=False, batch=False):
         # Several editions of the same book can be queued. Every operation keeps its own row and target.

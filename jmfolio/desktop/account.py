@@ -54,6 +54,7 @@ class Account(Controller):
             comments.close()
         app.comment_windows.clear()
         app.JM = session
+        app.jm_browse = "latest"
         app.browser.new_jm_results()
         app.jm_results = app.favorite_results if app.search_mode.get() == "favorites" else app.explore_results
         # Another account may see other covers.

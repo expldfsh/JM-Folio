@@ -9,7 +9,7 @@ from jmfolio.library.listing_ocr import clean_title
 
 
 def canon(s):
-    m = re.fullmatch(r"(?:JM)?(\d+)", str(s).strip(), re.I)
+    m = re.fullmatch(r"(?:JM)?(\d{1,32})", str(s).strip(), re.I)
     return "JM" + str(int(m[1])) if m else None
 
 

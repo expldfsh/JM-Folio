@@ -41,13 +41,13 @@ def button_help(text):
             "Keep this comic in your library without downloading it: its details and cover are saved. "
             "Read it online from the library, or download it later."
         ),
-        tr("Import existing ZIP…"): tr(
-            "Choose a ZIP on this computer. In the preview, click “Import selected” to add it as an edition of this comic."
+        tr("Import existing ZIP or CBZ…"): tr(
+            "Choose a ZIP or CBZ on this computer. In the preview, click “Import selected” to add it as an edition of this comic."
         ),
         tr("Read online"): online_read_hint(),
         tr("Read"): tr("Open the reader on this comic."),
         tr("Comments"): tr(
-            "Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any."
+            "Read public comments on JMComic. Log in to post a comment or reply."
         ),
         tr("Show in library"): tr("Go to this comic in your library."),
         tr("Replace local with cloud editions"): tr(

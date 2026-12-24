@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 
 from jmfolio.i18n import tr
-from jmfolio.library.library_files import free_path
+from jmfolio.library.library_files import chapters_of, free_path
 
 METADATA = {"comicinfo": "ComicInfo.xml", "opf": "metadata.opf", "json": "meta_jm.json", "yaml": "meta_jm.yml"}
 MAX_METADATA = 512 * 1024
@@ -64,19 +64,24 @@ def portable(key, fields, pages):
                 authors=_items(fields.get("Author")), tags=_items(fields.get("Tags")),
                 works=_items(fields.get("Work / series")), actors=_items(fields.get("Characters")),
                 description=_value(fields.get("Description")), pub_date=_value(fields.get("Listed")),
-                page_count=len(pages), episodes_count=len({PurePosixPath(p).parent for p in pages}))
+                page_count=len(pages), episodes_count=(len(chapters_of(pages)) or int(bool(pages))))
 
 
 def write_cbz(source, pages, target, xml):
     # Only indexed comic pages, in reader order. Do not propagate arbitrary archive paths.
     with zipfile.ZipFile(source) as original, zipfile.ZipFile(target, "x") as output:
         output.writestr("ComicInfo.xml", xml.encode("utf-8"))
+        # Preserve chapter boundaries with generated folder names, never copy source paths.
+        starts = {first: i for i, (_, first, _) in enumerate(chapters_of(pages), 1)}
+        prefix = ""
         for index, name in enumerate(pages, 1):
+            if index - 1 in starts:
+                prefix = f"{starts[index - 1]:05d}/"
             info = original.getinfo(name)
             ext = PurePosixPath(name).suffix.lower()
             if info.file_size > 128 * 1024 * 1024 or not re.fullmatch(r"\.[a-z0-9]{1,8}", ext):
                 raise ValueError(tr("Invalid page in the selected edition."))
-            with original.open(info) as stream, output.open(f"{index:06d}{ext}", "w") as out:
+            with original.open(info) as stream, output.open(f"{prefix}{index:06d}{ext}", "w") as out:
                 shutil.copyfileobj(stream, out, length=256 * 1024)
     with zipfile.ZipFile(target) as written:
         if written.testzip() is not None:

@@ -115,7 +115,7 @@ class LibraryPanel(ttk.Frame):
         self.buttons = {}
         labels = {
             "read": tr("Read"), "download": tr("Download locally"), "save": tr("Save to this device"),
-            "import": tr("Import existing ZIP…"), "upload": tr("Upload to cloud"), "compare": tr("Resolve editions…"),
+            "import": tr("Import existing ZIP or CBZ…"), "upload": tr("Upload to cloud"), "compare": tr("Resolve editions…"),
             "comments": tr("Comments"), "update": tr("Update details…"), "manage": tr("Manage files…"),
             "delete": tr("Delete…"), "review": "",
         }
