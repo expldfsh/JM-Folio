@@ -53,6 +53,7 @@ exe = EXE(
     exclude_binaries=True,
     name="JMFolio",
     icon=windows_icon,
+    manifest=str(ROOT / "installer" / "JMFolio.manifest") if sys.platform == "win32" else None,
     console=False,
     upx=False,
     codesign_identity=None,
