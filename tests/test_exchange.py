@@ -69,7 +69,8 @@ class ExchangeTests(TestCase):
         first = self.export("zip")
         second = self.export("zip")
         self.assertNotEqual(first, second)
-        self.assertEqual(first.parent, self.root / "Exports")
+        # Windows runners may use an 8.3 alias for the temporary library's parent.
+        self.assertEqual(first.parent, self.root.resolve() / "Exports")
         self.assertEqual((first / "JM456.zip").read_bytes(), self.original)
         with self.assertRaises(ValueError):
             self.export(key="../other")
