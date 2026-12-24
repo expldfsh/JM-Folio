@@ -81,7 +81,7 @@ TIME_SORTS = ("added", "updated", "read")
 
 # The orders JMComic offers for a search, in the same box while its tab is shown. The site does the sorting,
 # so choosing one searches again. The choice lasts for this run.
-JM_SORTS = {"latest": "Newest", "likes": "Most liked", "views": "Most viewed", "pictures": "Most pictures"}
+JM_SORTS = {"latest": "Newest", "likes": "Most liked", "views": "Most viewed", "pictures": "Most pictures", "old": "Oldest first"}
 
 # The list as a table, as cards or as a grid of covers; the choice is kept in the library, for both tabs. A
 # library that has not chosen shows the grid. The choice got a new name in the settings when the grid became
@@ -95,6 +95,13 @@ VIEW_SETTING = "list_view"
 # not ask the site again.
 BROWSE_LABELS = {
     "latest": "Newest uploads",
+    "updates": "Recently updated",
+    "weekly": "Weekly picks",
+    "serial": "Weekly series",
+    "category": "Browse categories",
+    "random": "Random picks",
+    "history": "JM viewing history",
+    "tracking": "Tracked series",
     "day": "Today's ranking",
     "week": "This week's ranking",
     "month": "This month's ranking",

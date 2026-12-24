@@ -17,6 +17,7 @@ from jmfolio.app_paths import (
     resource_dir,
 )
 from jmfolio.desktop.account import Account
+from jmfolio.desktop.discovery import Discovery
 from jmfolio.desktop.jm_actions import JMTools
 from jmfolio.desktop.account_window import AccountWindow
 from jmfolio.desktop.browser import Browser
@@ -94,6 +95,7 @@ class Application:
         self.remote = CloudActions(self)
         self.viewer = ReaderWindow(self)
         self.filters = Filters(self)
+        self.discovery = Discovery(self)
         self.browser = Browser(self)
         self.selection = SelectionActions(self)
         self.account = Account(self)

@@ -12,7 +12,6 @@ from PIL import Image, ImageTk
 from jmfolio import i18n
 from jmfolio.app_paths import FROZEN, VERSION, resource_dir
 from jmfolio.desktop.constants import (
-    BROWSE_LABELS,
     COLUMN_LABELS,
     PANEL_WRAP,
     SIDE_WIDTH,
@@ -236,6 +235,9 @@ def build_search(app: Application):
     app.tag_row.bind("<Configure>", app.filters.flow_tags)
 
     # Next to the box in the JMComic tab only.
+    app.jm_chips = ttk.Frame(app.search)
+    app.advanced_search = ttk.Button(app.filter_controls, text=tr("Search filters…"), command=app.discovery.categories)
+    hint(app.advanced_search, tr("Narrow keyword results by year, month or category."))
     app.search_button = ttk.Button(
         app.filter_controls, text=tr("Search JMComic"), command=app.browser.run_jm_search
     )
@@ -510,26 +512,7 @@ def build_results(app: Application):
     app.more_button = ttk.Button(app.result_bar, text=tr("More results"), command=app.browser.more_results)
     # Each list is loaded only when explicitly selected.
     app.browse_choice = tk.StringVar()
-    for kind, label in BROWSE_LABELS.items():
-        hint(
-            ttk.Radiobutton(
-                app.result_bar,
-                text=tr(label),
-                value=kind,
-                variable=app.browse_choice,
-                style="Toolbutton",
-                command=lambda: app.browser.browse_jm(app.browse_choice.get()),
-            ),
-            tr(
-                {
-                    "day": "The comics viewed most on JMComic today.",
-                    "week": "The comics viewed most on JMComic this week.",
-                    "month": "The comics viewed most on JMComic this month.",
-                    "latest": "The comics added to JMComic last.",
-                }[kind]
-            ),
-            lambda: tr("A search is running. Wait for it to finish."),
-        ).pack(side="left", padx=(0, 4))
+    app.discovery.build(app.result_bar)
     app.refresh_button = ttk.Button(
         app.result_bar, text=tr("Refresh"), command=lambda: app.browser.browse_jm(again=True)
     )
