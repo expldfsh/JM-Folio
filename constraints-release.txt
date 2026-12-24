@@ -1,0 +1,37 @@
+# Release targets use CPython 3.15.3. Constraints do not install unused platform packages.
+jmcomic==2.7.17
+Pillow==13.0.0
+openpyxl==3.1.5
+tesserocr==2.13.0
+tkinterdnd2==0.7.0
+pycryptodome==4.8.0
+boto3==1.45.8
+botocore==1.45.8
+keyring==25.7.0
+curl-cffi==0.17.1
+s3transfer==0.19.5
+PyYAML==6.0.5
+certifi==2026.11.20
+cffi==2.1.1
+et-xmlfile==2.0.0
+jaraco.classes==3.4.0
+jaraco.context==6.1.2
+jaraco.functools==4.6.0
+jmespath==1.1.0
+more-itertools==11.2.1
+pycparser==3.12
+python-dateutil==4.0.0
+tzdata==2026.6
+urllib3==2.8.1
+pywin32-ctypes==0.2.3
+SecretStorage==3.5.0
+cryptography==51.0.1
+jeepney==0.9.0
+# Packaging
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+setuptools==84.2.1
+packaging==26.4
+pefile==2024.8.26
+altgraph==0.17.5
+macholib==1.16.4
