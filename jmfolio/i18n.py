@@ -1505,4 +1505,11 @@ ZH = {
     "No profile bio.": "尚未填写个人简介。",
     "Request a JM check-in for {date}? JM determines eligibility and any cost.": "申请补签 {date} 吗？补签资格及可能的扣费由 JM 决定。",
     "This day is already checked in.": "该日期已签到。",
+    "Post a comment…": "发表评论…",
+    "Reply": "回复",
+    "Delete my comment": "删除我的评论",
+    "Delete your public comment on JM{number}? This cannot be undone.": "确认删除你在 JM{number} 发表的评论？此操作无法撤销。",
+    "Reply to {name}": "回复 {name}",
+    "Posting publicly as {user} on JM{number}.": "将以「{user}」的身份在 JM{number} 公开发表。",
+    "Post publicly to JM": "公开发表到 JM",
 }

@@ -50,6 +50,9 @@ class Account(Controller):
         same_account = previous_id and previous_id == session.session_data().get("user_id")
         retry_page = app.favorite_results.get("retry_page") if same_account else None
         app.jm_tools.reset()
+        for comments in app.comment_windows.values():
+            comments.close()
+        app.comment_windows.clear()
         app.JM = session
         app.browser.new_jm_results()
         app.jm_results = app.favorite_results if app.search_mode.get() == "favorites" else app.explore_results
