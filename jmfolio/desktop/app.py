@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import tkinter as tk
@@ -388,10 +387,7 @@ def shutdown(app: Application):
     app.thumbnails.close()
     app.cover_pool.shutdown(wait=False, cancel_futures=True)
     for volume in list(app.online_volumes):
-        # Pages read online go with the window; what a fetch still writes is cleared when the library next opens.
-        volume.shut = True
-        volume.pool.shutdown(wait=False, cancel_futures=True)
-        shutil.rmtree(volume.folder, ignore_errors=True)
+        volume.discard()
     for volume in list(app.cloud_volumes):
         volume.closed()
     app.pool.shutdown(wait=False, cancel_futures=True)

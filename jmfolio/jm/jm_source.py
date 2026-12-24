@@ -413,6 +413,18 @@ class Reading:
             raise Incomplete("The comic has no chapters")
         return records
 
+    def decoded_page(self, chapter, page):
+        """Decode for the online reader without creating an image file."""
+        try:
+            image = self._photo(chapter)[page]
+            picture = self._client.get_decoded_image_by_detail(image)
+            picture.load()
+            return picture
+        except JmError:
+            raise
+        except Exception as error:
+            raise translate(error) from error
+
     def fetch(self, chapter, page, folder):
         """Download page of chapter into folder, unless it is there already. The file is named by chapter and
         page, so the files of a comic sort in reading order. A page that cannot be written to the disk raises

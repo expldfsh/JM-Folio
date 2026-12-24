@@ -151,6 +151,8 @@ class ConnectionStatusTests(unittest.TestCase):
         app.search_mode.get.return_value = "library"
         app.jm_status = Mock()
         app.disconnect_button = Mock()
+        app.jm_chips = Mock()
+        app.jm_chips.winfo_children.return_value = []
         app.connect_page = Mock()
         app.connect_page.winfo_manager.return_value = ""
         app.JM = Mock(user=None)

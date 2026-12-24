@@ -1,14 +1,12 @@
 """Page sources and reading positions for local ZIPs, cloud copies and JM."""
 
 import re
-import shutil
-import tempfile
+from collections import OrderedDict
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 from jmfolio.desktop.constants import PAGES_AHEAD
-from jmfolio.desktop.images import file_image, page_image
+from jmfolio.desktop.images import page_image, sized_page
 from jmfolio.i18n import (
     tr,
 )
@@ -133,7 +131,7 @@ class PageError(Exception):
 
 class OnlineVolume:
     """A JMComic comic read without downloading it. Its pages are fetched as they are needed, and a few
-    ahead, into a folder of the library's temporary folder that goes when the reader closes. Nothing is
+    ahead, into a bounded in-memory cache shared by both reading modes. Nothing is
     added to the library.
 
     The chapters follow one another as one comic. lengths are the page counts of the chapters known when
@@ -143,6 +141,8 @@ class OnlineVolume:
     online = True
     # Chapters whose page lists are read at the same time.
     COUNTERS = 3
+    MAX_PAGES = 10
+    CACHE_BYTES = 96 * 1024 * 1024
 
     def __init__(self, app, number, reading, lengths):
         self.app = app
@@ -159,10 +159,9 @@ class OnlineVolume:
         self.problem = ""
         self.counting = False
         self.start = max(0, min(self.app.online_positions.get(number, 0), self.total - 1))
-        self.folder = Path(tempfile.mkdtemp(prefix=f"reading-{number}-", dir=self.app.temp_dir))
         self.pool = ThreadPoolExecutor(max_workers=3)
         self.lock = threading.Lock()
-        self.pages = {}
+        self.pages = OrderedDict()
         self.shut = False
         self.app.online_volumes.add(self)
         self.count()
@@ -234,43 +233,39 @@ class OnlineVolume:
             index -= length
         raise IndexError(index)
 
-    def file(self, index, quiet=False):
-        """The file of page index, fetched if it is not there. The first thread to ask fetches; others wait
-        for it. A page that failed stays failed until retry(), except when only fetching ahead failed."""
+    def decoded(self, index, quiet=False):
+        """Coalesce concurrent requests. Eviction drops only our reference, never a renderer's."""
         with self.lock:
             state = self.pages.get(index)
-            if (
-                state is not None
-                and not quiet
-                and state["quiet"]
-                and state["ready"].is_set()
-                and state["error"] is not None
-            ):
-                # It failed while it was fetched ahead; now it is wanted, it gets a try of its own.
+            if state and not quiet and state["quiet"] and state["ready"].is_set() and state["error"]:
                 state = None
             mine = state is None
             if mine:
-                state = self.pages[index] = {
-                    "ready": threading.Event(),
-                    "path": None,
-                    "error": None,
-                    "quiet": quiet,
-                }
+                state = self.pages[index] = dict(ready=threading.Event(), image=None, error=None, quiet=quiet, size=0)
+            self.pages.move_to_end(index)
         if mine:
             try:
                 if self.shut:
-                    raise self.app.jm_source.Cancelled("the reader closed")
-                chapter, page = self.where(index)
-                state["path"] = self.reading.fetch(chapter, page, self.folder)
+                    raise self.app.jm_source.Cancelled()
+                image = self.reading.decoded_page(*self.where(index))
+                state["image"] = image
+                state["size"] = image.width * image.height * 4
             except Exception as error:
                 state["error"] = error
             finally:
-                state["ready"].set()
+                with self.lock:
+                    state["ready"].set()
+                    total = sum(item["size"] for item in self.pages.values())
+                    for key, item in list(self.pages.items()):
+                        if total <= self.CACHE_BYTES and len(self.pages) <= self.MAX_PAGES:
+                            break
+                        if item["ready"].is_set():
+                            total -= self.pages.pop(key)["size"]
         else:
             state["ready"].wait()
         if state["error"] is not None:
             raise state["error"]
-        return state["path"]
+        return state["image"]
 
     def ahead(self, index):
         """Fetch the pages that reading reaches after index, so that they are there when it does."""
@@ -282,20 +277,21 @@ class OnlineVolume:
 
     def quietly(self, index):
         try:
-            self.file(index, quiet=True)
+            self.decoded(index, quiet=True)
         except Exception:
             # It says so when reading gets there.
             pass
 
     def picture(self, index, size, with_dimensions):
         try:
-            return file_image(self.file(index), size, with_dimensions, True)
+            return sized_page(self.decoded(index), size, with_dimensions, True)
         except Exception as error:
             raise PageError(self.app.reading.page_problem(error)) from error
 
     def page(self, index, size, with_dimensions):
+        future = self.pool.submit(self.picture, index, size, with_dimensions)
         self.ahead(index)
-        return self.pool.submit(self.picture, index, size, with_dimensions)
+        return future
 
     def retry(self, index):
         """Forget that page index failed, so that it is fetched again when it is next asked for."""
@@ -308,15 +304,14 @@ class OnlineVolume:
         self.app.online_positions[self.number] = position
 
     def closed(self):
-        """The reader closed: stop fetching, and delete the pages once the fetches under way have ended."""
-        self.shut = True
+        self.discard()
         self.app.online_volumes.discard(self)
-        self.pool.shutdown(wait=False, cancel_futures=True)
-        threading.Thread(target=self.discard, daemon=True).start()
         selection = self.app.tree.selection()
         if len(selection) == 1 and selection[0] in (self.key, "jm:" + self.number):
             self.app.catalog.detail()
 
     def discard(self):
-        self.pool.shutdown(wait=True)
-        shutil.rmtree(self.folder, ignore_errors=True)
+        self.shut = True
+        self.pool.shutdown(wait=False, cancel_futures=True)
+        with self.lock:
+            self.pages.clear()
