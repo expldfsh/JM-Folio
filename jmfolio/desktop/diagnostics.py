@@ -486,6 +486,51 @@ class SelfTest(Controller):
                 app.catalog.refresh(announce=False)
             return "R2 client, credentials and storage location in three views"
 
+        def exchange_files():
+            """Round-trip a real two-chapter edition without changing it or going online."""
+            from jmfolio.library.exchange import METADATA, export_comic
+            key = "JM999001"
+            digest, stored, pages, _ = app.catalog.readable_editions(key)[0]
+            source = library_file(app.library, stored)
+            folder = export_comic(app.library, key, app.catalog.book(key), (source, json.loads(pages)),
+                                  None, "cbz", METADATA, app.jm_source.serialize_metadata)
+            try:
+                prepared, metadata = app.imports.prepare_preview(folder / (key + ".cbz"))
+                if len(prepared[0]) != 3 or metadata["number"] != "999001":
+                    raise RuntimeError("Exported CBZ did not identify its book and three pages")
+                for fmt, name in METADATA.items():
+                    parsed = app.jm_source.parse_metadata(fmt, (folder / name).read_text(encoding="utf-8"))
+                    if parsed["album_id"] != "999001":
+                        raise RuntimeError(f"Incorrect identifier in {name}")
+                if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+                    raise RuntimeError("Export modified the original")
+            finally:
+                shutil.rmtree(folder)
+            return "CBZ preview, four metadata formats, original unchanged"
+
+        def desktop_panels():
+            """Render the new forms with synthetic data while the network remains disconnected."""
+            from jmfolio.desktop.comments import CommentsWindow
+            window = CommentsWindow(app, "999001", "Sample")
+            try:
+                app.discovery.serial()
+                app.discovery.weekly({"categories": [], "type": []})
+                app.discovery.filters_panel([("a", "Main", [("b", "Sub")])], False)
+                app.discovery.tag_panel(["Sample"], False)
+                app.jm_tools.folder_panel([("5", "Example")], None, False)
+                app.jm_tools.folder_panel([("5", "Example")], "999001", False)
+                window.build()
+                window.comments = [dict(id="8", name="Example", day="", likes=1, own=True,
+                                        spoiler=False, text="Test", replies=[])]
+                window.fill()
+                app.root.update_idletasks()
+                if len(window.actions) != 2 or len(app.jm_tools.windows) != 6 or app.jm_futures:
+                    raise RuntimeError("Incomplete panel or unexpected service request")
+            finally:
+                window.close()
+                app.jm_tools.reset()
+            return "series, weekly, filters, tags, folders and comment controls offline"
+
         def temp_is_empty():
             leftovers = sorted(path.name for path in app.temp_dir.iterdir())
             if leftovers:
@@ -504,6 +549,8 @@ class SelfTest(Controller):
             ("update", update_flow),
             ("r2", r2_support),
             ("jm", jm_pipeline),
+            ("interchange", exchange_files),
+            ("jm_panels", desktop_panels),
             ("chinese", chinese_text),
             ("interface", appearances_and_views),
             ("switch", switch_handshake),
