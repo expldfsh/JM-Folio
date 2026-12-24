@@ -58,6 +58,12 @@ Keep application writes inside the installation, the current library or an expli
 
 Keep JMComic disconnected on launch, library switch and entry into Explore. For a manual check in a disposable library, choose **Explore JMComic → Connect to JMComic**. The connection checks site availability and any saved login. Searching or choosing a list loads books. Other entry points use `JMSession.request` to explain the action and resume it after connection. R2 and software updates run separately. Use mocked services and fictional accounts in automated tests.
 
+### 组件和数据交换 · Components and interchange
+
+1.1.0 的 JM 接口版本为 10。内置版本由 `requirements.txt` 指定，旧接口组件不会接管新会话。账号写入必须由用户明确操作，超时不自动重发。切换账号后丢弃旧会话的回调。JM 书页在内存中解码，重试所需的书页保留在当前书库的临时目录。导出漫画只写入书库的 `Exports/`，元数据导入不联网。
+
+JM interface 10 uses the dependency pinned in `requirements.txt`. Components with older interfaces are ignored. Require an explicit user action for account writes, avoid automatic resubmission on timeout and discard callbacks after a session change. JM reader pages stay in memory. Partial retries use the library’s temporary folder. Comic exports stay in `Exports/` inside the library and metadata import runs offline.
+
 ## 测试与打包 · Tests and packaging
 
 激活虚拟环境后，在根目录运行。Activate the virtual environment and run from the repository root.
@@ -66,14 +72,18 @@ Keep JMComic disconnected on launch, library switch and entry into Explore. For 
 python -m unittest discover -s tests
 ```
 
-`python folio.py --self-test <empty-directory>` 会在指定的空目录中创建测试书库，完成导入、OCR、云端模拟、界面与切库检查，输出 `self-test.json`。请勿指向日常书库。Linux 无桌面时可在 `xvfb-run -a` 下运行测试。
+`python folio.py --self-test <empty-directory>` 会在指定的空目录中创建测试书库，完成导入、CBZ 与元数据往返、模拟 JM 操作面板、OCR、云端模拟、界面与切库检查，输出 `self-test.json`。请勿指向日常书库。Linux 无桌面时可在 `xvfb-run -a` 下运行测试。
 
-The self-test creates a disposable library, exercises local imports, OCR, mocked cloud operations, views and library switching, and writes `self-test.json`. Give it a new empty directory. On headless Linux use `xvfb-run -a`.
+The self-test creates a disposable library, exercises local imports, CBZ and metadata round trips, offline JM panels, OCR, mocked cloud operations, views and library switching, and writes `self-test.json`. Give it a new empty directory. On headless Linux use `xvfb-run -a`.
 
 ```sh
-python -m pip install "pyinstaller>=6.22.3"
+python -m pip install --only-binary=:all: -c constraints-release.txt -r requirements.txt pyinstaller
 python -m PyInstaller --noconfirm JMFolio.spec
 ```
+
+发行构建与 PR 检查使用 CPython 3.15.3 和 `constraints-release.txt`。日常源码开发只需按上方快速开始安装依赖。
+
+Release builds and PR checks use CPython 3.15.3 with `constraints-release.txt`. For other Python versions, use the quick start above.
 
 打包结果在 `dist/`。更改目录、资源或动态导入后，请对打包的程序再运行一次 `--self-test`。内置组件的模块路径为 `jmfolio.jm.jm_source`，独立组件 ZIP 的入口仍为 `jm_source.py`。
 
