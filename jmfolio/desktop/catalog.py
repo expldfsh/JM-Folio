@@ -266,6 +266,8 @@ class CatalogActions(Controller):
                 if app.jm_results["login"] and not app.JM.user:
                     app.jm_hint.configure(text=tr("Log in to JMComic…"), command=app.account.log_in)
                     app.jm_hint.place(in_=self.list_area(), relx=0.5, rely=0.55, anchor="center")
+            elif (app.jm_results["text"] and app.jm_results.get("filtered_more")):
+                message = tr("No matches on the pages searched. Click More results to check the next page.")
             elif app.jm_results["text"]:
                 message = tr("Nothing on JMComic matches “{text}”.", text=app.jm_results["text"])
             elif app.jm_results["browse"]:

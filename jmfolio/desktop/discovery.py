@@ -149,6 +149,13 @@ class Discovery(Controller):
                 self.labels.pop(k, None)
         self.apply_search()
 
+    def parameters(self):
+        params = dict(self.filters)
+        for key in ("category", "sub_category"):
+            if key in params:
+                params[key + "_label"] = self.labels[key]
+        return params
+
     def apply_search(self):
         self.chips()
         app = self.app

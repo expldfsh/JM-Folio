@@ -1041,7 +1041,6 @@ ZH = {
     "Already checked in today": "今天已经签到过了",
     "The check-in did not work: {reason}": "签到未成功：{reason}",
     "The check-in did not work. Try logging in again or check the network.": "签到未成功，请尝试重新登录或检查网络。",
-    "The account request failed. Try logging in again.": "账号请求失败，请尝试重新登录。",
     "Finding JMComic's website…": "正在查找 JM 网站的地址…",
     "Opened your page on JMComic's website in the browser": "已在浏览器中打开 JM 网站上的个人资料",
     "Could not find the address of your page, so JMComic's website opened on its home page":
@@ -1543,4 +1542,8 @@ ZH = {
     "Use {key} and ignore the different number and details in this archive?": "使用 {key} 并忽略压缩包中不一致的 JM 号和资料吗？",
     "Review archive details": "核对压缩包资料",
     "{key} has different details. Each line shows library / archive. Keep your edits and fill empty fields? Choose No to import pages only.": "{key} 的资料有差异。下方每行依次为书库和压缩包的内容。保留现有资料并补齐空白字段吗？选「否」仅导入文件。",
+    "{shown} matches in {pages} pages searched": "已筛选 {pages} 页，找到 {shown} 部",
+    "No matches on the pages searched. Click More results to check the next page.": "已查的页面暂时没有匹配作品，点「更多结果」继续筛选下一页。",
+    "Already liked on JM": "已在 JM 点赞",
+    "{count} verified pages kept for retry until this task is removed or the library closes.": "已保留 {count} 张验证通过的页面，可重试缺失页面。移除任务或关闭书库会清理缓存。",
 }

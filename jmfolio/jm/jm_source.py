@@ -341,7 +341,7 @@ def category_choices(data):
         slug, title = label(item)
         if not slug or slug == "0":
             continue
-        sub = (item.get("sub_categories") or item.get("sub_category") or item.get("subcategories")
+        sub = (item.get("sub_categories") or item.get("sub_category") or item.get("category_sub") or item.get("subcategories")
                or item.get("children") or item.get("sub") or [])
         rows[slug] = title, [(k.removeprefix(slug + "_"), t) for k, t in map(label, entries(sub)) if k]
     return [(k, *v) for k, v in rows.items()]
@@ -357,6 +357,8 @@ def describe(album):
         "works": [str(w) for w in album.works or []],
         "actors": [str(a) for a in album.actors or []],
         **({"series_id": str(album.series_id)} if getattr(album, "series_id", None) else {}),
+        **({"favorite": bool(album.is_favorite)} if hasattr(album, "is_favorite") else {}),
+        **({"liked": bool(album.liked)} if hasattr(album, "liked") else {}),
         "chapters": len(album),
         "pages": int(album.page_count or 0),
         "published": str(album.pub_date or ""),
@@ -679,7 +681,8 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def search(self, text, page=1, order="latest", *, category=None, sub_category=None, year=None, month=None):
+    def search(self, text, page=1, order="latest", *, category=None, sub_category=None, year=None, month=None,
+               category_label="", sub_category_label=""):
         """Results as [{"number", "title", "author", "category", "updated"}] and the total count.
 
         order is one of ORDERS. The site does the sorting, so another order is another search; the
@@ -693,8 +696,27 @@ class Source:
             by = {"likes": constants.ORDER_BY_LIKE, "views": constants.ORDER_BY_VIEW,
                   "pictures": constants.ORDER_BY_PICTURE, "old": constants.ORDER_BY_OLD}.get(order, constants.ORDER_BY_LATEST)
             filters = dict(category=category, sub_category=sub_category, year=year, month=month)
-            return self._results(client.search_site(search_query=str(text), page=page, order_by=by,
-                                 **{k: v for k, v in filters.items() if v}))
+            found = client.search_site(search_query=str(text), page=page, order_by=by,
+                                       **{k: v for k, v in filters.items() if v})
+            if not category:
+                return self._results(found)
+            # The mobile search endpoint ignores category arguments. Match the returned
+            # category objects here. Keep paging even when this particular page is empty.
+            def matches(item, value, label):
+                if not value:
+                    return True
+                values = item if isinstance(item, list) else [item]
+                for each in values:
+                    names = (each.get("id"), each.get("slug"), each.get("title")) if isinstance(each, dict) else (each,)
+                    if any(str(n) in (value, label, category + "_" + value) for n in names if n):
+                        return True
+                return False
+
+            items = [self._result(num, info) for num, info in found.content
+                     if matches(info.get("category"), category, category_label)
+                     and matches(info.get("category_sub") or info.get("sub_category"),
+                                 sub_category, sub_category_label)]
+            return items, None if page < found.page_count else len(items)
         except Exception as error:
             raise translate(error) from error
 

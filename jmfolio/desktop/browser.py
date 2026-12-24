@@ -460,7 +460,8 @@ class Browser(Controller):
                 error="",
                 login=False,
                 order=app.jm_sort,
-                filters=dict(app.discovery.filters),
+                filters={} if canon(text) else app.discovery.parameters(),
+                filtered_more=False,
                 exclude=[] if canon(text) else app.filters.search_exclusions(),
             )
         page = app.jm_results["page"] + 1
@@ -529,6 +530,9 @@ class Browser(Controller):
                     if item["number"] not in known:
                         results["items"].append(item)
                         known.add(item["number"])
+                results["filtered_more"] = total is None
+                if results.get("filters", {}).get("category") and not results["browse"]:
+                    total = len(results["items"])
                 results.update(total=total, page=page)
                 results["details"].update(found)
                 if done is not None:
@@ -622,10 +626,14 @@ class Browser(Controller):
             )
         else:
             app.result_text.set("")
+        filtered = not listed and app.jm_results.get("filters", {}).get("category")
+        more_filtered = filtered and app.jm_results.get("filtered_more")
+        if filtered and not app.jm_results["busy"]:
+            app.result_text.set(tr("{shown} matches in {pages} pages searched", shown=shown, pages=app.jm_results["page"]))
         if app.jm_results["error"]:
             app.result_text.set(app.jm_results["error"])
-        if not app.jm_results["busy"] and 0 < shown and (shown < app.jm_results["total"]
-                or (app.jm_results["browse"] == "updates" and not app.jm_results.get("end"))):
+        if not app.jm_results["busy"] and (more_filtered or (0 < shown and (
+                shown < app.jm_results["total"] or (app.jm_results["browse"] == "updates" and not app.jm_results.get("end"))))):
             if not app.more_button.winfo_manager():
                 app.more_button.pack(side="right", padx=6)
         else:

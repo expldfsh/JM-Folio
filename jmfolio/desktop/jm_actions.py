@@ -92,7 +92,7 @@ class JMTools(Controller):
         app = self.app
         app.favorite_kept.clear()
         app.favorite_view.update(run=app.favorite_view["run"] + 1, all=False)
-        app.favorite_results.update(busy=False, browse="")
+        app.favorite_results.update(busy=False, browse="", index={})
         if app.search_mode.get() == "favorites":
             app.browser.show_favorites(reload_page=1)
 
@@ -101,6 +101,13 @@ class JMTools(Controller):
         if not app.JM.user or not app.session.connected:
             return
         def saved(result):
+            if action in ("favorite", "unfavorite", "like"):
+                info = app.explore_results["details"].get(args[0])
+                if info is not None:
+                    if action == "like":
+                        info["liked"] = True
+                    else:
+                        info["favorite"] = action == "favorite"
             if action in ("favorite", "move", "unfavorite") or action.startswith("folder-"):
                 if action == "folder-delete" and app.favorite_view["folder"] == args[0]:
                     app.favorite_view["folder"] = "0"
@@ -188,19 +195,23 @@ class JMTools(Controller):
                 work()
             ttk.Button(box, text=text, command=select).pack(fill="x", pady=2)
 
-        favorite = app.search_mode.get() == "favorites" or number in app.favorite_results.get("index", {})
+        info = app.jm_results["details"].get(number) or {}
+        favorite = (app.search_mode.get() == "favorites" or info.get("favorite")
+                    or number in app.favorite_results.get("index", {}))
         if not favorite:
             option(tr("Save to JM favorites…"), lambda: self.folders(number))
-        option(tr("Move to another JM folder…"), lambda: self.folders(number, moving=True))
         if favorite:
+            option(tr("Move to another JM folder…"), lambda: self.folders(number, moving=True))
             option(tr("Remove from JM favorites…"), lambda: self.confirm(
                 tr("Remove from JM favorites…"), tr("Remove JM{number} from your JM favorites? Your local files will be kept.", number=number),
                 "unfavorite", number))
-        option(tr("Like on JM…"), lambda: self.confirm(
-            tr("Like on JM…"), tr("Like JM{number} with your JM account?", number=number),
-            "like", number))
-        info = app.jm_results["details"].get(number) or {}
-        if info.get("series_id") != "0" or app.jm_results["browse"] == "tracking":
+        if info.get("liked"):
+            ttk.Label(box, text=tr("Already liked on JM")).pack(anchor="w", pady=4)
+        else:
+            option(tr("Like on JM…"), lambda: self.confirm(
+                tr("Like on JM…"), tr("Like JM{number} with your JM account?", number=number),
+                "like", number))
+        if info.get("series_id") not in (None, "0") or app.jm_results["browse"] == "tracking":
             option(tr("Check or change series tracking…"), lambda: self.tracking(number))
         if app.jm_results["browse"] == "history":
             option(tr("Remove from JM history…"), lambda: self.confirm(

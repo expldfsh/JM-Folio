@@ -508,13 +508,15 @@ def build_results(app: Application):
     # Above the list in JM mode.
     app.result_bar = ttk.Frame(app.body)
     app.result_text = tk.StringVar()
-    ttk.Button(app.result_bar, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
+    navigation = ttk.Frame(app.result_bar)
+    navigation.pack(side="top", fill="x", pady=(0, 4))
+    ttk.Button(navigation, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
         side="right"
     )
     app.more_button = ttk.Button(app.result_bar, text=tr("More results"), command=app.browser.more_results)
     # Each list is loaded only when explicitly selected.
     app.browse_choice = tk.StringVar()
-    app.discovery.build(app.result_bar)
+    app.discovery.build(navigation)
     app.refresh_button = ttk.Button(
         app.result_bar, text=tr("Refresh"), command=lambda: app.browser.browse_jm(again=True)
     )

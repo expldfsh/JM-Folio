@@ -211,6 +211,8 @@ class Progress(Controller):
     def task_detail(self, task):
         """task_status with what it means for the comic, for the details beside the list."""
         text = self.task_status(task)
+        if task.get("resume"):
+            text += "\n" + tr("{count} verified pages kept for retry until this task is removed or the library closes.", count=len(task["resume"][1]))
         if task["kind"] == "download" and task["state"] == "cancelled" and task["left"] is None:
             text += tr(". Nothing was added to the library; downloading again starts from the beginning.")
         return text

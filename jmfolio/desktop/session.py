@@ -208,7 +208,7 @@ class JMSession(Controller):
             return tr("The account name or password was not accepted.")
         if isinstance(error, app.jm_source.LoggedOut):
             # Most often the saved login has run out: logging in again is what helps.
-            return tr("The account request failed. Try logging in again.")
+            return tr("Your JM login expired. Log in again before continuing.")
         if isinstance(error, app.jm_source.NoPages):
             return tr("JMComic returned an empty page list. Try again in a moment.")
         if isinstance(error, app.jm_source.Cancelled):
