@@ -1,5 +1,6 @@
 """JM 2.7.17 contract tests. No real account or remote service is used."""
 from concurrent.futures import Future
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
@@ -8,12 +9,70 @@ import tempfile
 
 from PIL import Image
 
+from jmfolio import i18n
+from jmfolio.desktop.account_window import AccountWindow
 from jmfolio.desktop.app import Application
 from jmfolio.desktop.queue import Tasks
 from jmfolio.desktop.volumes import OnlineVolume
 from jmfolio.jm import jm_source as jm
 from jmfolio.updates import components, updater
 from test_jm_source import Client, pin_jmcomic, source_with
+
+
+class CheckInFeedbackTests(TestCase):
+    def setUp(self):
+        self.addCleanup(i18n.set_language, i18n.language)
+        i18n.set_language("zh")
+
+    def complete(self, day, reply):
+        app = Mock(jm_source=jm, jm_futures=set())
+        panel = AccountWindow(app)
+        panel.reset(app.JM)
+        panel.read = Mock()
+        future = Future()
+        app.session.jm_call.return_value = future
+        panel.check_in(day)
+        pending = panel.result[0]
+        if isinstance(reply, Exception):
+            future.set_exception(reply)
+        else:
+            future.set_result(reply)
+        app.root.after.call_args.args[1]()
+        app.footer.say.assert_called_once_with(*panel.result)
+        return pending, panel.result
+
+    def test_confirmation_keeps_only_the_selected_date_and_question(self):
+        panel = AccountWindow(Mock())
+        panel.check_in = Mock()
+        with patch("jmfolio.desktop.account_window.messagebox.askokcancel", return_value=False) as confirm:
+            panel.make_up(date(2026, 12, 21))
+        self.assertEqual(confirm.call_args.args[1], "确认补签 2026 年 12 月 21 日吗？")
+        panel.check_in.assert_not_called()
+
+    def test_makeup_reports_selected_day_and_preserves_rewards(self):
+        for coins, exp, suffix in ((0, 0, ""), (5, 3, "，金币 +5、经验 +3")):
+            pending, result = self.complete(date(2026, 3, 4), dict(state="done", coins=coins, exp=exp))
+            self.assertEqual(pending, "正在补签 2026 年 3 月 4 日…")
+            self.assertEqual(result, ("2026 年 3 月 4 日补签成功" + suffix, "ok"))
+
+    def test_makeup_identifies_the_date_on_refusal_duplicate_or_missing_reply(self):
+        for reply, message, status in (
+            (jm.CheckInFailed("已超过补签期限"), "补签失败。已超过补签期限", "failed"),
+            (jm.LoggedOut(), "补签失败。JM 登录已过期，请重新登录后再继续。", "failed"),
+            (dict(state="already"), "已签到，无需补签。", "stopped"),
+            (TimeoutError(), "补签结果未确认，请刷新日历核对。", "failed"),
+        ):
+            with self.subTest(reply=reply):
+                _, result = self.complete(date(2026, 12, 21), reply)
+                self.assertEqual(result, ("2026 年 12 月 21 日" + message, status))
+
+    def test_today_keeps_its_own_feedback(self):
+        for reply, text in ((dict(state="done", coins=0, exp=0), "签到成功"),
+                            (dict(state="already"), "今天已经签到过了"),
+                            (jm.CheckInFailed("请稍后再试"), "签到未成功：请稍后再试")):
+            pending, result = self.complete(None, reply)
+            self.assertEqual(pending, "正在签到…")
+            self.assertEqual(result[0], text)
 
 
 class NewAdapterTests(TestCase):

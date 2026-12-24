@@ -342,22 +342,25 @@ class AccountWindow:
                       or tr("No profile bio.")).pack(anchor="w", pady=8)
         self.app.jm_tools.call("profile-details", lambda s: s.profile_details(), show, owner=self.window)
 
+    @staticmethod
+    def check_in_date(day):
+        return tr("{year}-{month}-{day}", year=day.year, month=day.month, day=day.day)
+
     def make_up(self, day):
         session = self.session
-        prompt = tr("Make up the missed check-in for {year}-{month}-{day}?",
-                    year=day.year, month=day.month, day=day.day)
+        prompt = tr("Make up the missed check-in for {date}?", date=self.check_in_date(day))
         if messagebox.askokcancel(tr("Make up"), prompt, parent=self.window) and self.session is session:
             self.check_in(day)
 
     def check_in(self, day=None):
-        """Check the account in for today. What it brought shows beside the button and in the status line, and
-        the account's details and the calendar are read again."""
+        """Check in today or make up the selected day. Keep its date through the async response."""
         app = self.app
         if "check" in self.busy:
             return
         session = app.JM
         self.busy.add("check")
-        self.result = (tr("Checking in…"), "")
+        date = self.check_in_date(day) if day is not None else None
+        self.result = (tr("Making up the check-in for {date}…", date=date) if date else tr("Checking in…"), "")
         self.fill()
         calendar_id = (self.calendar or {}).get("id")
         future = (app.session.jm_call(session.check_in, calendar_id) if day is None else
@@ -375,31 +378,33 @@ class AccountWindow:
                 outcome = future.result()
             except app.jm_source.CheckInFailed as error:
                 # The site said why, in its own words.
-                self.result = (tr("The check-in did not work: {reason}", reason=str(error)), "failed")
+                text = (tr("Make-up check-in failed for {date}. {reason}", date=date, reason=str(error))
+                        if date else tr("The check-in did not work: {reason}", reason=str(error)))
+                self.result = (text, "failed")
             except app.jm_source.LoggedOut:
-                self.result = (tr("Your JM login expired. Log in again before continuing."), "failed")
+                text = tr("Your JM login expired. Log in again before continuing.")
+                if date:
+                    text = tr("Make-up check-in failed for {date}. {reason}", date=date, reason=text)
+                self.result = (text, "failed")
             except Exception:
-                # A login the site no longer takes fails here as often as a network that is down, and logging in
-                # again is what usually helps.
-                self.result = (
-                    tr("The check-in did not work. Try logging in again or check the network."),
-                    "failed",
-                )
+                # A lost response does not tell us whether JM recorded the check-in.
+                text = (tr("Could not confirm the check-in for {date}. Refresh the calendar to check.", date=date)
+                        if date else tr("The check-in did not work. Try logging in again or check the network."))
+                self.result = (text, "failed")
             else:
                 if outcome["state"] == "done":
-                    self.result = (
-                        tr(
-                            "Checked in: {coins} coins and {exp} experience",
-                            coins=outcome["coins"],
-                            exp=outcome["exp"],
-                        )
-                        if outcome["coins"] or outcome["exp"]
-                        else tr("Checked in"),
-                        "ok",
-                    )
+                    coins, exp = outcome["coins"], outcome["exp"]
+                    if coins or exp:
+                        text = (tr("Made up the check-in for {date}. {coins} coins and {exp} experience",
+                                   date=date, coins=coins, exp=exp)
+                                if date else tr("Checked in: {coins} coins and {exp} experience", coins=coins, exp=exp))
+                    else:
+                        text = tr("Made up the check-in for {date}.", date=date) if date else tr("Checked in")
+                    self.result = (text, "ok")
                     self.read("profile")
                 else:
-                    self.result = (tr("Already checked in today") if day is None else tr("This day is already checked in."), "stopped")
+                    text = tr("Already checked in for {date}.", date=date) if date else tr("Already checked in today")
+                    self.result = (text, "stopped")
                 self.read("calendar")
             if self.result[0]:
                 app.footer.say(self.result[0], self.result[1])
