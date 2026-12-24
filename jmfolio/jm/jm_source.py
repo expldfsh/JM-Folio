@@ -40,10 +40,10 @@ TRIES = 3
 # Why download() itself stops a download, told apart from the user's cancel.
 GAVE_UP = "a page or chapter failed"
 # The orders a search can ask the site for. The first is the site's own.
-ORDERS = ("latest", "likes", "views", "pictures")
+ORDERS = ("latest", "likes", "views", "pictures", "old")
 # The lists JMComic keeps for looking around: its most viewed comics of the day, of the week and of the month,
 # and its newest.
-BROWSE = ("day", "week", "month", "latest")
+BROWSE = ("day", "week", "month", "latest", "updates", "weekly", "serial", "random", "category", "history", "tracking")
 # The orders the site offers for an account's favorites: by when a comic was put among them, which is the
 # site's own order, or by when the comic was last updated.
 FAVORITE_ORDERS = ("added", "updated")
@@ -280,6 +280,37 @@ _website = {"address": ""}
 def permanent_website():
     """The site's permanent address, which leads a browser to the website's current one; "" without jmcomic."""
     return getattr(getattr(jmcomic, "JmModuleConfig", None), "JM_REDIRECT_URL", "") if jmcomic is not None else ""
+
+
+def category_choices(data):
+    """Normalize nested JM category lists into (slug, title, [(subslug, title)]) rows."""
+    def entries(nodes):
+        if isinstance(nodes, list):
+            for item in nodes:
+                if isinstance(item, dict):
+                    yield item
+        elif isinstance(nodes, dict):
+            for key, value in nodes.items():
+                if isinstance(value, dict):
+                    yield {"slug": key, **value}
+                elif isinstance(value, list):
+                    yield from entries(value)
+
+    def label(item):
+        slug = str(item.get("slug") or item.get("category_slug") or item.get("id") or "").strip()
+        return slug, str(item.get("title") or item.get("name") or slug).strip()
+
+    rows = {}
+    if isinstance(data, dict):
+        data = data.get("categories") or data.get("category") or data.get("list") or data
+    for item in entries(data):
+        slug, title = label(item)
+        if not slug or slug == "0":
+            continue
+        sub = (item.get("sub_categories") or item.get("sub_category") or item.get("subcategories")
+               or item.get("children") or item.get("sub") or [])
+        rows[slug] = title, [(k.removeprefix(slug + "_"), t) for k, t in map(label, entries(sub)) if k]
+    return [(k, *v) for k, v in rows.items()]
 
 
 def describe(album):
@@ -567,7 +598,7 @@ class Source:
         is the one to ask next."""
         # 2.7.13+ validates /chapter and changes domains inside request_with_retry.
         # Never multiply that budget by the fallback for unvalidated clients.
-        if isinstance(client, jmcomic.JmApiClient):
+        if isinstance(client, _ApiClient):
             return photo, client
 
         def ask(using):
@@ -596,7 +627,7 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def search(self, text, page=1, order="latest"):
+    def search(self, text, page=1, order="latest", *, category=None, sub_category=None, year=None, month=None):
         """Results as [{"number", "title", "author", "category", "updated"}] and the total count.
 
         order is one of ORDERS. The site does the sorting, so another order is another search; the
@@ -608,16 +639,49 @@ class Source:
             client = self.client()
             constants = jmcomic.JmMagicConstants
             by = {"likes": constants.ORDER_BY_LIKE, "views": constants.ORDER_BY_VIEW,
-                  "pictures": constants.ORDER_BY_PICTURE}.get(order, constants.ORDER_BY_LATEST)
-            return self._results(client.search_site(search_query=str(text), page=page, order_by=by))
+                  "pictures": constants.ORDER_BY_PICTURE, "old": constants.ORDER_BY_OLD}.get(order, constants.ORDER_BY_LATEST)
+            filters = dict(category=category, sub_category=sub_category, year=year, month=month)
+            return self._results(client.search_site(search_query=str(text), page=page, order_by=by,
+                                 **{k: v for k, v in filters.items() if v}))
         except Exception as error:
             raise translate(error) from error
 
-    def browse(self, kind, page=1):
-        """A page of one of JMComic's own lists, kind being one of BROWSE; results and total as search() gives them."""
+    def choices(self, section):
+        """Fetch menus only when opened. Do not load albums or send an account to a third-party host."""
         try:
+            if section == "tags":
+                return self._account_client()[0].get_favorite_tags()
+            client = self.client()
+            if section == "hot":
+                return client.hot_tags()
+            if section == "weekly":
+                return client.get_week()
+            if section == "categories":
+                return category_choices(client.get_categories())
+            raise ValueError(section)
+        except Exception as error:
+            raise translate(error) from error
+
+    def browse(self, kind, page=1, **filters):
+        """Plain results for one JM list, independent of the library's local filters."""
+        try:
+            if kind in ("history", "tracking"):
+                client, _ = self._account_client()
+                method = client.watch_list if kind == "history" else client.album_tracking
+                return self._results(method(page=page))
             client = self.client()
             constants = jmcomic.JmMagicConstants
+            if kind == "weekly":
+                return self._results(client.week_filter(page=page, **filters))
+            if kind == "serial":
+                return self._results(client.serialization(page=page, **filters))
+            if kind == "updates":
+                return self._results(client.latest(page=page))
+            if kind == "random":
+                return self._results(client.random_recommend())
+            if kind == "category":
+                return self._results(client.categories_filter(page=page, time=constants.TIME_ALL,
+                                     order_by=constants.ORDER_BY_LATEST, **filters))
             time, order = {"day": (constants.TIME_TODAY, constants.ORDER_BY_VIEW), "week": (constants.TIME_WEEK, constants.ORDER_BY_VIEW),
                            "month": (constants.TIME_MONTH, constants.ORDER_BY_VIEW)}.get(kind, (constants.TIME_ALL, constants.ORDER_BY_LATEST))
             return self._results(client.categories_filter(page=page, time=time, category=constants.CATEGORY_ALL, order_by=order))

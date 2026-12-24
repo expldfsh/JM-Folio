@@ -472,7 +472,7 @@ class JmSourceTests(unittest.TestCase):
             source.search("words", 2, order)
         self.assertEqual([call[1:] for call in client.calls],
                          [("words", 1, "mr"), ("words", 2, "mr"), ("words", 2, "tf"), ("words", 2, "mv"), ("words", 2, "mp"),
-                          ("words", 2, "mr")])
+                          ("words", 2, "old"), ("words", 2, "mr")])
 
     def test_catalog_check_uses_the_latest_list_and_rejects_empty_results(self):
         client = Client([1])
