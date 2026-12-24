@@ -1546,4 +1546,6 @@ ZH = {
     "No matches on the pages searched. Click More results to check the next page.": "已查的页面暂时没有匹配作品，点「更多结果」继续筛选下一页。",
     "Already liked on JM": "已在 JM 点赞",
     "{count} verified pages kept for retry until this task is removed or the library closes.": "已保留 {count} 张验证通过的页面，可重试缺失页面。移除任务或关闭书库会清理缓存。",
+    "This JM folder still contains comics. Move them out before deleting it.": "这个 JM 收藏夹里还有作品。请先把作品移到其他收藏夹，再删除空文件夹。",
+    "Open the folder list to move it now?": "现在打开收藏夹列表，选择要移入的收藏夹吗？",
 }

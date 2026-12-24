@@ -90,6 +90,10 @@ class FavoriteMoveFailed(JmError):
     """JM acknowledged the favorite, but moving it needs verification."""
 
 
+class FolderNotEmpty(JmError):
+    """A folder must be empty before JM can delete it."""
+
+
 class CheckInFailed(JmError):
     """The site would not check the account in. The message is the site's own words."""
 
@@ -1013,6 +1017,15 @@ class Source:
                         except Exception as error:
                             raise FavoriteMoveFailed() from error
                     return
+                if action == "folder-delete":
+                    folder, = args
+                    if not folder or str(folder) == "0":
+                        raise ValueError("Select a named folder.")
+                    page = client.favorite_folder(folder_id=folder)
+                    if page.content or int(page.total):
+                        raise FolderNotEmpty()
+                    client.delete_favorite_folder(folder)
+                    return
                 if action == "comment":
                     album, body, parent = args
                     return client.album_comment(album, body, comment_id=parent).cid
@@ -1026,7 +1039,7 @@ class Source:
                     return
                 method = {
                     "folder-new": "create_favorite_folder", "folder-rename": "rename_favorite_folder",
-                    "folder-delete": "delete_favorite_folder", "move": "move_favorite_album",
+                    "move": "move_favorite_album",
                     "unfavorite": "delete_favorite_album", "like": "like_album",
                     "forget": "delete_watch_list", "delete-comment": "delete_comment",
                 }[action]

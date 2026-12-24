@@ -3,7 +3,7 @@ from concurrent.futures import Future
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import tempfile
 
 from PIL import Image
@@ -102,7 +102,34 @@ class NewAdapterTests(TestCase):
         self.source.change("track", "12", False)
         self.client.toggle_album_tracking.assert_called_once_with("12")
 
+    def test_deleting_a_nonempty_folder_never_posts(self):
+        for content, total in (([self.item], 1), ([], "12")):
+            self.client.favorite_folder.return_value = SimpleNamespace(content=content, total=total)
+            with self.assertRaises(jm.FolderNotEmpty):
+                self.source.change("folder-delete", "4")
+        self.client.delete_favorite_folder.assert_not_called()
+
+    def test_unconfirmed_move_keeps_the_favorite_and_offers_only_move(self):
+        app = Application()
+        app.root, app.footer = Mock(), Mock()
+        app.JM, app.jm_source = self.source, jm
+        app.session.connected = True
+        app.explore_results = {"details": {"12": {"favorite": False}}}
+        app.jm_futures = set()
+        app.jm_tools.invalidate = Mock()
+        app.jm_tools.folders = Mock()
+        future = Future()
+        future.set_exception(jm.FavoriteMoveFailed())
+        app.session.jm_call = Mock(return_value=future)
+        app.jm_tools.change("favorite", "12", "4")
+        with patch("jmfolio.desktop.jm_actions.messagebox.askyesno", return_value=True):
+            app.root.after.call_args.args[1]()
+        self.assertTrue(app.explore_results["details"]["12"]["favorite"])
+        app.jm_tools.folders.assert_called_once_with("12", moving=True)
+        app.session.jm_call.assert_called_once()
+
     def test_all_account_writes_reach_the_expected_method(self):
+        self.client.favorite_folder.return_value = SimpleNamespace(content=[], total=0)
         for name, fn, args in (("folder-new", "create_favorite_folder", ("ABC",)),
                                ("folder-rename", "rename_favorite_folder", ("4", "New")),
                                ("folder-delete", "delete_favorite_folder", ("4",)),

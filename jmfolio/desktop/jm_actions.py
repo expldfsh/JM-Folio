@@ -32,7 +32,7 @@ class JMTools(Controller):
         ttk.Label(frame, text=explanation, wraplength=theme.px(440), justify="left").pack(anchor="w", pady=(0, 10))
         return window, frame
 
-    def call(self, key, work, done, *, owner=None, writing=False, message=None):
+    def call(self, key, work, done, *, owner=None, writing=False, message=None, favorite_number=None):
         """No Tk calls off-thread. Ignore a completion after the session changes."""
         app, source = self.app, self.app.JM
         if not app.session.connected or app.closing:
@@ -55,13 +55,19 @@ class JMTools(Controller):
                 return
             visible = owner is None or owner.winfo_exists()
             if not visible and not writing:
+                app.footer.say("", "")
                 return
             try:
                 result = future.result()
             except Exception as exc:
                 if isinstance(exc, app.jm_source.FavoriteMoveFailed):
                     reason = tr("JM saved the favorite. Check its folder and use Move if needed.")
+                    info = app.explore_results["details"].get(favorite_number)
+                    if info is not None:
+                        info["favorite"] = True
                     self.invalidate()
+                elif isinstance(exc, app.jm_source.FolderNotEmpty):
+                    reason = tr("This JM folder still contains comics. Move them out before deleting it.")
                 elif isinstance(exc, app.jm_source.LoggedOut):
                     reason = tr("Your JM login expired. Log in again before continuing.")
                 elif writing:
@@ -69,7 +75,13 @@ class JMTools(Controller):
                 else:
                     reason = app.session.jm_message(exc)
                 app.footer.say(reason, "failed")
-                if visible:
+                if visible and favorite_number and isinstance(exc, app.jm_source.FavoriteMoveFailed):
+                    if (messagebox.askyesno(tr("Move to another JM folder…"),
+                                            reason + "\n\n" + tr("Open the folder list to move it now?"),
+                                            parent=owner or app.root)
+                            and app.JM is source and app.session.connected):
+                        self.folders(favorite_number, moving=True)
+                elif visible:
                     messagebox.showwarning(tr("JMComic account") if writing else tr("Explore JMComic"),
                                            reason, parent=owner or app.root)
                 return
@@ -120,7 +132,8 @@ class JMTools(Controller):
             if after:
                 after(result)
         self.call("write", lambda source: source.change(action, *args), saved, writing=True,
-                  message=tr("Sending the change to JM…"))
+                  message=tr("Sending the change to JM…"),
+                  favorite_number=args[0] if action == "favorite" else None)
 
     def confirm(self, title, detail, action, *args, after=None):
         source = self.app.JM
