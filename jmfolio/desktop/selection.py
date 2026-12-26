@@ -108,7 +108,7 @@ class SelectionActions(Controller):
         if photo is None and number in app.jm_cover_data:
             try:
                 with Image.open(BytesIO(app.jm_cover_data[number])) as picture:
-                    picture.thumbnail((theme.px(SIDE_COVER[0]), theme.px(SIDE_COVER[1])))
+                    picture.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                     photo = app.jm_covers[number] = ImageTk.PhotoImage(picture)
             except Exception:
                 # The text and the download do not depend on the picture.
@@ -345,6 +345,8 @@ class SelectionActions(Controller):
         choices.append((tr("Comments"), lambda: self.show_comments(number, app.catalog.comic_title(key))))
         if active:
             choices.extend(app.progress.task_choices(task))
+        choices.append((tr("JM account actions…") if app.JM.user else tr("Log in to save to JM favorites…"),
+                        lambda: app.jm_tools.comic_menu(number)))
         offer(app.result_actions, app.result_choices, choices)
         for button, (text, _) in zip(app.result_choices, choices):
             if text == tr("Upload to cloud") and not app.cloud.writable:

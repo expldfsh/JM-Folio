@@ -7,8 +7,28 @@ from pathlib import Path
 from jmfolio.app_paths import FROZEN, LINUX_WINDOW_CLASS, program_dir, resource_dir
 
 
+def enable_windows_dpi():
+    """Match the packaged manifest when launched with python.exe, before Tk creates any HWND."""
+    import ctypes
+
+    try:
+        user = ctypes.WinDLL("user32")
+        if user.IsProcessDPIAware():
+            return  # Respect an existing policy set by the host.
+        if hasattr(user, "SetProcessDpiAwarenessContext"):
+            # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 is a pointer-sized handle.
+            if user.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+                return
+        user.SetProcessDPIAware()
+    except (AttributeError, OSError):
+        pass
+
+
 def create_root():
     """Find the bundled Tcl scripts even when Windows denies traversal of a parent directory."""
+    if sys.platform == "win32" and not FROZEN:
+        enable_windows_dpi()
+
     if not FROZEN or sys.platform != "win32":
         import tkinter as tk
 

@@ -18,9 +18,6 @@ def online_read_hint():
 def button_help(text):
     """What a button does, by what it says: for the buttons whose text alone tells them apart."""
     return {
-        tr("Test JMComic connection…"): tr(
-            "Check whether JMComic's catalog and its pictures can be reached from this computer."
-        ),
         tr("Search JMComic"): tr(
             "Search JMComic for what is in the box. A whole JM number looks up that one comic."
         ),
@@ -44,13 +41,13 @@ def button_help(text):
             "Keep this comic in your library without downloading it: its details and cover are saved. "
             "Read it online from the library, or download it later."
         ),
-        tr("Import existing ZIP…"): tr(
-            "Choose a ZIP on this computer. In the preview, click “Import selected” to add it as an edition of this comic."
+        tr("Import existing ZIP or CBZ…"): tr(
+            "Choose a ZIP or CBZ on this computer. In the preview, click “Import selected” to add it as an edition of this comic."
         ),
         tr("Read online"): online_read_hint(),
         tr("Read"): tr("Open the reader on this comic."),
         tr("Comments"): tr(
-            "Read what people say about this comic on JMComic. JMFolio only shows the comments; it does not post any."
+            "Read public comments on JMComic. Log in to post a comment or reply."
         ),
         tr("Show in library"): tr("Go to this comic in your library."),
         tr("Replace local with cloud editions"): tr(
@@ -105,8 +102,8 @@ def button_help(text):
         tr("Add files…"): tr("Add more files to this list."),
         tr("Save changes"): tr("Save what you changed and close this window."),
         tr("First"): tr("Go to the first page."),
-        tr("Previous"): tr("Go back one page."),
-        tr("Next"): tr("Go on one page."),
+        tr("Previous"): tr("Previous page (↑ or ←)."),
+        tr("Next"): tr("Next page (↓ or →)."),
         tr("Last"): tr("Go to the last page."),
         tr("Previous chapter"): tr("Go to the start of the chapter before this one."),
         tr("Next chapter"): tr("Go to the start of the next chapter."),
@@ -120,8 +117,6 @@ def button_help(text):
         tr("Downloading…"): tr("This comic is being downloaded into your library."),
         tr("In library"): tr("This comic is in your library now."),
         tr("Log in"): tr("Send the account name and the password to JMComic."),
-        tr("Test connection"): tr("Run the test now."),
-        tr("Test this comic's connection"): tr("Run the test now, with this comic's pictures."),
         tr("Restart and update"): tr("Close JMFolio, install the version that was downloaded and open it again."),
         tr("Check again"): tr("Look for a newer version now."),
         tr("Releases page"): tr("Open JMFolio's download page in the browser."),

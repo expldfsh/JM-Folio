@@ -137,12 +137,17 @@ class Album:
 
 class JmSourceTests(unittest.TestCase):
     def test_connect_only_checks_settings(self):
-        client = MagicMock()
         source = jm_source.Source()
-        source.client = lambda: client
-        source.connect()
-        client.setting.assert_called_once_with()
-        self.assertEqual(len(client.mock_calls), 1)
+        client = MagicMock()
+        client.req_api.return_value.model_data.jm3_version = "1.0.0"
+        client.req_api.return_value.model_data.get.return_value = None
+        with patch.object(jm_source, "route_hosts", return_value=SERVERS), \
+                patch.object(jm_source, "_guest_client", return_value=client) as guest:
+            source.connect(last=SERVERS[1])
+        guest.assert_called_once_with(SERVERS[1])
+        client.req_api.assert_called_once_with("/setting")
+        self.assertEqual(source.routes.service, SERVERS[1])
+        self.assertEqual(source.client().get_domain_list()[0], SERVERS[1])
 
     def test_restored_session_authenticates_new_clients_until_log_out(self):
         config = jmcomic.JmModuleConfig
@@ -341,7 +346,7 @@ class JmSourceTests(unittest.TestCase):
             request.return_value = self.reply({"msg": "Jcoin:10 EXP:10"})
             self.assertEqual(source.check_in("72"), {"state": "done", "coins": 10, "exp": 10, "message": "Jcoin:10 EXP:10"})
             self.assertEqual((request.call_args.args, request.call_args.kwargs),
-                             ((client.API_DAILY_CHK,), {"get": False, "require_success": False, "data": {"user_id": "7", "daily_id": "72"}}))
+                             ((client.API_DAILY_CHK,), {"get": False, "require_success": False, "retry_times": 0, "data": {"user_id": "7", "daily_id": "72"}}))
             request.return_value = None
             request.side_effect = [self.reply(calendar), self.reply({"msg": "今天已经签到过了"})]
             self.assertEqual(source.check_in()["state"], "already")
@@ -467,7 +472,7 @@ class JmSourceTests(unittest.TestCase):
             source.search("words", 2, order)
         self.assertEqual([call[1:] for call in client.calls],
                          [("words", 1, "mr"), ("words", 2, "mr"), ("words", 2, "tf"), ("words", 2, "mv"), ("words", 2, "mp"),
-                          ("words", 2, "mr")])
+                          ("words", 2, "old"), ("words", 2, "mr")])
 
     def test_catalog_check_uses_the_latest_list_and_rejects_empty_results(self):
         client = Client([1])

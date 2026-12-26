@@ -4,7 +4,7 @@ import datetime
 import tkinter as tk
 import webbrowser
 from tkinter import font as tkfont
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from jmfolio.desktop.constants import STATUS_COLORS
 from jmfolio.desktop.help_text import hint
@@ -119,6 +119,14 @@ class AccountWindow:
             ),
             lambda: tr("Finding JMComic's website…"),
         )
+        more = ttk.Menubutton(account_buttons, text=tr("My JM activity"))
+        menu = tk.Menu(more, tearoff=False)
+        more.configure(menu=menu)
+        more.pack(side="left")
+        menu.add_command(label=tr("View JM profile…"), command=self.profile_card)
+        menu.add_command(label=tr("JM viewing history"), command=lambda: self.feed("history"))
+        menu.add_command(label=tr("Tracked series"), command=lambda: self.feed("tracking"))
+        menu.add_command(label=tr("Favorite JM tags"), command=lambda: app.discovery.tags(True))
         ttk.Separator(frame).grid(row=7, column=0, columnspan=3, sticky="ew", pady=12)
         # The daily check-in.
         ttk.Label(frame, text=tr("Daily check-in"), font=self.bold).grid(row=8, column=0, columnspan=3, sticky="w")
@@ -246,6 +254,13 @@ class AccountWindow:
             )
             today_cell = day == today.day
             row, column = divmod(first.weekday() + day - 1, 7)
+            if signed is False and day < today.day:
+                missed = today.replace(day=day)
+                link = tk.Label(self.days, text=f"{day}\n" + tr("Make up"), width=4, height=2,
+                                cursor="hand2", fg=theme.color("accent"), bg=background)
+                link.grid(row=row + 1, column=column, padx=1, pady=1)
+                link.bind("<Button-1>", lambda _, target=missed: self.make_up(target))
+                continue
             tk.Label(
                 self.days,
                 text=f"{day}\n{mark}",
@@ -305,17 +320,51 @@ class AccountWindow:
 
         app.root.after(150, finish)
 
-    def check_in(self):
-        """Check the account in for today. What it brought shows beside the button and in the status line, and
-        the account's details and the calendar are read again."""
+    def feed(self, kind):
+        self.close()
+        self.app.discovery.show(kind)
+
+    def profile_card(self):
+        def show(data):
+            from io import BytesIO
+            from PIL import Image, ImageTk
+            username = data["nickname"] or data["username"] or self.app.JM.user
+            win, frame = self.app.jm_tools.panel(tr("View JM profile…"), username)
+            if data.get("image"):
+                try:
+                    with Image.open(BytesIO(data["image"])) as avatar:
+                        avatar.thumbnail((theme.px(96),) * 2, Image.Resampling.LANCZOS)
+                        win.avatar = ImageTk.PhotoImage(avatar, master=win)
+                        ttk.Label(frame, image=win.avatar).pack(anchor="w")
+                except (ValueError, OSError, Image.DecompressionBombError):
+                    pass
+            ttk.Label(frame, wraplength=theme.px(360), text=data["description"] or data["intro"]
+                      or tr("No profile bio.")).pack(anchor="w", pady=8)
+        self.app.jm_tools.call("profile-details", lambda s: s.profile_details(), show, owner=self.window)
+
+    @staticmethod
+    def check_in_date(day):
+        return tr("{year}-{month}-{day}", year=day.year, month=day.month, day=day.day)
+
+    def make_up(self, day):
+        session = self.session
+        prompt = tr("Make up the missed check-in for {date}?", date=self.check_in_date(day))
+        if messagebox.askokcancel(tr("Make up"), prompt, parent=self.window) and self.session is session:
+            self.check_in(day)
+
+    def check_in(self, day=None):
+        """Check in today or make up the selected day. Keep its date through the async response."""
         app = self.app
         if "check" in self.busy:
             return
         session = app.JM
         self.busy.add("check")
-        self.result = (tr("Checking in…"), "")
+        date = self.check_in_date(day) if day is not None else None
+        self.result = (tr("Making up the check-in for {date}…", date=date) if date else tr("Checking in…"), "")
         self.fill()
-        future = app.session.jm_call(session.check_in, (self.calendar or {}).get("id"))
+        calendar_id = (self.calendar or {}).get("id")
+        future = (app.session.jm_call(session.check_in, calendar_id) if day is None else
+                  app.session.jm_call(lambda: session.check_in(calendar_id, day=day.isoformat())))
 
         def finish():
             if not future.done():
@@ -329,29 +378,33 @@ class AccountWindow:
                 outcome = future.result()
             except app.jm_source.CheckInFailed as error:
                 # The site said why, in its own words.
-                self.result = (tr("The check-in did not work: {reason}", reason=str(error)), "failed")
+                text = (tr("Make-up check-in failed for {date}. {reason}", date=date, reason=str(error))
+                        if date else tr("The check-in did not work: {reason}", reason=str(error)))
+                self.result = (text, "failed")
+            except app.jm_source.LoggedOut:
+                text = tr("Your JM login expired. Log in again before continuing.")
+                if date:
+                    text = tr("Make-up check-in failed for {date}. {reason}", date=date, reason=text)
+                self.result = (text, "failed")
             except Exception:
-                # A login the site no longer takes fails here as often as a network that is down, and logging in
-                # again is what usually helps.
-                self.result = (
-                    tr("The check-in did not work. Try logging in again or check the network."),
-                    "failed",
-                )
+                # A lost response does not tell us whether JM recorded the check-in.
+                text = (tr("Could not confirm the check-in for {date}. Refresh the calendar to check.", date=date)
+                        if date else tr("The check-in did not work. Try logging in again or check the network."))
+                self.result = (text, "failed")
             else:
                 if outcome["state"] == "done":
-                    self.result = (
-                        tr(
-                            "Checked in: {coins} coins and {exp} experience",
-                            coins=outcome["coins"],
-                            exp=outcome["exp"],
-                        )
-                        if outcome["coins"] or outcome["exp"]
-                        else tr("Checked in"),
-                        "ok",
-                    )
+                    coins, exp = outcome["coins"], outcome["exp"]
+                    if coins or exp:
+                        text = (tr("Made up the check-in for {date}. {coins} coins and {exp} experience",
+                                   date=date, coins=coins, exp=exp)
+                                if date else tr("Checked in: {coins} coins and {exp} experience", coins=coins, exp=exp))
+                    else:
+                        text = tr("Made up the check-in for {date}.", date=date) if date else tr("Checked in")
+                    self.result = (text, "ok")
                     self.read("profile")
                 else:
-                    self.result = (tr("Already checked in today"), "stopped")
+                    text = tr("Already checked in for {date}.", date=date) if date else tr("Already checked in today")
+                    self.result = (text, "stopped")
                 self.read("calendar")
             if self.result[0]:
                 app.footer.say(self.result[0], self.result[1])

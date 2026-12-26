@@ -112,7 +112,7 @@ class CloudActions(Controller):
                     key = canon(found[0]) if found else canon(Path(obj).stem)
                     if not key:
                         value = ask_text(
-                            window, tr("Confirm JM number"), tr("Which JM number is this ZIP?\n{name}", name=obj)
+                            window, tr("Confirm JM number"), tr("Which JM number belongs to this archive?\n{name}", name=obj)
                         )
                         if not value:
                             return

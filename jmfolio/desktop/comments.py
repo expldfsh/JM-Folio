@@ -73,6 +73,7 @@ class CommentsWindow:
         ttk.Label(top, textvariable=self.summary).pack(side="left")
         self.refresh_button = ttk.Button(top, text=tr("Refresh"), command=self.refresh)
         self.refresh_button.pack(side="right")
+        ttk.Button(top, text=tr("Post a comment…"), command=self.compose).pack(side="right", padx=6)
         hint(
             self.refresh_button,
             tr("Read the comments from JMComic again, from the newest."),
@@ -117,6 +118,10 @@ class CommentsWindow:
         text.tag_bind("spoiler", "<Enter>", lambda _: text.configure(cursor="hand2"))
         text.tag_bind("spoiler", "<Leave>", lambda _: text.configure(cursor="xterm"))
         text.tag_bind("spoiler", "<ButtonRelease-1>", self.reveal)
+        text.tag_bind("action", "<Enter>", lambda _: text.configure(cursor="hand2"))
+        text.tag_bind("action", "<Leave>", lambda _: text.configure(cursor="xterm"))
+        text.tag_bind("action", "<ButtonRelease-1>", self.interact)
+        self.actions = {}
         menu = tk.Menu(text, tearoff=False)
         menu.add_command(label=tr("Copy"), command=lambda: text.event_generate("<<Copy>>"))
         menu.add_command(label=tr("Select all"), command=self.select_all)
@@ -138,6 +143,7 @@ class CommentsWindow:
 
     def colors(self):
         """The colors of parts of the text, which are not options of the widget, in the palette in use."""
+        self.text.tag_configure("action", foreground=theme.color("accent"), underline=True)
         self.text.tag_configure("meta", foreground=theme.color("muted"))
         self.text.tag_configure("spoiler", foreground=theme.color("accent"), underline=True)
 
@@ -197,6 +203,14 @@ class CommentsWindow:
         )
         if meta:
             text.insert("end", "   " + meta, ("meta",) + margin)
+        if comment["id"]:
+            for action, label in (("reply", tr("Reply")), ("delete", tr("Delete my comment"))):
+                if action == "delete" and not comment.get("own"):
+                    continue
+                tag = action + ":" + str(len(self.actions))
+                self.actions[tag] = (action, comment)
+                text.insert("end", "   ", margin)
+                text.insert("end", label, ("action", tag) + margin)
         text.insert("end", "\n", margin)
         key = comment["id"] or str(id(comment))
         words = comment["text"] or tr("(no text)")
@@ -211,6 +225,52 @@ class CommentsWindow:
         text.insert("end", "\n", margin)
         for each in comment["replies"]:
             self.add(each, True)
+
+    def interact(self, event):
+        for tag in self.text.tag_names(f"@{event.x},{event.y}"):
+            if tag not in self.actions:
+                continue
+            action, comment = self.actions[tag]
+            if action == "reply":
+                self.compose(comment)
+            elif comment.get("own") and self.app.JM.user:
+                self.app.jm_tools.confirm(tr("Delete my comment"),
+                    tr("Delete your public comment on JM{number}? This cannot be undone.", number=self.number),
+                    "delete-comment", comment["id"], self.number, after=self.sent)
+            return "break"
+
+    def sent(self, _):
+        if self.open():
+            if self.busy:
+                self.window.after(150, self.sent, None)
+            else:
+                self.refresh()
+        else:
+            self.reset()
+
+    def compose(self, parent=None):
+        tools = self.app.jm_tools
+        if not self.app.JM.user:
+            tools.require_account(lambda: self.compose(parent))
+            return
+        title = (tr("Reply to {name}", name=parent["name"]) if parent else tr("Post a comment…"))
+        win, frame = tools.panel(title, tr("Posting publicly as {user} on JM{number}.", user=self.app.JM.user, number=self.number))
+        editor = tk.Text(frame, width=46, height=6, wrap="word", font="TkDefaultFont",
+                         fg=theme.color("text"), bg=theme.color("window"), insertbackground=theme.color("text"))
+        editor.pack(fill="both", expand=True)
+        editor.focus_set()
+        def submit():
+            body = editor.get("1.0", "end-1c").strip()
+            if not body:
+                editor.focus_set()
+                return
+            def posted(result):
+                if win.winfo_exists():
+                    win.destroy()
+                self.sent(result)
+            tools.change("comment", self.number, body, parent["id"] if parent else None, after=posted)
+        ttk.Button(frame, text=tr("Post publicly to JM"), command=submit).pack(side="right", pady=(8, 0))
+        ttk.Button(frame, text=tr("Cancel"), command=win.destroy).pack(side="left", pady=(8, 0))
 
     def reveal(self, event):
         """Show the comment whose notice was clicked; not at the end of dragging a selection over it."""
@@ -238,6 +298,7 @@ class CommentsWindow:
         if self.shown == 0:
             text.delete("1.0", "end")
             self.hidden = {}
+            self.actions.clear()
         for comment in self.comments[self.shown :]:
             self.add(comment)
         self.shown = len(self.comments)

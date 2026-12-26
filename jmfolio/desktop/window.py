@@ -3,6 +3,7 @@
 from tkinter import messagebox, ttk
 
 from jmfolio.desktop.constants import (
+    COMIC_PAGE_FORMATS,
     FAVORITE_SORTS,
     JM_SORTS,
     MENU_EXPORT,
@@ -49,8 +50,14 @@ class MainWindow(Controller):
         WrapLabel(frame, 340, text=help_text, justify="left").grid(
             row=1, column=0, columnspan=2, sticky="w", pady=8
         )
+        ttk.Label(frame, text=tr("Allowed image extensions")).grid(row=2, column=0, sticky="w")
+        extensions = ttk.Entry(frame, width=19)
+        extensions.insert(0, ", ".join(app.download_suffixes))
+        extensions.grid(row=2, column=1, sticky="e")
+        WrapLabel(frame, 340, text=tr("Leave blank for all. Example JPG, PNG, WebP. If any page is excluded, the download stops to avoid an incomplete book.")).grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=8)
         buttons = ttk.Frame(frame)
-        buttons.grid(row=2, column=0, columnspan=2, sticky="e")
+        buttons.grid(row=4, column=0, columnspan=2, sticky="e")
 
         def save_limit(_=None):
 
@@ -59,12 +66,18 @@ class MainWindow(Controller):
                 messagebox.showinfo(window.title(), help_text, parent=window)
                 box.focus_set()
                 return
+            allowed = tuple(dict.fromkeys(v.strip().lower().lstrip(".") for v in
+                            extensions.get().replace("，", ",").split(",") if v.strip()))
+            if not set(allowed) <= {ext[1:] for ext in COMIC_PAGE_FORMATS}:
+                messagebox.showinfo(window.title(), tr("Use comma-separated image extensions, such as JPG, PNG, WebP."), parent=window)
+                return
             try:
-                write_settings(app.library, {**read_settings(app.library), "image_threads": value})
+                write_settings(app.library, {**read_settings(app.library), "image_threads": value, "download_suffixes": allowed})
             except OSError as error:
                 messagebox.showerror(tr("Could not save the changes"), str(error), parent=window)
                 return
             app.download_threads = value
+            app.download_suffixes = allowed
             window.destroy()
 
         ttk.Button(buttons, text=tr("Cancel"), command=window.destroy).pack(side="left", padx=(0, 6))
@@ -82,7 +95,7 @@ class MainWindow(Controller):
                     tr("Import files…"),
                     self.app.imports.choose,
                     tr(
-                        "Add ZIPs, an Excel catalog or listing screenshots to the library. The originals stay where they are."
+                        "Add ZIPs, CBZs, an Excel catalog or listing screenshots to the library. The originals stay where they are."
                     ),
                 ),
                 (
@@ -110,9 +123,9 @@ class MainWindow(Controller):
                     ),
                 ),
                 (
-                    tr("Test JMComic connection…"),
+                    tr("JM connection and routes…"),
                     self.app.account.test_connection,
-                    tr("Check whether JMComic's catalog and its pictures can be reached from this computer."),
+                    tr("View response times, check the connection or choose a preferred route."),
                 ),
             ],
         )

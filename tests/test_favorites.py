@@ -49,6 +49,7 @@ class FavoritesTests(unittest.TestCase):
         self.ui.selection.forget_covers = Mock()
         self.ui.account.update_login_button = Mock()
         self.ui.account_window = Mock()
+        self.ui.comment_windows = {}
         self.ui.browse_kept = {}
         self.ui.footer.say = Mock()
         self.ui.session.try_new_component = Mock()

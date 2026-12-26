@@ -17,7 +17,7 @@ from jmfolio.desktop.app import Application
 from jmfolio.jm import jm_source
 from jmfolio.jm.jm_login import JMLoginCredentials
 from jmfolio.library.library_secret import MAX_FILE
-from jmfolio.library.library_store import read_session, write_session
+from jmfolio.library.library_store import read_session, read_settings, write_session, write_settings
 
 
 class IsolatedLoginTests(unittest.TestCase):
@@ -161,6 +161,53 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.assertFalse(self.ui.jm_futures)
         self.assertFalse(self.ui.session.connecting)
 
+    def test_route_preferences_belong_to_one_library_and_survive_login_recovery(self):
+        host, backup = "one.invalid", "two.invalid"
+        write_settings(self.library, {"theme": "dark"})
+        with patch.object(jm_source, "route_hosts", return_value=(host, backup)):
+            self.ui.session.prefer(host)
+            with self.assertRaises(ValueError):
+                self.ui.session.prefer("outside.invalid")
+        self.assertEqual(read_settings(self.library), {"theme": "dark", "jm_preferred_route": host})
+
+        def choose(guest, preferred, last, **options):
+            self.assertEqual((preferred, last), (host, ""))
+            guest.routes.activate(backup)
+
+        self.connect.side_effect = choose
+        self.account.side_effect = None
+        self.run_connection()
+        self.finish_request()
+        self.assertEqual(self.ui.JM.user, "reader")
+        self.assertEqual(self.ui.JM.routes.service, backup)
+        self.assertEqual(read_settings(self.library), {
+            "theme": "dark", "jm_preferred_route": host, "jm_last_route": backup,
+        })
+        self.ui.session.prefer("")
+        self.assertEqual(read_settings(self.library), {"theme": "dark", "jm_last_route": backup})
+        other = Application().session
+        other.load_routes(read_settings(self.library / "another-library"))
+        self.assertEqual((other.preferred, other.last), ("", ""))
+        other.load_routes({"jm_preferred_route": ["bad"], "jm_last_route": "https://bad.invalid/files"})
+        self.assertEqual((other.preferred, other.last), ("", ""))
+
+    def test_route_failure_keeps_diagnostics_but_does_not_restore_login(self):
+        from jmfolio.jm.routes import Result
+
+        def fail(guest, *args, **options):
+            guest.routes.results = (Result("one.invalid", error="timeout"), Result("two.invalid", error="failed"))
+            raise jm_source.Unreachable()
+
+        self.connect.side_effect = fail
+        self.ui.browser.online_tab.return_value = True
+        self.run_connection()
+        self.finish_request()
+        self.assertFalse(self.ui.session.connected)
+        self.assertIn("2", self.ui.session.error)
+        self.assertEqual(self.ui.session.results[0].error, "timeout")
+        self.assertEqual(read_settings(self.library), {})
+        self.account.assert_not_called()
+
     def test_remembered_password_alone_does_not_sign_in_after_logout(self):
         self.credentials.save("reader", "demo")
         write_session(self.library, None)
@@ -276,6 +323,8 @@ class ConnectionLoginTests(IsolatedLoginTests):
         pending = Future()
         self.ui.jm_futures.add(pending)
         self.ui.session.disconnect()
+        self.assertTrue(self.ui.session.stopped.is_set())
+        self.assertFalse(self.ui.session.results)
         self.assertTrue(pending.cancelled())
         self.assertIsNone(self.ui.JM.user)
         self.assertFalse(self.ui.session.connected)
@@ -287,6 +336,34 @@ class ConnectionLoginTests(IsolatedLoginTests):
         self.assertEqual(self.confirm.call_count, 2)
         self.ui.jm_pool.submit.assert_called_once()
         self.assertFalse(self.ui.session.connected)
+
+    def test_late_route_check_cannot_overwrite_a_reconnected_session(self):
+        ui = self.ui
+        ui.session.connected = True
+        ui.online_opening, ui.online_volumes = set(), set()
+        ui.tasks.rows = {}
+        ui.comment_windows = {}
+        ui.connection = {"key": "JM123", "image_ok": True}
+        ui.component_update = {"pending": None}
+        old = self.future
+        old.set_running_or_notify_cancel()
+        ui.route_panel.start_test(True)
+        finish = ui.root.after.call_args.args[1]
+        ui.session.disconnect()
+        self.assertNotIn("key", ui.connection)
+        ui.jm_pool.submit.return_value = self.future = Future()
+        self.account.side_effect = None
+        self.run_connection()
+        ui.root.after.call_args.args[1]()
+        self.assertEqual(ui.jm_futures, {old})
+        self.assertTrue(ui.session.connected)
+        ui.connection["catalog"] = "new session"
+        old.set_result({"catalog": 100, "pages": True})
+        finish()
+        self.assertEqual(ui.connection["catalog"], "new session")
+        self.assertFalse(ui.connection["pages"])
+        self.assertTrue(ui.session.connected)
+        self.assertFalse(ui.jm_futures)
 
     def test_failed_probe_stays_offline_and_manual_retry_resumes_once(self):
         resume = Mock()

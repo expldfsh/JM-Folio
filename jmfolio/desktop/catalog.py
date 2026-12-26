@@ -17,7 +17,7 @@ from jmfolio.desktop.constants import (
     BROWSE_LABELS,
     COLUMN_LABELS,
     HEAD,
-    IMAGE_FORMATS,
+    COMIC_PAGE_FORMATS,
     SIDE_COVER,
     TIME_SORTS,
     VIEW_SETTING,
@@ -59,7 +59,7 @@ class CatalogActions(Controller):
                 i
                 for i in z.infolist()
                 if not i.is_dir()
-                and Path(i.filename).suffix.lower() in IMAGE_FORMATS
+                and Path(i.filename).suffix.lower() in COMIC_PAGE_FORMATS
                 and "__MACOSX" not in i.filename.split("/")
                 and not Path(i.filename).name.startswith(".")
             ]
@@ -266,6 +266,8 @@ class CatalogActions(Controller):
                 if app.jm_results["login"] and not app.JM.user:
                     app.jm_hint.configure(text=tr("Log in to JMComic…"), command=app.account.log_in)
                     app.jm_hint.place(in_=self.list_area(), relx=0.5, rely=0.55, anchor="center")
+            elif (app.jm_results["text"] and app.jm_results.get("filtered_more")):
+                message = tr("No matches on the pages searched. Click More results to check the next page.")
             elif app.jm_results["text"]:
                 message = tr("Nothing on JMComic matches “{text}”.", text=app.jm_results["text"])
             elif app.jm_results["browse"]:
@@ -307,11 +309,11 @@ class CatalogActions(Controller):
             app.jm_hint.place(in_=self.list_area(), relx=0.5, rely=0.55, anchor="center")
         elif app.DROPS:
             message = tr(
-                "Your library is empty. Drag ZIPs, an Excel catalog or listing screenshots here, or click Import files…."
+                "Your library is empty. Drag ZIPs, CBZs, an Excel catalog or listing screenshots here, or click Import files…."
             )
         else:
             message = tr(
-                "Your library is empty. Click Import files… to add ZIPs, an Excel catalog or listing screenshots."
+                "Your library is empty. Click Import files… to add ZIPs, CBZs, an Excel catalog or listing screenshots."
             )
         app.empty_label.configure(text=message)
         app.empty_label.place(in_=self.list_area(), relx=0.5, rely=0.4, anchor="center")
@@ -354,7 +356,7 @@ class CatalogActions(Controller):
 
                 def load_cover():
                     with Image.open(path) as im:
-                        im.thumbnail((theme.px(SIDE_COVER[0]), theme.px(SIDE_COVER[1])))
+                        im.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                         return ImageTk.PhotoImage(im)
 
         if cover is None and app.cloud.books.get(key, {}).get("cover"):
@@ -363,7 +365,7 @@ class CatalogActions(Controller):
 
             def load_cover():
                 with Image.open(BytesIO(base64.b64decode(cloud_doc["cover"]))) as image:
-                    image.thumbnail(tuple(theme.px(n) for n in SIDE_COVER))
+                    image.thumbnail(tuple(theme.px(n) for n in SIDE_COVER), Image.Resampling.LANCZOS)
                     return ImageTk.PhotoImage(image.copy())
 
         listed = m.get("Pages", "")

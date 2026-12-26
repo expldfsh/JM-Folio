@@ -12,7 +12,6 @@ from PIL import Image, ImageTk
 from jmfolio import i18n
 from jmfolio.app_paths import FROZEN, VERSION, resource_dir
 from jmfolio.desktop.constants import (
-    BROWSE_LABELS,
     COLUMN_LABELS,
     PANEL_WRAP,
     SIDE_WIDTH,
@@ -20,6 +19,7 @@ from jmfolio.desktop.constants import (
     VIEW_LABELS,
     ZOOMS,
 )
+from jmfolio.desktop.exchange import choose_export
 from jmfolio.desktop.help_text import hint, online_read_hint
 from jmfolio.desktop.metadata import natural
 from jmfolio.desktop.progress import task_operation
@@ -44,6 +44,7 @@ def build_menus(app: Application):
     app.library_menu.add_command(label=tr("Switch library…"), command=app.startup.switch_library)
     app.library_menu.add_command(label=tr("Export to Excel…"), command=app.imports.export)
     app.library_menu.add_command(label=tr("Recently Deleted…"), command=app.files.recently_deleted)
+    app.library_menu.add_command(label=tr("Export comics…"), command=lambda: choose_export(app))
     app.library_menu.add_command(label=tr("Task list…"), command=app.task_list.show)
     app.library_menu.add_command(label=tr("Download settings…"), command=app.window.download_settings)
     app.library_menu.add_separator()
@@ -146,9 +147,11 @@ def build_search(app: Application):
     app.jm_controls.pack(side="right", anchor="e")
     app.jm_status_font = tkfont.nametofont("TkDefaultFont").copy()
     app.jm_status_font.configure(weight="bold")
-    app.jm_status = ttk.Label(app.jm_controls, font=app.jm_status_font)
+    app.jm_status = ttk.Label(app.jm_controls, font=app.jm_status_font, cursor="hand2", takefocus=True)
     app.jm_status.pack(side="left")
-    hint(app.jm_status, app.browser.connection_hint)
+    for key in ("<Button-1>", "<Return>", "<space>"):
+        app.jm_status.bind(key, lambda _: app.route_panel.show())
+    hint(app.jm_status, lambda: app.browser.connection_hint() + "\n" + tr("Click to view JM connection and routes."))
     app.disconnect_button = ttk.Button(
         app.jm_controls, text=tr("Disconnect from JMComic"), command=app.session.disconnect
     )
@@ -234,6 +237,9 @@ def build_search(app: Application):
     app.tag_row.bind("<Configure>", app.filters.flow_tags)
 
     # Next to the box in the JMComic tab only.
+    app.jm_chips = ttk.Frame(app.search)
+    app.advanced_search = ttk.Button(app.filter_controls, text=tr("Search filters…"), command=app.discovery.categories)
+    hint(app.advanced_search, tr("Narrow keyword results by year, month or category."))
     app.search_button = ttk.Button(
         app.filter_controls, text=tr("Search JMComic"), command=app.browser.run_jm_search
     )
@@ -253,22 +259,57 @@ def build_search(app: Application):
 
     # While disconnected, replace the entire results area, including the details and search controls.
     app.connect_page = ttk.Frame(app.root)
-    panel = ttk.Frame(app.connect_page, padding=theme.px(12))
-    panel.pack(expand=True)
+    canvas = tk.Canvas(app.connect_page, highlightthickness=0, background=theme.color("frame"))
+    scroll = ttk.Scrollbar(app.connect_page, command=canvas.yview)
+    canvas.configure(yscrollcommand=scroll.set)
+    canvas.pack(side="left", fill="both", expand=True)
+    panel = ttk.Frame(canvas, padding=theme.px(8))
+    content = canvas.create_window(0, 0, anchor="n", window=panel)
+    wrap = min(470, int(755 / theme.zoom))
+
+    def arrange_prompt(_):
+        if app.closing:
+            return
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        needed = panel.winfo_reqheight()
+        canvas.coords(content, width // 2, max(0, (height - needed) // 2))
+        canvas.configure(scrollregion=(0, 0, width, max(height, needed)))
+        if needed > height and not scroll.winfo_manager():
+            scroll.pack(side="right", fill="y", before=canvas)
+        elif needed <= height and scroll.winfo_manager():
+            scroll.pack_forget()
+
+    canvas.bind("<Configure>", arrange_prompt)
+    panel.bind("<Configure>", arrange_prompt)
     app.connect_title = ttk.Label(panel, font=app.current_tab_font)
     app.connect_title.pack(pady=(0, theme.px(10)))
     WrapLabel(
-        panel, 470,
+        panel, wrap,
         text=tr("Connect to search JMComic, read online or access your favorites. Local comics are always available."),
         justify="center",
     ).pack()
+    app.route_panel.build_selector(panel, wrap)
     app.connect_button = ttk.Button(panel, style="Read.TButton", command=app.session.connect)
     app.connect_button.pack(pady=theme.px(16))
     WrapLabel(
-        panel, 470, style="Empty.TLabel", justify="center",
+        panel, wrap, style="Empty.TLabel", justify="center",
         text=tr("JMFolio will contact JMComic directly. A saved login will be checked after connecting."),
     ).pack()
-    app.connect_error = WrapLabel(panel, 470, justify="center")
+    app.connect_error = WrapLabel(panel, wrap, justify="center", foreground=theme.color("error"))
+
+    def reveal(event):
+        if scroll.winfo_manager():
+            top = event.widget.winfo_rooty() - panel.winfo_rooty()
+            margin = max(0, (canvas.winfo_height() - event.widget.winfo_height()) // 2)
+            canvas.yview_moveto(max(0, top - margin) / max(1, panel.winfo_reqheight()))
+
+    for control in (app.route_panel.selector, app.route_panel.settings, app.connect_button):
+        control.bind("<FocusIn>", reveal, add="+")
+    for widget in (canvas, panel, *panel.winfo_children()):
+        widget.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        if app.WINDOWING == "x11" and tk.TkVersion < 9:
+            widget.bind("<Button-4>", lambda _: canvas.yview_scroll(-1, "units"))
+            widget.bind("<Button-5>", lambda _: canvas.yview_scroll(1, "units"))
 
 
 def build_details(app: Application):
@@ -388,7 +429,7 @@ def build_details(app: Application):
     app.result_panel = ttk.Frame(app.panels)
     app.result_actions = ttk.Frame(app.result_panel)
     app.result_actions.pack(fill="x")
-    app.result_choices = [ttk.Button(app.result_actions) for _ in range(8)]
+    app.result_choices = [ttk.Button(app.result_actions) for _ in range(10)]
     app.result_state = tk.StringVar()
     app.result_details = tk.StringVar()
     app.result_feedback = ttk.Frame(app.result_panel)
@@ -467,32 +508,17 @@ def build_results(app: Application):
     # Above the list in JM mode.
     app.result_bar = ttk.Frame(app.body)
     app.result_text = tk.StringVar()
-    ttk.Button(app.result_bar, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
+    navigation = ttk.Frame(app.result_bar)
+    navigation.pack(side="top", fill="x", pady=(0, 4))
+    ttk.Button(navigation, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
         side="right"
     )
     app.more_button = ttk.Button(app.result_bar, text=tr("More results"), command=app.browser.more_results)
     # Each list is loaded only when explicitly selected.
     app.browse_choice = tk.StringVar()
-    for kind, label in BROWSE_LABELS.items():
-        hint(
-            ttk.Radiobutton(
-                app.result_bar,
-                text=tr(label),
-                value=kind,
-                variable=app.browse_choice,
-                style="Toolbutton",
-                command=lambda: app.browser.browse_jm(app.browse_choice.get()),
-            ),
-            tr(
-                {
-                    "day": "The comics viewed most on JMComic today.",
-                    "week": "The comics viewed most on JMComic this week.",
-                    "month": "The comics viewed most on JMComic this month.",
-                    "latest": "The comics added to JMComic last.",
-                }[kind]
-            ),
-            lambda: tr("A search is running. Wait for it to finish."),
-        ).pack(side="left", padx=(0, 4))
+    controls = ttk.Frame(navigation)
+    controls.pack(side="left", fill="x", expand=True)
+    app.discovery.build(controls)
     app.refresh_button = ttk.Button(
         app.result_bar, text=tr("Refresh"), command=lambda: app.browser.browse_jm(again=True)
     )
@@ -520,6 +546,7 @@ def build_results(app: Application):
     # Above the list in My favorites.
     app.favorite_bar = ttk.Frame(app.body)
     app.favorite_text = tk.StringVar()
+    ttk.Label(app.favorite_bar, textvariable=app.favorite_text).pack(side="bottom", fill="x", pady=(4, 0))
     ttk.Button(app.favorite_bar, text=tr("Back to library"), command=lambda: app.catalog.go_to_library(None)).pack(
         side="right"
     )
@@ -537,7 +564,7 @@ def build_results(app: Application):
     )
     # The account's folders, shown once it is known to have any (see show_favorite_bar).
     app.folder_label = ttk.Label(app.favorite_bar, text=tr("Folder:"))
-    app.folder_box = ttk.Combobox(app.favorite_bar, state="readonly", width=18)
+    app.folder_box = ttk.Combobox(app.favorite_bar, state="readonly", width=15)
     app.folder_box.bind("<<ComboboxSelected>>", app.browser.choose_folder)
     hint(app.folder_box, tr("Show one of the account's folders of favorites, or all favorites."))
     app.favorite_relogin = ttk.Button(
@@ -546,9 +573,10 @@ def build_results(app: Application):
     app.favorite_refresh = ttk.Button(
         app.favorite_bar, text=tr("Refresh"), command=lambda: app.browser.show_favorites(reload_page=1)
     )
-    app.favorite_refresh.pack(side="left", padx=(0, 10))
+    app.favorite_refresh.pack(side="left", padx=(0, 6))
+    ttk.Button(app.favorite_bar, text=tr("Manage JM folders…"),
+               command=app.jm_tools.folders).pack(side="left", padx=(0, 8))
     hint(app.favorite_refresh, tr("Ask JMComic for your favorites again."))
-    ttk.Label(app.favorite_bar, textvariable=app.favorite_text).pack(side="left")
     # The column of boxes that Multi-select shows is the last one, so the values of the others keep their places.
     app.tree = Catalog(
         app.body,

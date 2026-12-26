@@ -10,7 +10,7 @@ from jmfolio.cloud import r2_library
 from jmfolio.desktop.constants import IMAGE_FORMATS
 from jmfolio.desktop.help_text import hint
 from jmfolio.desktop.imports import CatalogImport
-from jmfolio.desktop.metadata import canon
+from jmfolio.desktop.metadata import canon, catalog_fields, fill_details
 from jmfolio.desktop.remote import public_fields
 from jmfolio.desktop.table import trade_column_widths
 from jmfolio.desktop.workbook import catalog_cover_summary
@@ -30,7 +30,7 @@ class ImportPreview:
     Reading never writes anything, so closing the preview before importing leaves the library as it was.
     """
 
-    IMPORTABLE = IMAGE_FORMATS | {".zip", ".xlsx"}
+    IMPORTABLE = IMAGE_FORMATS | {".zip", ".cbz", ".xlsx"}
     # States a row can be checked in.
     CHOOSABLE = ("ready", "in library")
 
@@ -185,7 +185,7 @@ class ImportPreview:
         elif state == "imported":
             text = tr("Imported · {note}", note=row["detail"]) if row["detail"] else tr("Imported")
         elif state == "unsupported" and row["path"].is_dir():
-            text = tr("No ZIP or Excel catalog directly in this folder")
+            text = tr("No ZIP, CBZ or Excel catalog directly in this folder")
         else:
             text = texts[state]
         check = ("☑" if row["checked"] else "☐") if state in self.CHOOSABLE + ("needs number",) else ""
@@ -199,7 +199,7 @@ class ImportPreview:
         if self.reading is not None or not self.queue:
             return
         iid = self.queue.pop(0)
-        self.reading = (iid, self.app.import_pool.submit(self.app.imports.prepare_import, self.rows[iid]["path"]))
+        self.reading = (iid, self.app.import_pool.submit(self.app.imports.prepare_preview, self.rows[iid]["path"]))
         self.window.after(40, self.poll)
 
     def poll(self):
@@ -217,7 +217,7 @@ class ImportPreview:
         row = self.rows[iid]
         path = row["path"]
         try:
-            prepared = future.result()
+            prepared, metadata = future.result()
         except Exception as error:
             row.update(state="damaged", detail=str(error))
         else:
@@ -230,9 +230,19 @@ class ImportPreview:
                     checked=True,
                     has_covers=any(cover is not None for _, _, cover in prepared),
                 )
-            elif extension == ".zip":
-                row["result"] = tr("ZIP · {pages} pages", pages=len(prepared[0]))
-                self.settle(iid, row.get("for") or canon(path.stem))
+            elif extension in (".zip", ".cbz"):
+                row["result"] = tr("ZIP · {pages} pages", pages=len(prepared[0])).replace("ZIP", extension[1:].upper())
+                named, detected = row.get("for") or canon(path.stem), canon(metadata.get("number"))
+                row["embedded"] = metadata
+                if metadata:
+                    summary = [metadata.get(k, "") for k in ("title", "chapter")]
+                    summary += ["、".join(metadata.get("authors", []))]
+                    row["result"] += "".join(" · " + part for part in dict.fromkeys(summary) if part)
+                if named and detected and named != detected:
+                    row.update(state="needs number", key=named)
+                    row["result"] += tr(" · Metadata says {key}", key=detected)
+                else:
+                    self.settle(iid, named or detected)
             else:
                 listing = prepared[2]
                 title = listing.fields.get("Clean title") or listing.fields.get("Listing title") or ""
@@ -254,7 +264,7 @@ class ImportPreview:
         row["key"] = key
         existing = (
             edition_path(self.app.db, self.app.library, key, row["prepared"][1])
-            if row["path"].suffix.lower() == ".zip"
+            if row["path"].suffix.lower() in (".zip", ".cbz")
             else None
         )
         if existing is not None and existing.is_file():
@@ -337,6 +347,35 @@ class ImportPreview:
             state="normal" if count and not self.importing and not self.app.switch_pending else "disabled",
         )
 
+    def confirm_metadata(self, row):
+        """Confirm conflicts before any copy or cloud change. Never replace personal edits."""
+        row["details"] = None
+        data = row.get("embedded")
+        if not data:
+            return True
+        key = row["key"]
+        if canon(data.get("number")) not in (None, key):
+            return messagebox.askokcancel(tr("Confirm JM number"),
+                tr("Use {key} and ignore the different number and details in this archive?", key=key),
+                parent=self.window)
+        saved = self.app.catalog.book(key)
+        fields = catalog_fields(data, len(row["prepared"][0]))
+        # Third-party metadata need not contain the complete set of tags.
+        fields.pop("Tag coverage", None)
+        conflicts = [name for name, value in fields.items() if saved.get(name) and saved[name] != value]
+        if conflicts:
+            from jmfolio.i18n import field_name
+            diff = "\n".join(f"{field_name(name)} · {str(saved[name])[:72]} / {str(fields[name])[:72]}" for name in conflicts)
+            answer = messagebox.askyesnocancel(tr("Review archive details"),
+                tr("{key} has different details. Each line shows library / archive. Keep your edits and fill empty fields? Choose No to import pages only.", key=key)
+                + "\n\n" + diff, parent=self.window)
+            if answer is None:
+                return False
+            if not answer:
+                return True
+        row["details"] = fields
+        return True
+
     def import_selected(self):
 
         app = self.app
@@ -347,10 +386,12 @@ class ImportPreview:
         if not self.batch:
             return
         self.destination = "local"
-        if any(self.rows[i]["path"].suffix.lower() == ".zip" for i in self.batch):
+        if any(self.rows[i]["path"].suffix.lower() in (".zip", ".cbz") for i in self.batch):
             self.destination = r2_ui.destination(self.window, app.cloud.writable)
             if not self.destination:
                 return
+        if not all(self.confirm_metadata(self.rows[i]) for i in self.batch):
+            return
         self.batch_replace = self.replace_existing.get()
         self.batch_covers = Counter()
         self.cover_summary.pack_forget()
@@ -397,14 +438,14 @@ class ImportPreview:
             self.import_excel(iid, CatalogImport(self.app, row["prepared"], self.batch_replace))
             return
         try:
-            if row["path"].suffix.lower() == ".zip" and self.destination in ("cloud", "both"):
+            if row["path"].suffix.lower() in (".zip", ".cbz") and self.destination in ("cloud", "both"):
                 path = row["path"]
                 key = row["key"] or canon(path.stem)
                 if not key:
                     raise ValueError(tr("Confirm JM number"))
                 pages, digest = row["prepared"]
                 if self.destination == "both":
-                    app.imports.apply_import(path, row["prepared"], confirmed=key)
+                    app.imports.apply_import(path, row["prepared"], confirmed=key, details=row.get("details"))
 
                 # Take the user back to this row exactly once, including after cancellation or a retry.
                 def settled(error=None):
@@ -413,10 +454,10 @@ class ImportPreview:
 
                 entries = [(path, digest, pages, None, path.name)]
                 app.remote.upload_files(
-                    key, entries, public_fields(app.catalog.book(key)), done=settled, failed=settled
+                    key, entries, public_fields(fill_details(app.catalog.book(key), row.get("details") or {})), done=settled, failed=settled
                 )
                 return
-            note = app.imports.apply_import(row["path"], row["prepared"], confirmed=row["key"] or None)
+            note = app.imports.apply_import(row["path"], row["prepared"], confirmed=row["key"] or None, details=row.get("details"))
         except Exception as error:
             self.finish_row(iid, error=error)
         else:

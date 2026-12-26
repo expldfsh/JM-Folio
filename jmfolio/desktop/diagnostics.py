@@ -67,6 +67,23 @@ class SelfTest(Controller):
 
         from jmfolio.library.listing_ocr import tessdata_dir
 
+        def display():
+            """Check the running executable as well as source launches on Windows."""
+            tk_dpi = app.root.winfo_fpixels("1i")
+            if app.WINDOWING != "win32":
+                return f"Tk {tk_dpi:.1f} DPI"
+            import ctypes
+
+            user = ctypes.WinDLL("user32")
+            if not user.IsProcessDPIAware():
+                raise RuntimeError("Windows is bitmap-scaling the application")
+            native = user.GetDpiForWindow(ctypes.c_void_p(app.root.winfo_id()))
+            if native <= 0 or abs(native * theme.zoom - tk_dpi) > 1.5:
+                raise RuntimeError(f"Window DPI {native}, Tk DPI {tk_dpi:.1f}, zoom {theme.zoom}")
+            if abs(theme.px(360) - 360 * native * theme.zoom / 96) > 2:
+                raise RuntimeError("Pixel sizes do not match the native display scale")
+            return f"Windows {native} DPI, Tk {tk_dpi:.1f} DPI, UI zoom {theme.zoom:.0%}"
+
         def import_archive():
             source = app.temp_dir / "123456.zip"
             with zipfile.ZipFile(source, "w") as archive:
@@ -386,11 +403,18 @@ class SelfTest(Controller):
                 raise RuntimeError("Explore did not show the connection prompt")
             if app.random_button.winfo_manager():
                 raise RuntimeError("Explore showed the library's random pick button")
+            app.route_panel.settings.invoke()
+            try:
+                if (app.session.connecting or app.jm_futures or app.session.results
+                        or not app.route_panel.table.get_children()):
+                    raise RuntimeError("Route settings should show component routes without testing them")
+            finally:
+                app.route_panel.close()
             app.search_mode.set("library")
             app.browser.set_search_mode()
             if app.connect_page.winfo_manager() or not app.body.winfo_manager() or not app.random_button.winfo_manager():
                 raise RuntimeError("Returning from Explore did not show the library")
-            return "Explore waits for a manual connection"
+            return "Explore and route settings wait for a manual connection"
 
         def appearances_and_views():
             """Both appearances and the three views draw, and the tags of the imported comic are counted. The
@@ -479,6 +503,51 @@ class SelfTest(Controller):
                 app.catalog.refresh(announce=False)
             return "R2 client, credentials and storage location in three views"
 
+        def exchange_files():
+            """Round-trip a real two-chapter edition without changing it or going online."""
+            from jmfolio.library.exchange import METADATA, export_comic
+            key = "JM999001"
+            digest, stored, pages, _ = app.catalog.readable_editions(key)[0]
+            source = library_file(app.library, stored)
+            folder = export_comic(app.library, key, app.catalog.book(key), (source, json.loads(pages)),
+                                  None, "cbz", METADATA, app.jm_source.serialize_metadata)
+            try:
+                prepared, metadata = app.imports.prepare_preview(folder / (key + ".cbz"))
+                if len(prepared[0]) != 3 or metadata["number"] != "999001":
+                    raise RuntimeError("Exported CBZ did not identify its book and three pages")
+                for fmt, name in METADATA.items():
+                    parsed = app.jm_source.parse_metadata(fmt, (folder / name).read_text(encoding="utf-8"))
+                    if parsed["album_id"] != "999001":
+                        raise RuntimeError(f"Incorrect identifier in {name}")
+                if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+                    raise RuntimeError("Export modified the original")
+            finally:
+                shutil.rmtree(folder)
+            return "CBZ preview, four metadata formats, original unchanged"
+
+        def desktop_panels():
+            """Render the new forms with synthetic data while the network remains disconnected."""
+            from jmfolio.desktop.comments import CommentsWindow
+            window = CommentsWindow(app, "999001", "Sample")
+            try:
+                app.discovery.serial()
+                app.discovery.weekly({"categories": [], "type": []})
+                app.discovery.filters_panel([("a", "Main", [("b", "Sub")])], False)
+                app.discovery.tag_panel(["Sample"], False)
+                app.jm_tools.folder_panel([("5", "Example")], None, False)
+                app.jm_tools.folder_panel([("5", "Example")], "999001", False)
+                window.build()
+                window.comments = [dict(id="8", name="Example", day="", likes=1, own=True,
+                                        spoiler=False, text="Test", replies=[])]
+                window.fill()
+                app.root.update_idletasks()
+                if len(window.actions) != 2 or len(app.jm_tools.windows) != 6 or app.jm_futures:
+                    raise RuntimeError("Incomplete panel or unexpected service request")
+            finally:
+                window.close()
+                app.jm_tools.reset()
+            return "series, weekly, filters, tags, folders and comment controls offline"
+
         def temp_is_empty():
             leftovers = sorted(path.name for path in app.temp_dir.iterdir())
             if leftovers:
@@ -487,6 +556,7 @@ class SelfTest(Controller):
 
         checks = {}
         for name, step in (
+            ("display", display),
             ("manual_connection", manual_connection),
             ("import", import_archive),
             ("ocr", recognize),
@@ -497,6 +567,8 @@ class SelfTest(Controller):
             ("update", update_flow),
             ("r2", r2_support),
             ("jm", jm_pipeline),
+            ("interchange", exchange_files),
+            ("jm_panels", desktop_panels),
             ("chinese", chinese_text),
             ("interface", appearances_and_views),
             ("switch", switch_handshake),

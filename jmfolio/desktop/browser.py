@@ -87,8 +87,14 @@ class Browser(Controller):
     def show_connection(self):
         """Keep JM status visible on every tab. Only online tabs replace the results with a prompt."""
         app = self.app
+        app.route_panel.refresh()
         if app.session.connected:
             label, role = tr("JM connected"), "success"
+            route = tr("Automatic routing")
+            if app.session.applied:
+                route = (tr("Preferred route") if app.session.applied == app.JM.routes.service
+                         else tr("Backup route"))
+            label += " · " + route
             app.disconnect_button.pack(side="right", padx=(theme.px(10), 0))
         else:
             app.disconnect_button.pack_forget()
@@ -105,7 +111,9 @@ class Browser(Controller):
                 app.connect_page.pack_forget()
                 app.search_row.pack(fill="x", pady=(0, 4), after=app.tabs)
                 app.body.pack(fill="both", expand=True)
+            app.discovery.chips()
             return
+        app.jm_chips.pack_forget()
         app.search_row.pack_forget()
         app.body.pack_forget()
         app.connect_page.pack(fill="both", expand=True)
@@ -157,13 +165,15 @@ class Browser(Controller):
         # Above the list: Explore's lists, with its search button beside the box, or the row of the favorites.
         for bar, shown in ((app.result_bar, jm), (app.favorite_bar, favorites)):
             if shown:
-                bar.pack(side="top", fill="x", pady=(0, 6), before=app.scroll)
+                bar.pack(side="top", fill="x", pady=(0, 6), before=app.side)
             else:
                 bar.pack_forget()
         if jm:
             app.search_button.pack(side="left", padx=(6, 0))
+            app.advanced_search.pack(side="left", padx=(6, 0))
         else:
             app.search_button.pack_forget()
+            app.advanced_search.pack_forget()
         if not online:
             app.selection.forget_covers()
         # The other list starts at its top.
@@ -216,7 +226,7 @@ class Browser(Controller):
             state="normal" if self.app.query.get().strip() and not self.app.jm_results["busy"] else "disabled"
         )
 
-    def browse_jm(self, kind=None, more=False, again=False):
+    def browse_jm(self, kind=None, more=False, again=False, *, options=None, caption=""):
         """Show one of JMComic's own lists where search results go: kind, or the one looked at last. more adds
         its next page; again asks the site for it anew."""
         app = self.app
@@ -224,7 +234,13 @@ class Browser(Controller):
         if not app.session.connected or app.search_mode.get() != "jm" or app.jm_results["busy"]:
             return
         kind = app.jm_browse = kind or app.jm_results["browse"] or app.jm_browse
-        kept = app.browse_kept.get(kind)
+        results = app.jm_results
+        if options is None and kind == results["browse"]:
+            options, caption = results.get("options", {}), results.get("caption", "")
+        options = dict(options or {})
+        results.update(options=options, caption=caption)
+        cacheable = kind in ("day", "week", "month", "latest")
+        kept = app.browse_kept.get(kind) if cacheable else None
         if kept and not more and not again:
             app.jm_results.update(
                 text="",
@@ -243,17 +259,22 @@ class Browser(Controller):
                 text="", browse=kind, items=[], total=0, page=0, error="", login=False, exclude=[]
             )
         page = app.jm_results["page"] + 1
+        before = len(results["items"])
         session = app.JM
 
         def work():
-            items, total = session.browse(kind, page)
+            items, total = session.browse(kind, page, **options)
             return items, total, {}
 
         def keep():
+            if kind == "updates":
+                results.update(end=len(results["items"]) == before, total=len(results["items"]))
+            if not cacheable:
+                return
             app.browse_kept[kind] = {
-                "items": list(app.jm_results["items"]),
-                "total": app.jm_results["total"],
-                "page": app.jm_results["page"],
+                "items": list(results["items"]),
+                "total": results["total"],
+                "page": results["page"],
             }
 
         self.load_results(work, page, keep)
@@ -439,11 +460,14 @@ class Browser(Controller):
                 error="",
                 login=False,
                 order=app.jm_sort,
+                filters={} if canon(text) else app.discovery.parameters(),
+                filtered_more=False,
                 exclude=[] if canon(text) else app.filters.search_exclusions(),
             )
         page = app.jm_results["page"] + 1
         number = canon(text)
         order = app.jm_results["order"]
+        filters = app.jm_results.get("filters", {})
         words = " ".join([text] + ["-" + tag for tag in app.jm_results["exclude"]])
         session = app.JM
 
@@ -462,7 +486,7 @@ class Browser(Controller):
                     1,
                     {found["number"]: found},
                 )
-            items, total = session.search(words, page, order)
+            items, total = session.search(words, page, order, **filters)
             return items, total, {}
 
         self.load_results(work, page)
@@ -502,7 +526,13 @@ class Browser(Controller):
                 if replace:
                     results["items"] = []
                 known = {item["number"] for item in results["items"]}
-                results["items"] += [item for item in items if item["number"] not in known]
+                for item in items:
+                    if item["number"] not in known:
+                        results["items"].append(item)
+                        known.add(item["number"])
+                results["filtered_more"] = total is None
+                if results.get("filters", {}).get("category") and not results["browse"]:
+                    total = len(results["items"])
                 results.update(total=total, page=page)
                 results["details"].update(found)
                 if done is not None:
@@ -560,7 +590,11 @@ class Browser(Controller):
         shown = len(app.jm_results["items"])
         # Which of JMComic's lists this is, if it is one; the buttons above the list say so too.
         listed = tr(BROWSE_LABELS[app.jm_results["browse"]]) if app.jm_results["browse"] else ""
+        if listed and app.jm_results.get("caption"):
+            listed += " · " + app.jm_results["caption"]
         app.browse_choice.set(app.jm_results["browse"])
+        app.refresh_button.configure(text=tr("New random picks") if app.jm_results["browse"] == "random" else tr("Refresh"))
+        app.advanced_search.configure(state="disabled" if app.jm_results["busy"] else "normal")
         app.refresh_button.configure(state="normal" if listed and not app.jm_results["busy"] else "disabled")
         if app.jm_results["busy"]:
             app.result_text.set(
@@ -592,9 +626,16 @@ class Browser(Controller):
             )
         else:
             app.result_text.set("")
-        if not app.jm_results["busy"] and 0 < shown < app.jm_results["total"]:
+        filtered = not listed and app.jm_results.get("filters", {}).get("category")
+        more_filtered = filtered and app.jm_results.get("filtered_more")
+        if filtered and not app.jm_results["busy"]:
+            app.result_text.set(tr("{shown} matches in {pages} pages searched", shown=shown, pages=app.jm_results["page"]))
+        if app.jm_results["error"]:
+            app.result_text.set(app.jm_results["error"])
+        if not app.jm_results["busy"] and (more_filtered or (0 < shown and (
+                shown < app.jm_results["total"] or (app.jm_results["browse"] == "updates" and not app.jm_results.get("end"))))):
             if not app.more_button.winfo_manager():
-                app.more_button.pack(side="right", padx=6)
+                app.more_button.pack(side="right", padx=6, before=app.result_label)
         else:
             app.more_button.pack_forget()
         app.catalog.show_empty_state()

@@ -492,7 +492,7 @@ class TagPanel:
                 return
             if window.tk.call("tk", "windowingsystem") == "x11" and window.tk.getboolean(window.attributes("-zoomed")):
                 return
-            bounds = dict(x=window.winfo_x(), y=window.winfo_y(), width=window.winfo_width(), height=window.winfo_height())
+            bounds = dialogs.window_bounds(window)
             settings = read_settings(self.library)
             if settings.get("tag_window") != bounds:
                 write_settings(self.library, {**settings, "tag_window": bounds})

@@ -13,7 +13,7 @@
 
 **JMFolio is an open-source desktop comic reader for Windows, macOS and Linux.**
 
-Import your ZIPs, browse covers and tags, and read one page at a time or scroll continuously. Each edition of a book keeps its own reading position.
+Import your ZIP or CBZ files, browse covers and tags, and read one page at a time or scroll continuously. Each edition of a book keeps its own reading position.
 
 Local reading needs no account. To use online features, open **Explore JMComic** and click **Connect to JMComic**. Starting JMFolio, switching libraries and opening Explore leave JMComic disconnected.
 
@@ -27,7 +27,7 @@ Local reading needs no account. To use online features, open **Explore JMComic**
 | [Library](#library) | Filter by tag, location and status. Back up a reading list to Excel. |
 | [Screenshot import](#listing) | Extract a JM number, title and author on your device. |
 | [Private cloud library](#cloud) | Connect your own Cloudflare R2 bucket to read on multiple computers. |
-| [Online features](#examples) | Manually connect to JMComic to search, read or download. Sign in to see [your favorites](#favorites). |
+| [Online features](#examples) | Manually connect to JMComic to search, read or download. Sign in to manage [favorites](#favorites), follow series and reply to comments. |
 
 <a id="start"></a>
 
@@ -41,10 +41,10 @@ On the [releases page](https://github.com/expldfsh/JM-Folio/releases), match the
 
 The first time you open JMFolio, choose a folder for your library. It holds your downloaded ZIPs, reading positions and any login details you choose to save.
 
-- **Have a ZIP?** Drop it into the window or choose **Import → Import files…**. On an Intel Mac, use the menu. Tick the ZIP in the preview and click **Import selected**. Double-click the book in **My library** to start reading.
+- **Have a ZIP or CBZ?** Drop it into the window or choose **Import → Import files…**. On an Intel Mac, use the menu. Tick the file in the preview and click **Import selected**. Double-click the book in **My library** to start reading.
 - **Want to read online?** Choose **Explore JMComic → Connect to JMComic**. Once connected, enter a JM number or keywords and press Enter.
 
-[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.0.5 changes](docs/releases/1.0.5.md#english)
+[Installation instructions](docs/user-guide.en.md#install) · [Try After Hours (sample ZIP, 6 pages in Japanese)](docs/examples/JM9900000101.zip) · [1.1.0 changes](docs/releases/1.1.0.md#english)
 
 You can read the sample ZIP offline. The sample books, author names, account and JM numbers are fictional. The covers and pages are AI-generated.
 
@@ -53,8 +53,10 @@ You can read the sample ZIP offline. The sample books, author names, account and
 ## Organize your collection
 
 - **Pick up where you left off.** Choose **Last read** under **View & sort**. Double-click a local book to resume, choosing an edition if you have more than one.
+- **Turn pages with the arrow keys.** In either reading mode, press ↑ or ← for the previous page and ↓ or → for the next.
 - **Narrow down the list.** To find Chinese-language books you can read right now, combine the `中文` tag with **Status → Ready** under **Filter**. This also works in the large icon view. Hidden tags stay visible below the search box.
 - **Pick at random.** In **My library**, click **Pick at random** to see the details of a book from the current results. Click again for another pick, or open the reader when you’re ready. [How picks work](docs/user-guide.en.md#random)
+- **Export comics.** Select books and choose **Library → Export comics…** to save original ZIPs, CBZs with chapters or just the metadata under `Exports/` in your library. [Import and export](docs/user-guide.en.md#exchange)
 - **Check for book updates.** After you connect to JMComic, **Library tools → Update all comics from JM…** checks details and matching ZIPs across the entire library, including books hidden by filters or tags. New versions can replace existing files. Review the scope before confirming.
 
 [Tags, editions and files](docs/user-guide.en.md#organize) · [Check for JMFolio updates](docs/user-guide.en.md#help)
@@ -93,6 +95,8 @@ Connect your own Cloudflare R2 bucket to read the same books on multiple compute
 
 After each launch or library switch, open **Explore JMComic** and click **Connect to JMComic**. Read the prompt and choose whether to continue. Once you confirm, JMFolio checks the site and any saved login. It waits for you to search or choose a list before loading books.
 
+JMFolio selects a service route automatically. Click the JM status at the top right to [check response times, choose a preferred route or troubleshoot images](docs/user-guide.en.md#routes). Opening settings never starts a connection.
+
 If you start an online read, download, comment lookup or book update while disconnected, a prompt explains what needs JMComic. Confirm to connect and continue, or cancel to stay disconnected.
 
 The right side of the tab bar shows your JM connection status on every tab. Once connected, choose **Disconnect from JMComic** there, even in **My library**. Your saved login stays in the library. App updates and R2 use separate settings. [Connection guide](docs/user-guide.en.md#online)
@@ -107,17 +111,17 @@ The right side of the tab bar shows your JM connection status on every tab. Once
 
 Online demos use simulated data. Some recordings show an earlier version and omit the manual connection step.
 
-Search cover previews stay in memory. Closing the reader clears temporary pages fetched from JMComic. ZIPs you downloaded to your library stay there. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
+Filter keyword results by category, year or month, choose a sort order, or explore weekly picks, series and trending tags. Cover previews and pages read online from JM stay in memory. [Reader controls](docs/user-guide.en.md#read) · [Where files go](docs/user-guide.en.md#files)
 
 <a id="favorites"></a>
 
 ## Your JMComic account and favorites
 
-Connect to JMComic first, then click **Log in to JMComic…** at the top right. In **My favorites**, switch between folders, sort by date added or last updated, and pick a book to read online or download. To add or remove a favorite, visit the JMComic website.
+After connecting, click **Log in to JMComic…** at the top right. Open **My favorites** to switch or manage folders. Select an online book and choose **JM account actions…** to save, move or remove a favorite, like a book or follow a series. These actions affect the JM account and leave local files untouched.
 
 <a href="docs/user-guide.en.md#account"><img src="docs/media/favorites-en.png" width="430" alt="Three books in the sample account's My favorites tab"></a>
 
-Click **JM account** to see your level, experience, coins and monthly check-in calendar. [Sign-in, daily check-in and saved logins](docs/user-guide.en.md#account)
+Click **JM account** to see your level, experience, coins and monthly check-in calendar. Open **My JM activity** for viewing history, followed series and favorite tags. [Sign-in, daily check-in and saved logins](docs/user-guide.en.md#account)
 
 ## Contribute to JMFolio
 

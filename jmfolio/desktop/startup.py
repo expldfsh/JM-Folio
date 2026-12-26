@@ -45,9 +45,15 @@ def window_title():
     return "JMFolio · " + tr("JM Library")
 
 
-def fit_window(window, wide, high):
-    """Give window its usual size, or as much of it as the screen has room for beside the taskbar."""
-    window.geometry(f"{min(wide, window.winfo_screenwidth() - 40)}x{min(high, window.winfo_screenheight() - 110)}")
+def fit_window(window, wide, high, *, minimum):
+    """Fit logical window dimensions and minimum size inside the available physical screen."""
+    room = (max(1, window.winfo_screenwidth() - theme.display_px(40)),
+            max(1, window.winfo_screenheight() - theme.display_px(110)))
+    least = tuple(min(theme.display_px(n), limit) for n, limit in zip(minimum, room))
+    width, height = (min(max(theme.display_px(n), low), limit)
+                     for n, low, limit in zip((wide, high), least, room))
+    window.minsize(*least)
+    window.geometry(f"{width}x{height}")
 
 
 def reply_to_switch(error=None):
@@ -458,7 +464,7 @@ class Startup(Controller):
 
     def window_resized(self, event):
         if event.widget is self.app.root and self.app.root.state() == "normal" and not self.window_maximized():
-            self.app.window_size["normal"] = (event.width, event.height)
+            self.app.window_size["normal"] = (theme.logical_px(event.width), theme.logical_px(event.height))
 
     def remember_window(self):
         """Save the main window's size in the library, and whether it is maximized, so that it opens so next time.
@@ -478,7 +484,7 @@ class Startup(Controller):
                 # Maximized since it opened: it goes back to the size it had before.
                 width, height = app.last_window[:2]
             else:
-                width, height = app.root.winfo_width(), app.root.winfo_height()
+                width, height = theme.logical_px(app.root.winfo_width()), theme.logical_px(app.root.winfo_height())
             settings = read_settings(app.library)
             settings[WINDOW_SETTING] = {"width": width, "height": height, "maximized": maximized}
             write_settings(app.library, settings)

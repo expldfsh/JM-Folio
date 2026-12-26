@@ -72,13 +72,34 @@ STYLES = (".", "TFrame", "TLabel", "TButton", "Toolbutton", "TCheckbutton", "TRa
 
 name = "light"
 listeners = []
-# The zoom of the interface, 1.0 for 100 %. Sizes written in pixels go through px().
+# Keep the user's View menu choice separate from the OS display scale.
 zoom = 1.0
+display_scale = 1.0
+
+
+def configure_scaling(root, user_zoom):
+    """Read Tk's native DPI before applying the library's zoom exactly once."""
+    global display_scale, zoom
+    zoom = user_zoom
+    # Tk already scales point sizes. Only explicit pixel sizes need the Windows factor.
+    display_scale = root.winfo_pixels("1i") / 96 if sys.platform == "win32" else 1.0
+    if zoom != 1.0:
+        root.tk.call("tk", "scaling", float(root.tk.call("tk", "scaling")) * zoom)
+
+
+def display_px(value):
+    """Unzoomed 96-DPI window coordinates to physical pixels, including negative positions."""
+    return round(value * display_scale)
+
+
+def logical_px(value):
+    """Window coordinates in the units used by existing settings files."""
+    return round(value / display_scale)
 
 
 def px(size):
-    """A size in pixels at the zoom in use."""
-    return max(1, round(size * zoom))
+    """An explicit widget or image size, accounting for both display and user zoom."""
+    return max(1, display_px(size * zoom))
 
 
 def color(role):

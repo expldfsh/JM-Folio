@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import tkinter as tk
@@ -17,6 +16,8 @@ from jmfolio.app_paths import (
     resource_dir,
 )
 from jmfolio.desktop.account import Account
+from jmfolio.desktop.discovery import Discovery
+from jmfolio.desktop.jm_actions import JMTools
 from jmfolio.desktop.account_window import AccountWindow
 from jmfolio.desktop.browser import Browser
 from jmfolio.desktop.catalog import CatalogActions
@@ -49,6 +50,7 @@ from jmfolio.desktop.queue import Tasks
 from jmfolio.desktop.reading import Reading
 from jmfolio.desktop.remote import CloudActions
 from jmfolio.desktop.review import Review
+from jmfolio.desktop.route_panel import RoutePanel
 from jmfolio.desktop.selection import SelectionActions
 from jmfolio.desktop.session import JMSession
 from jmfolio.desktop.startup import (
@@ -86,14 +88,17 @@ class Application:
         self.review = Review(self)
         self.files = Files(self)
         self.session = JMSession(self)
+        self.route_panel = RoutePanel(self)
         self.progress = Progress(self)
         self.reading = Reading(self)
         self.remote = CloudActions(self)
         self.viewer = ReaderWindow(self)
         self.filters = Filters(self)
+        self.discovery = Discovery(self)
         self.browser = Browser(self)
         self.selection = SelectionActions(self)
         self.account = Account(self)
+        self.jm_tools = JMTools(self)
         self.window = MainWindow(self)
         self.footer = Footer(self)
         self.help_text = Hints(self)
@@ -104,6 +109,7 @@ class Application:
         if self.closing:
             return
         self.closing = True
+        self.session.stopped.set()
         self.root.destroy()
 
 
@@ -147,33 +153,26 @@ def open_desktop(app: Application):
     if app.SWITCH_CHILD or app.SELF_TEST:
         app.root.withdraw()
     app.root.title(window_title())
-    fit_window(app.root, 1680, 1050)
-    app.root.minsize(820, 520)
     # The last library is remembered next to the program, so deleting the program folder
     # and the library leaves nothing behind. None means this copy saves no pointer.
     app.POINTER = pointer_file()
 
-    theme.zoom = app.startup.saved_zoom()
-    if theme.zoom != 1.0:
-        # Everything measured in points follows: the text and the theme's own spacing. Sizes written in pixels
-        # go through theme.px().
-        app.root.tk.call("tk", "scaling", float(app.root.tk.call("tk", "scaling")) * theme.zoom)
-
+    theme.configure_scaling(app.root, app.startup.saved_zoom())
     app.last_window = app.startup.saved_window()
-    if app.last_window is not None:
-        # The size it had, or as much of it as the screen has room for, and never less than the least size.
-        app.least = app.root.minsize()
-        fit_window(app.root, max(app.last_window[0], app.least[0]), max(app.last_window[1], app.least[1]))
-        # A window that opens hidden and is shown later is maximized then (see the end of this file).
-        if app.last_window[2] and not app.SWITCH_CHILD:
-            app.startup.maximize(app.root)
+    size = app.last_window[:2] if app.last_window else (1680, 1050)
+    fit_window(app.root, *size, minimum=(820, 520))
+    # A window that opens hidden and is shown later is maximized then (see the end of this file).
+    if app.last_window and app.last_window[2] and not app.SWITCH_CHILD:
+        app.startup.maximize(app.root)
     # Until a library is open, the colors are the system's light or dark ones.
     app.style = theme.start(app.root)
     theme.apply(app.root, theme.resolve("system", app.root))
     # library_lock stays referenced for the whole session; the lock ends with the process.
     app.library, app.library_lock, app.db = app.startup.open_library()
     settings = read_settings(app.library)
+    app.session.load_routes(settings)
     app.download_threads = image_threads(settings.get("image_threads")) or DEFAULT_IMAGE_THREADS
+    app.download_suffixes = tuple(settings.get("download_suffixes") or ())
     # A language chosen in this library wins over the system language.
     set_language(settings.get("language") or system_language())
     app.root.title(window_title())
@@ -380,14 +379,13 @@ def shutdown(app: Application):
     app.thumbnails.close()
     app.cover_pool.shutdown(wait=False, cancel_futures=True)
     for volume in list(app.online_volumes):
-        # Pages read online go with the window; what a fetch still writes is cleared when the library next opens.
-        volume.shut = True
-        volume.pool.shutdown(wait=False, cancel_futures=True)
-        shutil.rmtree(volume.folder, ignore_errors=True)
+        volume.discard()
     for volume in list(app.cloud_volumes):
         volume.closed()
     app.pool.shutdown(wait=False, cancel_futures=True)
     app.jm_pool.shutdown(wait=False, cancel_futures=True)
+    for task in app.tasks.rows.values():
+        app.tasks.forget_pages(task)
     app.db.close()
     app.library_lock.release()
 

@@ -16,6 +16,8 @@ import threading
 import time
 from urllib.parse import quote, urlsplit
 
+from jmfolio.jm.routes import PROBE_SECONDS, Routes, service_hosts
+
 # Imported here, not when first used: each copy of this module, the built-in one or a component's,
 # stays with the jmcomic it was loaded with.
 try:
@@ -23,6 +25,8 @@ try:
     from jmcomic import jm_exception
     from jmcomic.jm_task_context import DownloadControl
     from curl_cffi import CurlOpt
+    if not hasattr(jmcomic, "parse_metadata_opf") or not hasattr(jmcomic.JmApiClient, "get_decoded_image_by_detail"):
+        raise ImportError("The installed jmcomic is outdated. Install the project requirements.")
 except ImportError as error:
     # Without jmcomic JMFolio still opens as a library; every JM call raises Unavailable.
     jmcomic = jm_exception = DownloadControl = CurlOpt = None
@@ -30,7 +34,7 @@ except ImportError as error:
 else:
     MISSING = ""
 
-INTERFACE = 8
+INTERFACE = 10
 # A request gives up when the site does not connect within this many seconds, or sends nothing for as long.
 NO_RESPONSE_LIMIT = 10
 # Tries of one request, the first one included.
@@ -38,10 +42,10 @@ TRIES = 3
 # Why download() itself stops a download, told apart from the user's cancel.
 GAVE_UP = "a page or chapter failed"
 # The orders a search can ask the site for. The first is the site's own.
-ORDERS = ("latest", "likes", "views", "pictures")
+ORDERS = ("latest", "likes", "views", "pictures", "old")
 # The lists JMComic keeps for looking around: its most viewed comics of the day, of the week and of the month,
 # and its newest.
-BROWSE = ("day", "week", "month", "latest")
+BROWSE = ("day", "week", "month", "latest", "updates", "weekly", "serial", "random", "category", "history", "tracking")
 # The orders the site offers for an account's favorites: by when a comic was put among them, which is the
 # site's own order, or by when the comic was last updated.
 FAVORITE_ORDERS = ("added", "updated")
@@ -84,8 +88,20 @@ class LoggedOut(JmError):
     """This private request lacks an accepted login."""
 
 
+class FavoriteMoveFailed(JmError):
+    """JM acknowledged the favorite, but moving it needs verification."""
+
+
+class FolderNotEmpty(JmError):
+    """A folder must be empty before JM can delete it."""
+
+
 class CheckInFailed(JmError):
     """The site would not check the account in. The message is the site's own words."""
+
+
+class FormatExcluded(JmError):
+    """The user's download allowlist would leave holes in this edition."""
 
 
 class NoPages(JmError):
@@ -163,6 +179,8 @@ def translate(error):
         return error
     if jm_exception is None:
         return Unavailable(MISSING)
+    if isinstance(error, jm_exception.AuthExpiredException):
+        return LoggedOut("the site refused this session")
     if isinstance(error, jm_exception.MissingAlbumPhotoException):
         return NotFound(str(error))
     if isinstance(error, jm_exception.DownloadCancelledException):
@@ -260,13 +278,14 @@ def comment_day(text):
     return (day_of(text) or text) if text.isdigit() and len(text) >= 9 else text
 
 
-def describe_comment(comment):
+def describe_comment(comment, owner=""):
     """A jmcomic comment on a comic as plain values: its id, the name its writer shows, its day (see comment_day),
     its likes, None where the site leaves them out, its text without the site's markup, whether its writer marked it
     as giving the story away, and its replies the same way, in the site's order."""
-    return {"id": str(comment.comment_id or ""), "name": str(comment.nickname or comment.username or "").strip(),
+    return {**({"own": True} if owner and str(getattr(comment, "user_id", "")) == owner else {}),
+            "id": str(comment.comment_id or ""), "name": str(comment.nickname or comment.username or "").strip(),
             "day": comment_day(comment.created_at), "likes": comment.likes, "text": str(comment.content or "").strip(),
-            "spoiler": bool(comment.is_spoiler), "replies": [describe_comment(reply) for reply in comment.replies or []]}
+            "spoiler": bool(comment.is_spoiler), "replies": [describe_comment(reply, owner) for reply in comment.replies or []]}
 
 
 # The website's address in use, found once in a run through the site's permanent address (see Source.website).
@@ -278,6 +297,62 @@ def permanent_website():
     return getattr(getattr(jmcomic, "JmModuleConfig", None), "JM_REDIRECT_URL", "") if jmcomic is not None else ""
 
 
+def parse_metadata(fmt, text):
+    """Use only the component's safe, offline parsers. No file lookup from an archive member."""
+    if not jmcomic:
+        return {}
+    if fmt in ("comicinfo", "opf") and re.search(r"<!\s*(?:DOCTYPE|ENTITY)", text, re.I):
+        raise ValueError("XML declarations are not supported")
+    if fmt == "yaml":
+        import yaml
+        # A metadata file has no need for references, merge keys or custom constructors.
+        for token in yaml.scan(text, Loader=yaml.SafeLoader):
+            if isinstance(token, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken)):
+                raise ValueError("Unsupported YAML metadata")
+    return getattr(jmcomic, "parse_metadata_" + fmt)(text)
+
+
+def serialize_metadata(fmt, data, *, cover=False):
+    from types import SimpleNamespace
+    if not jmcomic:
+        raise Unavailable(MISSING)
+    if fmt == "opf":
+        album = SimpleNamespace(id=data["album_id"], author="", **data)
+        return jmcomic.serialize_metadata_opf(album, include_cover=cover)
+    return getattr(jmcomic, "serialize_metadata_" + fmt)(data)
+
+
+def category_choices(data):
+    """Normalize nested JM category lists into (slug, title, [(subslug, title)]) rows."""
+    def entries(nodes):
+        if isinstance(nodes, list):
+            for item in nodes:
+                if isinstance(item, dict):
+                    yield item
+        elif isinstance(nodes, dict):
+            for key, value in nodes.items():
+                if isinstance(value, dict):
+                    yield {"slug": key, **value}
+                elif isinstance(value, list):
+                    yield from entries(value)
+
+    def label(item):
+        slug = str(item.get("slug") or item.get("category_slug") or item.get("id") or "").strip()
+        return slug, str(item.get("title") or item.get("name") or slug).strip()
+
+    rows = {}
+    if isinstance(data, dict):
+        data = data.get("categories") or data.get("category") or data.get("list") or data
+    for item in entries(data):
+        slug, title = label(item)
+        if not slug or slug == "0":
+            continue
+        sub = (item.get("sub_categories") or item.get("sub_category") or item.get("category_sub") or item.get("subcategories")
+               or item.get("children") or item.get("sub") or [])
+        rows[slug] = title, [(k.removeprefix(slug + "_"), t) for k, t in map(label, entries(sub)) if k]
+    return [(k, *v) for k, v in rows.items()]
+
+
 def describe(album):
     """The details of a jmcomic album as plain values."""
     return {
@@ -287,6 +362,9 @@ def describe(album):
         "tags": [str(t) for t in album.tags or []],
         "works": [str(w) for w in album.works or []],
         "actors": [str(a) for a in album.actors or []],
+        **({"series_id": str(album.series_id)} if getattr(album, "series_id", None) else {}),
+        **({"favorite": bool(album.is_favorite)} if hasattr(album, "is_favorite") else {}),
+        **({"liked": bool(album.liked)} if hasattr(album, "liked") else {}),
         "chapters": len(album),
         "pages": int(album.page_count or 0),
         "published": str(album.pub_date or ""),
@@ -372,6 +450,18 @@ class Reading:
             raise Incomplete("The comic has no chapters")
         return records
 
+    def decoded_page(self, chapter, page):
+        """Decode for the online reader without creating an image file."""
+        try:
+            image = self._photo(chapter)[page]
+            picture = self._client.get_decoded_image_by_detail(image)
+            picture.load()
+            return picture
+        except JmError:
+            raise
+        except Exception as error:
+            raise translate(error) from error
+
     def fetch(self, chapter, page, folder):
         """Download page of chapter into folder, unless it is there already. The file is named by chapter and
         page, so the files of a comic sort in reading order. A page that cannot be written to the disk raises
@@ -391,15 +481,106 @@ class Reading:
             raise translate(error) from error
 
 
+def route_hosts(refresh=False, stopped=None):
+    """The component's candidates, never a URL from a library setting or a web page."""
+    if jmcomic is None:
+        return ()
+    config = jmcomic.JmModuleConfig
+    latest = config.DOMAIN_API_UPDATED_LIST
+    if refresh and not latest and config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
+        config.disable_jm_log()
+        # Only query the component's own directories, without any login. A disconnect
+        # must stop the next attempt even if one directory was already in flight.
+        directory = _guest_client()
+        for url in config.API_URL_DOMAIN_SERVER_LIST:
+            if stopped is not None and stopped.is_set():
+                break
+            try:
+                latest = service_hosts(directory.req_api_domain_server(url))
+            except Exception:
+                continue
+            if latest:
+                config.DOMAIN_API_UPDATED_LIST = list(latest)
+                break
+    return service_hosts(latest, config.DOMAIN_API_LIST)
+
+
+class _ApiClient(jmcomic.JmApiClient if jmcomic else object):
+    """A client initialized with one connection's routes, not a process-wide guest session."""
+    routes = None
+
+    def after_init(self):
+        # The normal hook discovers servers and obtains guest cookies before the first
+        # request. Here both are handled once by the connection, never by each probe.
+        pass
+
+    def _edit_favorite_folder(self, data, **kwargs):
+        # Unlike ordinary reads, a folder edit may have succeeded even if we lost its reply.
+        kwargs["retry_times"] = 0
+        return super()._edit_favorite_folder(data, **kwargs)
+
+    def _pick_domain(self, candidates, use_image_domains=False):
+        # The component calls this again before each retry. Do not start another
+        # request for a disconnected session, even if a previous attempt just ended.
+        if self.routes and self.routes.stopped is not None and self.routes.stopped.is_set():
+            raise Cancelled()
+        current = self.routes.image if self.routes and use_image_domains else ""
+        if current and current in candidates:
+            # Keep a working CDN across login changes and chapter clients. The component
+            # still demotes failures independently for API and image requests.
+            candidates = [current, *(h for h in candidates if h != current)]
+        return super()._pick_domain(candidates, use_image_domains)
+
+    def request_with_retry(self, request, url, is_image=False, **kwargs):
+        if is_image:
+            kwargs["cookies"] = {}
+        start = time.monotonic()
+        try:
+            result = super().request_with_retry(request, url, is_image, **kwargs)
+        except Exception:
+            if self.routes and is_image:
+                self.routes.failed_image()
+            raise
+        if self.routes:
+            raw = result.resp if is_image else result
+            host = urlsplit(raw.request.url).hostname
+            if host:
+                self.routes.succeeded(host, is_image, start)
+        return result
+
+
+def _guest_client(host=None):
+    postman = jmcomic.JmModuleConfig.new_postman(timeout=PROBE_SECONDS, allow_redirects=False)
+    return _ApiClient(postman, [host] if host else [], retry_times=0)
+
+
+def _probe(host):
+    """Validate a single anonymous API reply. No login, search, cover or page request."""
+    try:
+        reply = _guest_client(host).req_api("/setting")
+        if not re.fullmatch(r"\d+(?:\.\d+)+", str(reply.model_data.jm3_version)):
+            raise Unreachable("Unexpected settings response")
+        return reply
+    except Exception as error:
+        if no_response(error):
+            raise TimeoutError() from error
+        raise
+
+
 class Source:
     """One session with JMComic: a client shared by lookups, searches, tests and downloads, and its login."""
 
-    def __init__(self, image_threads=4):
+    def __init__(self, image_threads=4, *, routes=None):
         self.image_threads = image_threads
+        self.routes = routes or Routes()
+        self._guest_cookies = {}
+        self._routed_client = None
         self.user = None
         # The account's details as describe_account gives them, from the login or from account(); None until then.
         self.profile = None
         self._auth = {}
+        # A bearer token belongs only to this live account, never the persisted cookie record.
+        self._jwt = None
         self._lock = threading.Lock()
         self._account_lock = threading.Lock()
         self._option = None
@@ -416,10 +597,33 @@ class Source:
             "client": {"cache": False, "retry_times": TRIES - 1, "postman": {"meta_data": request_limits()}},
         }
 
+    def fresh(self):
+        """A new login or logout keeps routing but never shares account cookies."""
+        other = Source(self.image_threads, routes=self.routes)
+        other._guest_cookies = self._guest_cookies.copy()
+        return other
+
+    def _new_client(self, domains, cookies):
+        postman = jmcomic.JmModuleConfig.new_postman(
+            cookies=dict(cookies), allow_redirects=False, **request_limits()
+        )
+        client = _ApiClient(postman, list(domains), retry_times=TRIES - 1)
+        client.routes = self.routes
+        client._username = self._auth.get("username")
+        client._user_id = self._auth.get("user_id")
+        client.jwt_token = self._jwt
+        return client
+
     def client(self):
         if jmcomic is None:
             raise Unavailable(MISSING)
         with self._lock:
+            if self.routes.order:
+                if self._routed_client is None:
+                    current = self.routes.service
+                    domains = [current, *(d for d in self.routes.order if d != current)]
+                    self._routed_client = self._new_client(domains, self._auth.get("cookies") or self._guest_cookies)
+                return self._routed_client
             if self._option is None:
                 jmcomic.JmModuleConfig.disable_jm_log()
                 # The desktop sets tempfile.tempdir to the selected library before creating a client.
@@ -439,8 +643,12 @@ class Source:
             others.remove(proven)
             others.insert(0, proven)
         for domain in others:
-            other = option.new_jm_client(cache=False, cookies=client.get_meta_data("cookies"))
-            other.set_domain_list([domain] + [each for each in domains if each != domain])
+            ordered = [domain] + [each for each in domains if each != domain]
+            if self.routes.order:
+                other = self._new_client(ordered, client.get_meta_data("cookies") or {})
+            else:
+                other = option.new_jm_client(cache=False, cookies=client.get_meta_data("cookies"))
+                other.set_domain_list(ordered)
             yield other
 
     def page_list(self, client, photo, album):
@@ -448,6 +656,11 @@ class Source:
         list came empty (see EMPTY_LIST_PAUSES), of the same server and then of the others. Returns the
         chapter, whose list is still empty when every answer was, and the client that got the list, which
         is the one to ask next."""
+        # 2.7.13+ validates /chapter and changes domains inside request_with_retry.
+        # Never multiply that budget by the fallback for unvalidated clients.
+        if isinstance(client, _ApiClient):
+            return photo, client
+
         def ask(using):
             fresh = using.get_photo_detail(photo.photo_id, fetch_album=False)
             fresh.from_album = album
@@ -474,7 +687,8 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def search(self, text, page=1, order="latest"):
+    def search(self, text, page=1, order="latest", *, category=None, sub_category=None, year=None, month=None,
+               category_label="", sub_category_label=""):
         """Results as [{"number", "title", "author", "category", "updated"}] and the total count.
 
         order is one of ORDERS. The site does the sorting, so another order is another search; the
@@ -486,16 +700,68 @@ class Source:
             client = self.client()
             constants = jmcomic.JmMagicConstants
             by = {"likes": constants.ORDER_BY_LIKE, "views": constants.ORDER_BY_VIEW,
-                  "pictures": constants.ORDER_BY_PICTURE}.get(order, constants.ORDER_BY_LATEST)
-            return self._results(client.search_site(search_query=str(text), page=page, order_by=by))
+                  "pictures": constants.ORDER_BY_PICTURE, "old": constants.ORDER_BY_OLD}.get(order, constants.ORDER_BY_LATEST)
+            filters = dict(category=category, sub_category=sub_category, year=year, month=month)
+            found = client.search_site(search_query=str(text), page=page, order_by=by,
+                                       **{k: v for k, v in filters.items() if v})
+            if not category:
+                return self._results(found)
+            # The mobile search endpoint ignores category arguments. Match the returned
+            # category objects here. Keep paging even when this particular page is empty.
+            def matches(item, value, label):
+                if not value:
+                    return True
+                values = item if isinstance(item, list) else [item]
+                for each in values:
+                    names = (each.get("id"), each.get("slug"), each.get("title")) if isinstance(each, dict) else (each,)
+                    if any(str(n) in (value, label, category + "_" + value) for n in names if n):
+                        return True
+                return False
+
+            items = [self._result(num, info) for num, info in found.content
+                     if matches(info.get("category"), category, category_label)
+                     and matches(info.get("category_sub") or info.get("sub_category"),
+                                 sub_category, sub_category_label)]
+            return items, None if page < found.page_count else len(items)
         except Exception as error:
             raise translate(error) from error
 
-    def browse(self, kind, page=1):
-        """A page of one of JMComic's own lists, kind being one of BROWSE; results and total as search() gives them."""
+    def choices(self, section):
+        """Fetch menus only when opened. Do not load albums or send an account to a third-party host."""
         try:
+            if section == "tags":
+                return self._account_client()[0].get_favorite_tags()
+            client = self.client()
+            if section == "hot":
+                return client.hot_tags()
+            if section == "weekly":
+                return client.get_week()
+            if section == "categories":
+                return category_choices(client.get_categories())
+            raise ValueError(section)
+        except Exception as error:
+            raise translate(error) from error
+
+    def browse(self, kind, page=1, **filters):
+        """Plain results for one JM list, independent of the library's local filters."""
+        try:
+            if kind in ("history", "tracking"):
+                client, _ = self._account_client()
+                method = client.watch_list if kind == "history" else client.album_tracking
+                return self._results(method(page=page))
             client = self.client()
             constants = jmcomic.JmMagicConstants
+            if kind == "weekly":
+                return self._results(client.week_filter(page=page, **filters))
+            if kind == "serial":
+                return self._results(client.serialization(page=page, **filters))
+            if kind == "updates":
+                return self._results(client.latest(page=page))
+            if kind == "random":
+                return self._results(client.random_recommend())
+            if kind == "category":
+                return self._results(client.categories_filter(page=page, time=constants.TIME_ALL,
+                                     order_by=constants.ORDER_BY_LATEST, **filters))
             time, order = {"day": (constants.TIME_TODAY, constants.ORDER_BY_VIEW), "week": (constants.TIME_WEEK, constants.ORDER_BY_VIEW),
                            "month": (constants.TIME_MONTH, constants.ORDER_BY_VIEW)}.get(kind, (constants.TIME_ALL, constants.ORDER_BY_LATEST))
             return self._results(client.categories_filter(page=page, time=time, category=constants.CATEGORY_ALL, order_by=order))
@@ -573,6 +839,8 @@ class Source:
                     if user_id and self._auth.get("user_id") and user_id != self._auth["user_id"]:
                         raise LoggedOut("the saved login belongs to another account")
                     self._keep_account_cookies(client, reply, data.get("s"))
+                    if data.get("jwttoken"):
+                        self._jwt = client.jwt_token = data["jwttoken"]
                     # Older saved logins can lack the account number needed by the check-in calendar.
                     if user_id and not self._auth.get("user_id"):
                         self._auth = {**self._auth, "user_id": user_id}
@@ -600,7 +868,7 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def check_in(self, calendar_id=None):
+    def check_in(self, calendar_id=None, *, day=None):
         """Check the account that is logged in in for today, on the check-in calendar_id names, or on this
         month's. Returns {"state", "coins", "exp", "message"}: state is "done" when it was checked in now,
         with the rewards the site names, and "already" when it had been today; message is the site's words.
@@ -608,8 +876,12 @@ class Source:
         try:
             client, user_id = self._account_client()
             calendar_id = calendar_id or self.calendar()["id"]
+            # Match daily_checkin but keep the raw refusal and the site's failure message.
+            payload = {"user_id": user_id, "daily_id": calendar_id}
+            if day is not None:
+                payload["date"] = str(day)
             reply = client.req_api(client.API_DAILY_CHK, get=False, require_success=False,
-                                   data={"user_id": user_id, "daily_id": calendar_id})
+                                   retry_times=0, data=payload)
             if self._refused(reply):
                 raise LoggedOut("the site does not accept this session's login")
             data = reply.res_data
@@ -677,7 +949,12 @@ class Source:
             data = self._favorites_page(page, order, folder)
             if data is None:
                 # Give a transient refusal one more read of exactly this page, without posting to /login.
-                time.sleep(1)
+                stopped = self.routes.stopped
+                if stopped is not None:
+                    if stopped.wait(1):
+                        raise Cancelled()
+                else:
+                    time.sleep(1)
                 data = self._favorites_page(page, order, folder)
                 if data is None:
                     raise LoggedOut("the site refused this favorites request")
@@ -694,6 +971,86 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
+    def profile_details(self):
+        """Expose only display fields. Never pass the account settings response into Tk."""
+        try:
+            client, uid = self._account_client()
+            data = client.get_user_profile(user_id=uid)
+            details = {field: str(data.get(field) or "").strip()
+                       for field in ("nickname", "username", "description", "intro")}
+            photo = str(data.get("avatar") or data.get("photo") or "")
+            if photo:
+                # Only accept JM image routes, never a profile-supplied third-party host.
+                try:
+                    url = urlsplit(photo)
+                    hosts = jmcomic.JmModuleConfig.DOMAIN_IMAGE_LIST
+                    if url.scheme == "https" and url.netloc in hosts:
+                        image = photo
+                    elif re.fullmatch(r"[\w-]+\.(?:jpg|png|webp|gif)", photo, re.I) and hosts:
+                        image = f"https://{hosts[0]}/media/users/{photo}"
+                    else:
+                        image = ""
+                    if image:
+                        details["image"] = bytes(client.get_jm_image(image).content)
+                except Exception:
+                    pass  # A missing avatar does not make the profile unavailable.
+            return details
+        except Exception as error:
+            raise translate(error) from error
+
+    def tracked(self, number):
+        try:
+            client, _ = self._account_client()
+            return client.is_album_tracked(number)
+        except Exception as error:
+            raise translate(error) from error
+
+    def change(self, action, *args):
+        """One explicit account action. Never replay a write after a transport failure."""
+        try:
+            with self._account_lock:
+                client, _ = self._account_client()
+                if action == "favorite":
+                    album, folder = args
+                    client.add_favorite_album(album)
+                    if folder and folder != "0":
+                        try:
+                            client.move_favorite_album(album, folder)
+                        except Exception as error:
+                            raise FavoriteMoveFailed() from error
+                    return
+                if action == "folder-delete":
+                    folder, = args
+                    if not folder or str(folder) == "0":
+                        raise ValueError("Select a named folder.")
+                    page = client.favorite_folder(folder_id=folder)
+                    if page.content or int(page.total):
+                        raise FolderNotEmpty()
+                    client.delete_favorite_folder(folder)
+                    return
+                if action == "comment":
+                    album, body, parent = args
+                    return client.album_comment(album, body, comment_id=parent).cid
+                if action == "track":
+                    album, wanted = args
+                    if client.is_album_tracked(album) != wanted:
+                        client.toggle_album_tracking(album)
+                    return
+                if action in ("tag-add", "tag-remove"):
+                    client.update_favorite_tags([args[0]], action=action[4:])
+                    return
+                method = {
+                    "folder-new": "create_favorite_folder", "folder-rename": "rename_favorite_folder",
+                    "move": "move_favorite_album",
+                    "unfavorite": "delete_favorite_album", "like": "like_album",
+                    "forget": "delete_watch_list", "delete-comment": "delete_comment",
+                }[action]
+                getattr(client, method)(*args)
+        except JmError:
+            raise
+        except Exception as error:
+            raise translate(error) from error
+
     def comments(self, number, page=1):
         """A page of the comments on comic number, newest first as the site gives them, and how many comments
         the site counts for the comic, replies left out, None where it does not say: ([comment], total), each
@@ -702,7 +1059,7 @@ class Source:
         try:
             found = self.client().album_pagination(str(number), page=page)
             total = found.total if isinstance(found.total, int) else None
-            return [describe_comment(each) for each in found.content], total
+            return [describe_comment(each, self._auth.get("user_id")) for each in found.content], total
         except Exception as error:
             raise translate(error) from error
 
@@ -731,6 +1088,7 @@ class Source:
         except Exception as error:
             raise Unreachable(f"{type(error).__name__}: {error}") from error
         self.user = username
+        self._jwt = getattr(client, "jwt_token", None)
         self._auth = dict(username=username, cookies=dict(client.get_meta_data("cookies") or {}),
                           user_id=str(getattr(client, "_user_id", "") or ""))
         # The site describes the account in its answer to the login: no request is needed to show it.
@@ -746,9 +1104,11 @@ class Source:
     def restore_session(self, record):
         """Install saved credentials only after the user has requested a connection."""
         with self._lock:
+            self._jwt = None
             self._auth = dict(record)
             self.user = record["username"]
             self._option = None
+            self._routed_client = None
         self.profile = None
 
     def cover(self, number, small=True):
@@ -763,17 +1123,52 @@ class Source:
     def logout(self):
         """Forget the login by starting a new session."""
         with self._lock:
+            if self._routed_client is not None:
+                self._routed_client.jwt_token = None
             self._option = None
+            self._routed_client = None
             self._auth = {}
+            self._jwt = None
             self.user = None
             self.profile = None
 
-    def connect(self):
-        """Check the site without loading any comics, covers or rankings."""
-        try:
-            self.client().setting()
-        except Exception as error:
-            raise translate(error) from error
+    def connect(self, preferred="", last="", *, full=False, stopped=None):
+        """Choose a service using guest settings only, then install the winning guest's cookies."""
+        if jmcomic is None:
+            raise Unavailable(MISSING)
+        config = jmcomic.JmModuleConfig
+        config.disable_jm_log()
+
+        def discover():
+            return route_hosts(refresh=True, stopped=stopped)
+
+        # Defer the directory lookup when we already know a route we can try first.
+        hosts = route_hosts()
+        known = not full and (preferred or last) in hosts
+        chosen = self.routes.check(hosts if known else discover(), _probe, preferred=preferred, last=last,
+                                   full=full, stopped=stopped, discover=discover if known else None)
+        if stopped is not None and stopped.is_set():
+            raise Cancelled()
+        if not chosen:
+            raise Unreachable("No service route answered")
+        self.routes.stopped = stopped
+        result, reply = chosen
+        data = reply.model_data
+        self._guest_cookies = dict(reply.resp.cookies)
+        # Only accept the selected service's image host and version. Probes must not race
+        # to change the component's settings as replies arrive.
+        if config.FLAG_API_CLIENT_AUTO_UPDATE_DOMAIN:
+            config.register_image_domain(data.get("img_host"))
+        constants = jmcomic.JmMagicConstants
+        version = str(data.jm3_version)
+        if (config.FLAG_USE_VERSION_NEWER_IF_BEHIND
+                and jmcomic.JmcomicText.compare_versions(version, constants.APP_VERSION) == 1):
+            constants.APP_VERSION = version
+        self.routes.activate(result.host)
+
+    def test_routes(self, stopped):
+        """A diagnostic does not switch an authenticated or busy session."""
+        self.routes.check(route_hosts(refresh=True, stopped=stopped), _probe, full=True, stopped=stopped)
 
     def test_catalog(self):
         """An explicit catalog diagnostic, independent of connecting."""
@@ -795,7 +1190,7 @@ class Source:
         except Exception as error:
             raise translate(error) from error
 
-    def download(self, number, folder, progress=None, control=None, *, image_threads=None):
+    def download(self, number, folder, progress=None, control=None, *, image_threads=None, verified=None, suffixes=()):
         """Download the whole comic into folder. Returns (details, page files in reading order).
 
         progress(report) is called from download threads with a dict: "step" is "details" while the comic's
@@ -809,12 +1204,17 @@ class Source:
         """
         client = self.client()
         complete = self.page_list
+        jmcomic.JmModuleConfig.FLAG_ATOMIC_SAVE_IMAGE = True
         option = jmcomic.JmOption.construct(self._settings(folder, image_threads))
         control = control if control is not None else new_control()
         state = {"step": "details", "pages": 0, "total": 0, "chapter": 0, "chapters": 0}
         counted = {"pages": 0, "chapters": 0, "failure": None}
         chapters = {}
         downloaded = {}
+        # The desktop owns a per-task index of validated pages for an explicit retry.
+        # Never trust an arbitrary file just because the crawler's path already exists.
+        validate = verified is not None or isinstance(client, _ApiClient)
+        verified = {} if verified is None else verified
         lock = threading.Lock()
 
         def report():
@@ -874,6 +1274,25 @@ class Source:
                     report()
                 super().before_photo(photo)
 
+            def before_image(self, image, img_save_path):
+                path = Path(img_save_path)
+                suffix = Path(image.filename).suffix.lower().lstrip(".")
+                if suffixes and suffix not in suffixes:
+                    raise FormatExcluded(suffix)
+                if validate:
+                    # A chapter may have been reordered since a failed attempt.
+                    identity = (str(image.from_photo.photo_id), image.index, urlsplit(image.download_url).path)
+                    image.folio_identity = identity
+                    if image.exists and verified.get(path) != identity:
+                        path.unlink(missing_ok=True)
+                        image.exists = False
+                super().before_image(image, img_save_path)
+
+            def on_image_failed(self, image, error):
+                with lock:
+                    counted.setdefault("place", (state["chapter"], image.index))
+                super().on_image_failed(image, error)
+
             def download_by_image_detail(self, image):
                 try:
                     return super().download_by_image_detail(image)
@@ -884,6 +1303,19 @@ class Source:
                     raise
 
             def after_image(self, image, img_save_path):
+                if validate:
+                    from PIL import Image
+                    path = Path(img_save_path)
+                    try:
+                        with Image.open(path) as page:
+                            page.load()
+                    except Exception:
+                        verified.pop(path, None)
+                        path.unlink(missing_ok=True)
+                        with lock:
+                            counted["damaged"] = True
+                        raise
+                    verified[path] = image.folio_identity
                 super().after_image(image, img_save_path)
                 with lock:
                     downloaded[str(image.from_photo.photo_id), image.index] = Path(img_save_path)
@@ -911,6 +1343,8 @@ class Source:
                 problem = Incomplete(str(error), received, total)
                 problem.no_response = stalled
             problem.step = step
+            problem.place = counted.get("place")
+            problem.damaged = bool(counted.get("damaged"))
             if problem is not error:
                 problem.__cause__ = error
             raise problem

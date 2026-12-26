@@ -272,7 +272,8 @@ class Files(Controller):
             ("deleted", tr("Deleted on"), 120),
         ):
             table.heading(column, text=label)
-            table.column(column, width=width, minwidth=160 if column == "item" else 80, stretch=column == "item")
+            table.column(column, width=theme.px(width), minwidth=theme.px(160 if column == "item" else 80),
+                         stretch=column == "item")
         boxes = Checkboxes(table)
         trade_column_widths(table, fixed=("check",))
         scrollbar = ttk.Scrollbar(frame, command=table.yview)
@@ -534,7 +535,8 @@ class Files(Controller):
             ("date", tr("Modified"), 110),
         ):
             table.heading(column, text=label)
-            table.column(column, width=width, minwidth=160 if column == "#0" else 90, stretch=column != "date")
+            table.column(column, width=theme.px(width), minwidth=theme.px(160 if column == "#0" else 90),
+                         stretch=column != "date")
         trade_column_widths(table)
         scrollbar = ttk.Scrollbar(frame, command=table.yview)
         table.configure(yscrollcommand=scrollbar.set)
@@ -733,7 +735,7 @@ class Files(Controller):
         def replace_zip(fingerprint):
             nonlocal working
             chosen = filedialog.askopenfilename(
-                parent=window, title=tr("Choose the new ZIP"), filetypes=[("ZIP", "*.zip")]
+                parent=window, title=tr("Choose the new ZIP"), filetypes=[("ZIP / CBZ", "*.zip *.cbz")]
             )
             regrab()
             if not chosen:
