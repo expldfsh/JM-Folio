@@ -89,6 +89,10 @@ Release builds and PR checks use CPython 3.15.3 with `constraints-release.txt`. 
 
 Packages are built in `dist/`. Run `--self-test` on the packaged executable after changing paths, assets or dynamic imports. The built-in source is `jmfolio.jm.jm_source`. Standalone JM component archives retain the `jm_source.py` entry point.
 
+**Linux**　修改打包依赖后，请在构建机和较新的发行版（如 Arch）上分别用空书库运行同一份发行包的自检。Tk 使用系统的 Fontconfig、FreeType 和 Expat。若导入 Tk 时提示缺少 `XML_GetCurrentLineNumber64`，检查 `_internal/` 顶层是否混入了旧版 `libexpat.so.1`。同时确认 Python 的 `pyexpat` 扩展和 Pillow 自带的改名版 FreeType 仍在包内。
+
+After changing Linux dependencies, run the same packaged self-test with a disposable library on the build host and a newer distribution such as Arch. Tk uses the host's Fontconfig, FreeType and Expat. If importing Tk fails with a missing `XML_GetCurrentLineNumber64`, check for an old `libexpat.so.1` at the top of `_internal/`. Keep Python's `pyexpat` extension and Pillow's renamed FreeType in the package.
+
 ## 合并与发布 · Merging and releasing
 
 1. [PR checks](../.github/workflows/checks.yml) 在发往 `dev` 或 `main` 的 PR 和 `dev` 推送上运行。稳定检查名为 **Unit tests**。日常 PR 可压缩合并。
