@@ -19,7 +19,7 @@ JMFolio 是一款[开源桌面漫画阅读器](../README.md#license)。选好书
 | Windows 10 或更新版本，x64 | `windows-x64-setup.exe` | 双击安装。默认装在自己的用户目录，桌面和开始菜单快捷方式默认不勾选。免安装请选择 `windows-x64.zip`，解压后运行 `JMFolio.exe`。 |
 | macOS 15 或更新版本，Apple 芯片 | `macos-arm64.dmg` | 打开 DMG，把里面的 **JMFolio 文件夹**整个拖到「应用程序」，再打开文件夹里的 App。 |
 | macOS 15 或更新版本，Intel | `macos-x86_64.dmg` | 同上。在苹果菜单的「关于本机」查看芯片。如果使用 ZIP，把 App 放在自己建的可写文件夹里再打开。 |
-| Linux x64，glibc 2.39 或更新版本 | `linux-x64.tar.gz` | 解压后运行 `JMFolio/JMFolio`。界面使用系统的 Fontconfig 和 FreeType，打开网页需要 `xdg-open` 或 `gio`。在程序文件夹里运行 `./JMFolio --install-launcher` 会在旁边生成 `JMFolio.desktop`。要加到自己的应用菜单，请指定目标目录，例如 `./JMFolio --install-launcher "$HOME/.local/share/applications"`。 |
+| Linux x64，glibc 2.39 或更新版本 | `linux-x64.tar.gz` | 解压后运行 `JMFolio/JMFolio`。界面使用系统的 Fontconfig、FreeType 和 Expat，打开网页需要 `xdg-open` 或 `gio`。在程序文件夹里运行 `./JMFolio --install-launcher` 会在旁边生成 `JMFolio.desktop`。要加到自己的应用菜单，请指定目标目录，例如 `./JMFolio --install-launcher "$HOME/.local/share/applications"`。 |
 
 首次打开若出现系统来源提示，先核对文件来自本项目的发布页。Windows 可在 SmartScreen 的「更多信息」中查看启动选项。macOS 可在尝试打开后到「系统设置 → 隐私与安全性」查看这次被拦截的 App。[Apple 对首次打开 App 的说明](https://support.apple.com/zh-cn/102445)
 
@@ -289,6 +289,6 @@ Windows 的安装和卸载程序会临时使用系统的临时目录，正常退
 ## 更新和常见问题
 
 - **软件怎么更新？** 右下角「检查更新」下载项目发布的新版本，下次启动安装，也可以选「立即重启更新」。启动检查可在同一窗口关闭。JM 下载组件有独立更新，已连接时会等到断开 JM 或下次启动再启用。程序目录无法写入时，可从发布页手动更新。Windows 安装版可覆盖安装，免安装版换目录前请保留书库及 `.folio-library`。
-- **Linux 上检查更新提示证书错误，点「发布页」也打不开？** 在浏览器中直接访问[发布页](https://github.com/expldfsh/JM-Folio/releases)，将新版 `linux-x64.tar.gz` 解压到新目录。退出旧版，启动新版后选择原书库。若书库在旧目录的 `Data/` 里，请保留它。新版仍提示证书错误时，请检查系统时间、代理和自定义的 `SSL_CERT_FILE` 或 `SSL_CERT_DIR`。
+- **Linux 旧版无法启动或更新？** 如果启动时提示缺少 `XML_GetCurrentLineNumber64`，或检查更新时提示证书错误、点「发布页」也打不开，请在浏览器中直接访问[发布页](https://github.com/expldfsh/JM-Folio/releases)。下载 1.1.1 或更新版本的 `linux-x64.tar.gz`，解压到新目录。退出旧版，启动新版后选择原书库。若书库在旧目录的 `Data/` 里，请保留它。新版仍提示证书错误时，请检查系统时间、代理和自定义的 `SSL_CERT_FILE` 或 `SSL_CERT_DIR`。
 - **本地可以读，网上打不开？** 先选中这本漫画，点击右上角的 JM 状态，按[线路检测步骤](#routes)分别检查目录和图片服务。若作品要求登录，根据提示登录后重试。在线某页加载失败，可在该页重试。
 - **还要装什么？** 发行包自带运行环境。Linux 粘贴截图和 Intel Mac 导入文件的说明见上文。需要从源码运行、测试或打包，见[开发者说明](development.md)。

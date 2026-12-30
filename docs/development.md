@@ -60,7 +60,7 @@ Keep JMComic disconnected on launch, library switch and entry into Explore. For 
 
 ### 组件和数据交换 · Components and interchange
 
-1.1.0 的 JM 接口版本为 10。内置版本由 `requirements.txt` 指定，旧接口组件不会接管新会话。账号写入必须由用户明确操作，超时不自动重发。切换账号后丢弃旧会话的回调。JM 书页在内存中解码，重试所需的书页保留在当前书库的临时目录。导出漫画只写入书库的 `Exports/`，元数据导入不联网。
+JM 接口版本为 10。内置版本由 `requirements.txt` 指定，旧接口组件不会接管新会话。账号写入必须由用户明确操作，超时不自动重发。切换账号后丢弃旧会话的回调。JM 书页在内存中解码，重试所需的书页保留在当前书库的临时目录。导出漫画只写入书库的 `Exports/`，元数据导入不联网。
 
 JM interface 10 uses the dependency pinned in `requirements.txt`. Components with older interfaces are ignored. Require an explicit user action for account writes, avoid automatic resubmission on timeout and discard callbacks after a session change. JM reader pages stay in memory. Partial retries use the library’s temporary folder. Comic exports stay in `Exports/` inside the library and metadata import runs offline.
 
