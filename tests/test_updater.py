@@ -242,6 +242,23 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotIn(str(self.program), text)
         self.assertIn("ditto -x -k", text)
 
+    def test_linux_update_helper_uses_system_shell_libraries_then_starts_a_fresh_bundle(self):
+        note = {"platform": "linux-x64", "file": "JMFolio.tar.gz"}
+        updater.update_dir(self.program).mkdir()
+        with (
+            patch.object(sys, "platform", "linux"),
+            patch("jmfolio.external.FROZEN", True),
+            patch.dict(os.environ, LD_LIBRARY_PATH="/app/_internal:/custom", LD_LIBRARY_PATH_ORIG="/custom"),
+            patch.object(updater, "stage"),
+            patch("subprocess.Popen") as launch,
+        ):
+            updater.install_after_exit(note, pid=1234, folder=self.program)
+            self.assertEqual(launch.call_args.args[0], ["/bin/sh", str(self.program / ".update" / "apply.sh")])
+            env = launch.call_args.kwargs["env"]
+            self.assertEqual(env["LD_LIBRARY_PATH"], "/custom")
+            self.assertEqual(env["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+            self.assertEqual(os.environ["LD_LIBRARY_PATH"], "/app/_internal:/custom")
+
     def test_the_release_list_covers_every_system(self):
         folder = self.root / "packages"
         folder.mkdir()

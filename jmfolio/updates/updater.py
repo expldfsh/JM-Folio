@@ -27,6 +27,7 @@ import urllib.request
 import zipfile
 
 from jmfolio.app_paths import FROZEN, RELEASES_URL, VERSION, pointer_file, program_data_dir, program_dir
+from jmfolio.external import system_environment
 from jmfolio.updates import components
 from jmfolio.i18n import tr
 
@@ -410,11 +411,15 @@ def install_after_exit(note, pid=None, folder=None):
     (update_dir(folder) / STARTED).unlink(missing_ok=True)
     (update_dir(folder) / PENDING).unlink(missing_ok=True)
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
-    if os.name == "nt":
+    if sys.platform == "win32":
         flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         subprocess.Popen(["cmd.exe", "/c", str(script)], creationflags=flags, cwd=str(script.parent), **options)
     else:
-        subprocess.Popen(["/bin/sh", str(script)], start_new_session=True, cwd=str(script.parent), **options)
+        env = system_environment()
+        if env is not None:
+            # After the swap, the executable at the same path needs to set up its own libraries.
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        subprocess.Popen(["/bin/sh", str(script)], env=env, start_new_session=True, cwd=str(script.parent), **options)
 
 
 def mark_started(folder=None):
