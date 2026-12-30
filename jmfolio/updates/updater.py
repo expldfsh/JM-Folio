@@ -144,10 +144,15 @@ def sign(data, seed):
     return base64.b64encode(signer.sign(data))
 
 
-def fetch(url, limit, timeout=20):
+def _open_update(url, timeout):
+    """Use the same connection settings for the list, signature and both kinds of download."""
     request = urllib.request.Request(url, headers={"User-Agent": f"JMFolio/{VERSION}"})
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
+def fetch(url, limit, timeout=20):
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _open_update(url, timeout) as response:
             data = response.read(limit + 1)
     except OSError as error:
         raise UpdateError(tr("Could not reach the releases page: {error}", error=error)) from error
@@ -187,9 +192,8 @@ def fetch_file(url, size, sha256, path, progress=None, cancelled=None, timeout=3
     partial = path.with_name(path.name + ".part")
     digest = hashlib.sha256()
     done = 0
-    request = urllib.request.Request(url, headers={"User-Agent": f"JMFolio/{VERSION}"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response, partial.open("wb") as output:
+        with _open_update(url, timeout) as response, partial.open("wb") as output:
             for chunk in iter(lambda: response.read(1 << 20), b""):
                 if cancelled and cancelled():
                     raise UpdateError(tr("Download canceled."))
