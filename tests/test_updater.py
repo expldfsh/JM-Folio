@@ -143,6 +143,19 @@ class ReleaseTests(unittest.TestCase):
                 get.assert_called_once()
                 self.assertIsNone(get.call_args.kwargs.get("context"))
                 self.assertIs(caught.exception.__cause__, error)
+                self.assertIn("untrusted issuer", str(caught.exception))
+                self.assertIn("CA", str(caught.exception))
+
+    def test_certificate_error_during_download_leaves_no_partial_file_or_pending_update(self):
+        entry = self.publish(url="https://example.invalid/update.zip")
+        found = updater.check()
+        error = ssl.SSLCertVerificationError("expired certificate")
+        with patch("urllib.request.urlopen", side_effect=error) as get:
+            with self.assertRaisesRegex(updater.UpdateError, "expired certificate"):
+                updater.download(found, folder=self.program)
+            get.assert_called_once()
+            self.assertEqual(get.call_args.args[0].full_url, entry["url"])
+        self.assertEqual(list(updater.update_dir(self.program).iterdir()), [])
 
     def test_a_newer_jm_component_is_offered_without_a_new_jmfolio(self):
         self.publish_component()

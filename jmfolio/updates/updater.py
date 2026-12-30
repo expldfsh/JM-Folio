@@ -23,6 +23,7 @@ import ssl
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -158,7 +159,16 @@ def _open_update(url, timeout):
 
             context = ssl.create_default_context()
             context.load_verify_locations(cafile=certifi.where())
-    return urllib.request.urlopen(request, timeout=timeout, context=context)
+    try:
+        return urllib.request.urlopen(request, timeout=timeout, context=context)
+    except (urllib.error.URLError, ssl.SSLCertVerificationError) as error:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if not isinstance(reason, ssl.SSLCertVerificationError):
+            raise
+        raise UpdateError(tr(
+            "Could not verify the update server's certificate ({reason}). Check the system clock, CA certificates and proxy settings.",
+            reason=getattr(reason, "verify_message", None) or str(reason),
+        )) from error
 
 
 def fetch(url, limit, timeout=20):
