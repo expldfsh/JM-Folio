@@ -1,11 +1,13 @@
 import os
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from jmfolio import external
 from jmfolio.app_paths import RELEASES_URL
 from jmfolio.desktop import links
+from jmfolio.desktop.files import Files
 from jmfolio.desktop.footer import Footer
 
 
@@ -42,6 +44,18 @@ class SystemEnvironmentTests(unittest.TestCase):
                 patch.object(sys, "platform", platform),
             ):
                 self.assertIsNone(external.system_environment())
+
+    def test_revealing_a_file_also_starts_the_system_folder_opener_with_a_clean_path(self):
+        with (
+            patch.object(external, "FROZEN", True),
+            patch.object(sys, "platform", "linux"),
+            patch("jmfolio.desktop.files.os") as file_os,
+            patch.dict(os.environ, LD_LIBRARY_PATH="/app/_internal", clear=True),
+            patch("subprocess.Popen") as launch,
+        ):
+            file_os.name = "posix"
+            Files(Mock()).reveal(Path("library folder") / "test.zip")
+            launch.assert_called_once_with(["xdg-open", "library folder"], env={})
 
 
 class BrowserTests(unittest.TestCase):

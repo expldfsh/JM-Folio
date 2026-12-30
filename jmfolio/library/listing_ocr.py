@@ -15,6 +15,7 @@ import unicodedata
 from PIL import Image, ImageOps
 
 from jmfolio.app_paths import FROZEN, resource_dir
+from jmfolio.external import system_environment
 from jmfolio.i18n import tr
 
 JM = re.compile(r"(?<![A-Z0-9])J\s*M\s*[-:：#]?\s*([0-9]{3,12})(?![0-9])", re.I)
@@ -228,7 +229,7 @@ class LocalOCR:
                         "-l", self.title_language if title else self.language,
                         "--psm", str(mode), "-c", "tessedit_create_tsv=1"]
                 result = subprocess.run(
-                    args, input=image.getvalue(), capture_output=True, timeout=remaining,
+                    args, input=image.getvalue(), capture_output=True, timeout=remaining, env=system_environment(),
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
                 if result.returncode == 0:
