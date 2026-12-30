@@ -1,10 +1,11 @@
 import os
 import sys
+import tkinter as tk
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from jmfolio import external
+from jmfolio import external, i18n
 from jmfolio.app_paths import RELEASES_URL
 from jmfolio.desktop import links
 from jmfolio.desktop.files import Files
@@ -59,6 +60,30 @@ class SystemEnvironmentTests(unittest.TestCase):
 
 
 class BrowserTests(unittest.TestCase):
+    def test_releases_button_still_works_after_an_update_check_fails(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"no display: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        app = Mock(root=root, updates=dict(window=None, busy=True, progress=None, ready=None))
+        app.session.jm_component_text.return_value = "JM"
+        footer = Footer(app)
+        with (
+            patch("jmfolio.desktop.footer.updater.why_not_updatable", return_value=""),
+            patch("jmfolio.desktop.footer.read_settings", return_value={}),
+            patch("jmfolio.desktop.footer.open_web_page") as open_page,
+        ):
+            footer.open_updates()
+            app.updates.update(busy=False, error="untrusted issuer")
+            footer.show_update_state()
+            self.assertIn("untrusted issuer", app.updates["text"].get())
+            row = app.updates["check"].master
+            [button] = [w for w in row.winfo_children() if w.cget("text") == i18n.tr("Releases page")]
+            button.invoke()
+            open_page.assert_called_once_with(root, RELEASES_URL)
+
     def test_releases_use_the_desktop_opener_with_system_libraries(self):
         app = Mock()
         with (
