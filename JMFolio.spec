@@ -46,11 +46,12 @@ a = Analysis(
     noarchive=False,
 )
 if sys.platform.startswith("linux"):
-    # Tk reads the host's /etc/fonts configuration. The build machine's Fontconfig
-    # may predate the syntax used there. Keep Pillow's private, renamed FreeType.
-    system_fonts = ("libfontconfig.so", "libfreetype.so")
-    a.binaries = [entry for entry in a.binaries if not entry[0].startswith(system_fonts)]
-    a.datas = [entry for entry in a.datas if not entry[0].startswith(system_fonts)]  # symlinks
+    # Tk reads the host's /etc/fonts configuration. Keep Fontconfig and its two
+    # dependencies together: newer hosts need XML_GetCurrentLineNumber64 from
+    # their own Expat. Leave Python's pyexpat and Pillow's renamed FreeType alone.
+    system_font_libs = ("libfontconfig.so", "libfreetype.so", "libexpat.so")
+    a.binaries = [entry for entry in a.binaries if not entry[0].startswith(system_font_libs)]
+    a.datas = [entry for entry in a.datas if not entry[0].startswith(system_font_libs)]  # symlinks
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
