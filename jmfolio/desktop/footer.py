@@ -2,13 +2,13 @@
 
 import threading
 import tkinter as tk
-import webbrowser
 from tkinter import messagebox, ttk
 
 from jmfolio.app_paths import RELEASES_URL, VERSION
 from jmfolio.desktop.constants import STATUS_COLORS, THEMES
 from jmfolio.desktop.controller import Controller
 from jmfolio.desktop.help_text import hint
+from jmfolio.desktop.links import open_web_page
 from jmfolio.i18n import tr
 from jmfolio.library.library_store import read_settings, write_settings
 from jmfolio.ui import dialogs, theme
@@ -205,7 +205,7 @@ class Footer(Controller):
                 tr("{reason}\n\nOpen the releases page?", reason=reason),
                 parent=app.root,
             ):
-                webbrowser.open(RELEASES_URL)
+                open_web_page(app.root, RELEASES_URL)
             return
         if app.updates["window"] is not None and app.updates["window"].winfo_exists():
             app.updates["window"].lift()
@@ -244,7 +244,7 @@ class Footer(Controller):
         hint(app.updates["restart"], why=lambda: tr("No newer version has been downloaded yet."))
         hint(app.updates["check"], why=lambda: tr("A check is running."))
         app.updates["check"].pack(side="right", padx=6)
-        ttk.Button(buttons, text=tr("Releases page"), command=lambda: webbrowser.open(RELEASES_URL)).pack(
+        ttk.Button(buttons, text=tr("Releases page"), command=lambda: open_web_page(app.root, RELEASES_URL)).pack(
             side="left"
         )
         window.bind("<Escape>", lambda _: window.destroy())

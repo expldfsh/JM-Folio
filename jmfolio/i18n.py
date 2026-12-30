@@ -507,6 +507,8 @@ ZH = {
     "Restart and update": "立即重启更新",
     "Check again": "重新检查",
     "Releases page": "发布页",
+    "Could not open the browser": "无法打开浏览器",
+    "Open this address in your browser:\n{url}": "请在浏览器中打开以下网址：\n{url}",
     "Checking for updates…": "正在检查更新…",
     "Downloading JMFolio {version}… {done} of {total} MB": "正在下载 JMFolio {version}… {done} / {total} MB",
     "JMFolio {version} is downloaded. Restart to update, or keep working: it installs the next time JMFolio starts.":

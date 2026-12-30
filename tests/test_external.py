@@ -1,9 +1,12 @@
 import os
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jmfolio import external
+from jmfolio.app_paths import RELEASES_URL
+from jmfolio.desktop import links
+from jmfolio.desktop.footer import Footer
 
 
 class SystemEnvironmentTests(unittest.TestCase):
@@ -39,3 +42,48 @@ class SystemEnvironmentTests(unittest.TestCase):
                 patch.object(sys, "platform", platform),
             ):
                 self.assertIsNone(external.system_environment())
+
+
+class BrowserTests(unittest.TestCase):
+    def test_releases_use_the_desktop_opener_with_system_libraries(self):
+        app = Mock()
+        with (
+            patch.object(external, "FROZEN", True),
+            patch.object(sys, "platform", "linux"),
+            patch.dict(os.environ, LD_LIBRARY_PATH="/app/_internal:/usr/lib", LD_LIBRARY_PATH_ORIG="/usr/lib"),
+            patch("jmfolio.desktop.footer.updater.why_not_updatable", return_value="Manual update"),
+            patch("tkinter.messagebox.askyesno", return_value=True),
+            patch("webbrowser.open") as browser,
+            patch("subprocess.Popen") as launch,
+        ):
+            Footer(app).open_updates()
+            browser.assert_not_called()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0], ["xdg-open", RELEASES_URL])
+            self.assertEqual(launch.call_args.kwargs["env"]["LD_LIBRARY_PATH"], "/usr/lib")
+            self.assertEqual(os.environ["LD_LIBRARY_PATH"], "/app/_internal:/usr/lib")
+
+    def test_missing_xdg_open_tries_gio_and_a_failed_launcher_shows_the_address(self):
+        root, child = Mock(), Mock()
+        child.poll.side_effect = [None, 1]
+        with (
+            patch.object(links, "system_environment", return_value={}),
+            patch("subprocess.Popen", side_effect=[FileNotFoundError(), child]) as launch,
+            patch("tkinter.messagebox.showerror") as failed,
+        ):
+            self.assertTrue(links.open_web_page(root, RELEASES_URL))
+            self.assertEqual(launch.call_args.args[0], ["gio", "open", RELEASES_URL])
+            root.after.call_args.args[1]()
+            failed.assert_not_called()
+            root.after.call_args.args[1]()
+            self.assertIn(RELEASES_URL, failed.call_args.args[1])
+
+    def test_source_uses_the_platform_browser_and_reports_a_missing_handler(self):
+        with (
+            patch.object(external, "FROZEN", False),
+            patch("webbrowser.open", return_value=False) as browser,
+            patch("tkinter.messagebox.showerror") as failed,
+        ):
+            self.assertFalse(links.open_web_page(Mock(), RELEASES_URL))
+            browser.assert_called_once_with(RELEASES_URL)
+            self.assertIn(RELEASES_URL, failed.call_args.args[1])
