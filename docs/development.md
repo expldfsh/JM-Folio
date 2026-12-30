@@ -60,7 +60,7 @@ Keep JMComic disconnected on launch, library switch and entry into Explore. For 
 
 ### 组件和数据交换 · Components and interchange
 
-1.1.0 的 JM 接口版本为 10。内置版本由 `requirements.txt` 指定，旧接口组件不会接管新会话。账号写入必须由用户明确操作，超时不自动重发。切换账号后丢弃旧会话的回调。JM 书页在内存中解码，重试所需的书页保留在当前书库的临时目录。导出漫画只写入书库的 `Exports/`，元数据导入不联网。
+JM 接口版本为 10。内置版本由 `requirements.txt` 指定，旧接口组件不会接管新会话。账号写入必须由用户明确操作，超时不自动重发。切换账号后丢弃旧会话的回调。JM 书页在内存中解码，重试所需的书页保留在当前书库的临时目录。导出漫画只写入书库的 `Exports/`，元数据导入不联网。
 
 JM interface 10 uses the dependency pinned in `requirements.txt`. Components with older interfaces are ignored. Require an explicit user action for account writes, avoid automatic resubmission on timeout and discard callbacks after a session change. JM reader pages stay in memory. Partial retries use the library’s temporary folder. Comic exports stay in `Exports/` inside the library and metadata import runs offline.
 
@@ -88,6 +88,10 @@ Release builds and PR checks use CPython 3.15.3 with `constraints-release.txt`. 
 打包结果在 `dist/`。更改目录、资源或动态导入后，请对打包的程序再运行一次 `--self-test`。内置组件的模块路径为 `jmfolio.jm.jm_source`，独立组件 ZIP 的入口仍为 `jm_source.py`。
 
 Packages are built in `dist/`. Run `--self-test` on the packaged executable after changing paths, assets or dynamic imports. The built-in source is `jmfolio.jm.jm_source`. Standalone JM component archives retain the `jm_source.py` entry point.
+
+**Linux**　修改打包依赖后，请在构建机和较新的发行版（如 Arch）上分别用空书库运行同一份发行包的自检。Tk 使用系统的 Fontconfig、FreeType 和 Expat。若导入 Tk 时提示缺少 `XML_GetCurrentLineNumber64`，检查 `_internal/` 顶层是否混入了旧版 `libexpat.so.1`。同时确认 Python 的 `pyexpat` 扩展和 Pillow 自带的改名版 FreeType 仍在包内。
+
+After changing Linux dependencies, run the same packaged self-test with a disposable library on the build host and a newer distribution such as Arch. Tk uses the host's Fontconfig, FreeType and Expat. If importing Tk fails with a missing `XML_GetCurrentLineNumber64`, check for an old `libexpat.so.1` at the top of `_internal/`. Keep Python's `pyexpat` extension and Pillow's renamed FreeType in the package.
 
 ## 合并与发布 · Merging and releasing
 

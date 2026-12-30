@@ -2,10 +2,13 @@ import base64
 import hashlib
 import json
 import os
+import ssl
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -97,6 +100,62 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(updater, "FROZEN", True):
             self.assertEqual(updater.manifest_url(), updater.MANIFEST_URL)
             self.assertEqual(updater.public_key(), updater.PUBLIC_KEY)
+
+    def test_linux_package_verifies_https_even_when_openssl_finds_no_system_roots(self):
+        url = "https://example.invalid/update.zip"
+        entry = self.publish(url=url)
+        responses = [BytesIO((self.release / name).read_bytes())
+                     for name in ("update.json", "update.json.sig", entry["file"])]
+
+        def empty_store():
+            return ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+        with (
+            patch.object(updater, "FROZEN", True),
+            patch.object(sys, "platform", "linux"),
+            patch.dict(os.environ, SSL_CERT_FILE="", SSL_CERT_DIR=""),
+            patch("ssl.create_default_context", side_effect=empty_store),
+            patch("urllib.request.urlopen", side_effect=responses) as get,
+        ):
+            manifest = updater.check_list(key=PUBLIC)
+            updater.download(updater.check(manifest=manifest), folder=self.program)
+        self.assertEqual([call.args[0].full_url for call in get.call_args_list],
+                         [updater.MANIFEST_URL, updater.MANIFEST_URL + ".sig", url])
+        for call in get.call_args_list:
+            context = call.kwargs.get("context")
+            self.assertIsNotNone(context)
+            self.assertTrue(context.check_hostname)
+            self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+            self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+
+    def test_explicit_linux_trust_store_is_respected_and_rejected_certificates_stop_the_check(self):
+        for variable in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+            error = urllib.error.URLError(ssl.SSLCertVerificationError("untrusted issuer"))
+            with (
+                self.subTest(variable=variable),
+                patch.object(updater, "FROZEN", True),
+                patch.object(sys, "platform", "linux"),
+                patch.dict(os.environ, {variable: "/custom/trust"}),
+                patch("urllib.request.urlopen", side_effect=error) as get,
+            ):
+                with self.assertRaises(updater.UpdateError) as caught:
+                    updater.check_list()
+                get.assert_called_once()
+                self.assertIsNone(get.call_args.kwargs.get("context"))
+                self.assertIs(caught.exception.__cause__, error)
+                self.assertIn("untrusted issuer", str(caught.exception))
+                self.assertIn("CA", str(caught.exception))
+
+    def test_certificate_error_during_download_leaves_no_partial_file_or_pending_update(self):
+        entry = self.publish(url="https://example.invalid/update.zip")
+        found = updater.check()
+        error = ssl.SSLCertVerificationError("expired certificate")
+        with patch("urllib.request.urlopen", side_effect=error) as get:
+            with self.assertRaisesRegex(updater.UpdateError, "expired certificate"):
+                updater.download(found, folder=self.program)
+            get.assert_called_once()
+            self.assertEqual(get.call_args.args[0].full_url, entry["url"])
+        self.assertEqual(list(updater.update_dir(self.program).iterdir()), [])
 
     def test_a_newer_jm_component_is_offered_without_a_new_jmfolio(self):
         self.publish_component()
@@ -195,6 +254,23 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("kill -0 1234", text)
             self.assertNotIn(str(self.program), text)
         self.assertIn("ditto -x -k", text)
+
+    def test_linux_update_helper_uses_system_shell_libraries_then_starts_a_fresh_bundle(self):
+        note = {"platform": "linux-x64", "file": "JMFolio.tar.gz"}
+        updater.update_dir(self.program).mkdir()
+        with (
+            patch.object(sys, "platform", "linux"),
+            patch("jmfolio.external.FROZEN", True),
+            patch.dict(os.environ, LD_LIBRARY_PATH="/app/_internal:/custom", LD_LIBRARY_PATH_ORIG="/custom"),
+            patch.object(updater, "stage"),
+            patch("subprocess.Popen") as launch,
+        ):
+            updater.install_after_exit(note, pid=1234, folder=self.program)
+            self.assertEqual(launch.call_args.args[0], ["/bin/sh", str(self.program / ".update" / "apply.sh")])
+            env = launch.call_args.kwargs["env"]
+            self.assertEqual(env["LD_LIBRARY_PATH"], "/custom")
+            self.assertEqual(env["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+            self.assertEqual(os.environ["LD_LIBRARY_PATH"], "/app/_internal:/custom")
 
     def test_the_release_list_covers_every_system(self):
         folder = self.root / "packages"

@@ -20,6 +20,7 @@ from jmfolio.desktop.help_text import hint
 from jmfolio.desktop.images import cover_bounds, page_image
 from jmfolio.desktop.metadata import canon, file_facts, local_date
 from jmfolio.desktop.table import Checkboxes, trade_column_widths
+from jmfolio.external import system_environment
 from jmfolio.i18n import (
     tr,
 )
@@ -458,7 +459,7 @@ class Files(Controller):
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", "-R", str(path)])
             else:
-                subprocess.Popen(["xdg-open", str(path.parent)])
+                self.open_folder(path.parent)
         except OSError as error:
             messagebox.showerror(tr("Could not open folder"), str(error), parent=self.app.root)
 
@@ -828,6 +829,7 @@ class Files(Controller):
             if os.name == "nt":
                 os.startfile(path)
             else:
-                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+                command = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.Popen([command, str(path)], env=system_environment())
         except OSError as error:
             messagebox.showerror(tr("Could not open folder"), str(error), parent=self.app.root)

@@ -496,6 +496,8 @@ ZH = {
     "The update list is in a format this version does not know. Download the new version from the releases page.":
         "这个版本不认识更新列表的格式。请到发布页下载新版本。",
     "Could not reach the releases page: {error}": "连不上发布页：{error}",
+    "Could not verify the update server's certificate ({reason}). Check the system clock, CA certificates and proxy settings.":
+        "无法验证更新服务器的证书（{reason}）。请检查系统时间、CA 证书和代理设置。",
     "Version {version} has no package for this system yet.": "{version} 版还没有适合这个系统的安装包。",
     "Download canceled.": "已取消下载。",
     "The downloaded update does not match the update list.": "下载的更新和更新列表不符。",
@@ -507,6 +509,8 @@ ZH = {
     "Restart and update": "立即重启更新",
     "Check again": "重新检查",
     "Releases page": "发布页",
+    "Could not open the browser": "无法打开浏览器",
+    "Open this address in your browser:\n{url}": "请在浏览器中打开以下网址：\n{url}",
     "Checking for updates…": "正在检查更新…",
     "Downloading JMFolio {version}… {done} of {total} MB": "正在下载 JMFolio {version}… {done} / {total} MB",
     "JMFolio {version} is downloaded. Restart to update, or keep working: it installs the next time JMFolio starts.":

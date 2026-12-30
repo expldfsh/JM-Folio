@@ -2,12 +2,12 @@
 
 import datetime
 import tkinter as tk
-import webbrowser
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 from jmfolio.desktop.constants import STATUS_COLORS
 from jmfolio.desktop.help_text import hint
+from jmfolio.desktop.links import open_web_page
 from jmfolio.i18n import tr
 from jmfolio.ui import dialogs, theme
 from jmfolio.ui.dialogs import WrapLabel
@@ -435,8 +435,7 @@ class AccountWindow:
                 address = future.result()
             except Exception as error:
                 home = app.jm_source.permanent_website()
-                if home:
-                    webbrowser.open(home)
+                if home and open_web_page(app.root, home):
                     app.footer.say(
                         tr(
                             "Could not find the address of your page, so JMComic's website opened on its home page"
@@ -449,8 +448,10 @@ class AccountWindow:
                         "failed",
                     )
             else:
-                webbrowser.open(address)
-                app.footer.say(tr("Opened your page on JMComic's website in the browser"), "ok")
+                if open_web_page(app.root, address):
+                    app.footer.say(tr("Opened your page on JMComic's website in the browser"), "ok")
+                else:
+                    app.footer.say(tr("Could not open the browser"), "failed")
             self.fill()
 
         app.root.after(150, finish)

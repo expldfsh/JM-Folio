@@ -19,13 +19,16 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 import zipfile
 
 from jmfolio.app_paths import FROZEN, RELEASES_URL, VERSION, pointer_file, program_data_dir, program_dir
+from jmfolio.external import system_environment
 from jmfolio.updates import components
 from jmfolio.i18n import tr
 
@@ -144,10 +147,33 @@ def sign(data, seed):
     return base64.b64encode(signer.sign(data))
 
 
-def fetch(url, limit, timeout=20):
+def _open_update(url, timeout):
+    """Use the same connection settings for the list, signature and both kinds of download."""
     request = urllib.request.Request(url, headers={"User-Agent": f"JMFolio/{VERSION}"})
+    context = None
+    if FROZEN and sys.platform.startswith("linux") and request.type == "https":
+        # The bundled OpenSSL may look for roots in the build distro's paths. Keep
+        # any system roots it finds and respect an explicitly configured trust store.
+        if not (os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR")):
+            import certifi
+
+            context = ssl.create_default_context()
+            context.load_verify_locations(cafile=certifi.where())
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        return urllib.request.urlopen(request, timeout=timeout, context=context)
+    except (urllib.error.URLError, ssl.SSLCertVerificationError) as error:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if not isinstance(reason, ssl.SSLCertVerificationError):
+            raise
+        raise UpdateError(tr(
+            "Could not verify the update server's certificate ({reason}). Check the system clock, CA certificates and proxy settings.",
+            reason=getattr(reason, "verify_message", None) or str(reason),
+        )) from error
+
+
+def fetch(url, limit, timeout=20):
+    try:
+        with _open_update(url, timeout) as response:
             data = response.read(limit + 1)
     except OSError as error:
         raise UpdateError(tr("Could not reach the releases page: {error}", error=error)) from error
@@ -187,9 +213,8 @@ def fetch_file(url, size, sha256, path, progress=None, cancelled=None, timeout=3
     partial = path.with_name(path.name + ".part")
     digest = hashlib.sha256()
     done = 0
-    request = urllib.request.Request(url, headers={"User-Agent": f"JMFolio/{VERSION}"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response, partial.open("wb") as output:
+        with _open_update(url, timeout) as response, partial.open("wb") as output:
             for chunk in iter(lambda: response.read(1 << 20), b""):
                 if cancelled and cancelled():
                     raise UpdateError(tr("Download canceled."))
@@ -396,11 +421,15 @@ def install_after_exit(note, pid=None, folder=None):
     (update_dir(folder) / STARTED).unlink(missing_ok=True)
     (update_dir(folder) / PENDING).unlink(missing_ok=True)
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
-    if os.name == "nt":
+    if sys.platform == "win32":
         flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         subprocess.Popen(["cmd.exe", "/c", str(script)], creationflags=flags, cwd=str(script.parent), **options)
     else:
-        subprocess.Popen(["/bin/sh", str(script)], start_new_session=True, cwd=str(script.parent), **options)
+        env = system_environment()
+        if env is not None:
+            # After the swap, the executable at the same path needs to set up its own libraries.
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        subprocess.Popen(["/bin/sh", str(script)], env=env, start_new_session=True, cwd=str(script.parent), **options)
 
 
 def mark_started(folder=None):
