@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -147,7 +148,16 @@ def sign(data, seed):
 def _open_update(url, timeout):
     """Use the same connection settings for the list, signature and both kinds of download."""
     request = urllib.request.Request(url, headers={"User-Agent": f"JMFolio/{VERSION}"})
-    return urllib.request.urlopen(request, timeout=timeout)
+    context = None
+    if FROZEN and sys.platform.startswith("linux") and request.type == "https":
+        # The bundled OpenSSL may look for roots in the build distro's paths. Keep
+        # any system roots it finds and respect an explicitly configured trust store.
+        if not (os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR")):
+            import certifi
+
+            context = ssl.create_default_context()
+            context.load_verify_locations(cafile=certifi.where())
+    return urllib.request.urlopen(request, timeout=timeout, context=context)
 
 
 def fetch(url, limit, timeout=20):

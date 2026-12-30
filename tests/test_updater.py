@@ -2,10 +2,12 @@ import base64
 import hashlib
 import json
 import os
+import ssl
 import sys
 import tempfile
 import unittest
 import zipfile
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -97,6 +99,33 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(updater, "FROZEN", True):
             self.assertEqual(updater.manifest_url(), updater.MANIFEST_URL)
             self.assertEqual(updater.public_key(), updater.PUBLIC_KEY)
+
+    def test_linux_package_verifies_https_even_when_openssl_finds_no_system_roots(self):
+        url = "https://example.invalid/update.zip"
+        entry = self.publish(url=url)
+        responses = [BytesIO((self.release / name).read_bytes())
+                     for name in ("update.json", "update.json.sig", entry["file"])]
+
+        def empty_store():
+            return ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+        with (
+            patch.object(updater, "FROZEN", True),
+            patch.object(sys, "platform", "linux"),
+            patch.dict(os.environ, SSL_CERT_FILE="", SSL_CERT_DIR=""),
+            patch("ssl.create_default_context", side_effect=empty_store),
+            patch("urllib.request.urlopen", side_effect=responses) as get,
+        ):
+            manifest = updater.check_list(key=PUBLIC)
+            updater.download(updater.check(manifest=manifest), folder=self.program)
+        self.assertEqual([call.args[0].full_url for call in get.call_args_list],
+                         [updater.MANIFEST_URL, updater.MANIFEST_URL + ".sig", url])
+        for call in get.call_args_list:
+            context = call.kwargs.get("context")
+            self.assertIsNotNone(context)
+            self.assertTrue(context.check_hostname)
+            self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+            self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
 
     def test_a_newer_jm_component_is_offered_without_a_new_jmfolio(self):
         self.publish_component()
