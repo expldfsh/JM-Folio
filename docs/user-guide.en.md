@@ -19,7 +19,7 @@ Get the file for your computer from [GitHub Releases](https://github.com/expldfs
 | Windows 10 or later, x64 | `windows-x64-setup.exe` | Run the installer. The default is a folder you own. Desktop and Start menu shortcuts are unchecked by default. For the portable version, extract `windows-x64.zip` and run `JMFolio.exe`. |
 | macOS 15 or later, Apple silicon | `macos-arm64.dmg` | Open the disk image, drag the **whole JMFolio folder** into Applications, then open the app inside it. |
 | macOS 15 or later, Intel | `macos-x86_64.dmg` | Follow the same steps. Check the chip under Apple menu → About This Mac. If using the ZIP, put the app inside a writable folder of its own. |
-| Linux x64, glibc 2.39 or later | `linux-x64.tar.gz` | Extract and run `JMFolio/JMFolio`. Run `./JMFolio --install-launcher` in the program folder to create `JMFolio.desktop` there. To add it to your menu, name its directory, for example `./JMFolio --install-launcher "$HOME/.local/share/applications"`. |
+| Linux x64, glibc 2.39 or later | `linux-x64.tar.gz` | Extract and run `JMFolio/JMFolio`. The interface uses the system's Fontconfig and FreeType. Opening links requires `xdg-open` or `gio`. Run `./JMFolio --install-launcher` in the program folder to create `JMFolio.desktop` there. To add it to your menu, name its directory, for example `./JMFolio --install-launcher "$HOME/.local/share/applications"`. |
 
 If your system asks about the app on first launch, make sure you downloaded your copy from this project's release page. On Windows, SmartScreen shows launch options under **More info**. On macOS, after trying to open the app, look in **System Settings → Privacy & Security**. [Apple's guide to opening apps](https://support.apple.com/en-us/102445)
 

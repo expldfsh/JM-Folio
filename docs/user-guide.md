@@ -19,7 +19,7 @@ JMFolio 是一款[开源桌面漫画阅读器](../README.md#license)。选好书
 | Windows 10 或更新版本，x64 | `windows-x64-setup.exe` | 双击安装。默认装在自己的用户目录，桌面和开始菜单快捷方式默认不勾选。免安装请选择 `windows-x64.zip`，解压后运行 `JMFolio.exe`。 |
 | macOS 15 或更新版本，Apple 芯片 | `macos-arm64.dmg` | 打开 DMG，把里面的 **JMFolio 文件夹**整个拖到「应用程序」，再打开文件夹里的 App。 |
 | macOS 15 或更新版本，Intel | `macos-x86_64.dmg` | 同上。在苹果菜单的「关于本机」查看芯片。如果使用 ZIP，把 App 放在自己建的可写文件夹里再打开。 |
-| Linux x64，glibc 2.39 或更新版本 | `linux-x64.tar.gz` | 解压后运行 `JMFolio/JMFolio`。在程序文件夹里运行 `./JMFolio --install-launcher` 会在旁边生成 `JMFolio.desktop`。要加到自己的应用菜单，请指定目标目录，例如 `./JMFolio --install-launcher "$HOME/.local/share/applications"`。 |
+| Linux x64，glibc 2.39 或更新版本 | `linux-x64.tar.gz` | 解压后运行 `JMFolio/JMFolio`。界面使用系统的 Fontconfig 和 FreeType，打开网页需要 `xdg-open` 或 `gio`。在程序文件夹里运行 `./JMFolio --install-launcher` 会在旁边生成 `JMFolio.desktop`。要加到自己的应用菜单，请指定目标目录，例如 `./JMFolio --install-launcher "$HOME/.local/share/applications"`。 |
 
 首次打开若出现系统来源提示，先核对文件来自本项目的发布页。Windows 可在 SmartScreen 的「更多信息」中查看启动选项。macOS 可在尝试打开后到「系统设置 → 隐私与安全性」查看这次被拦截的 App。[Apple 对首次打开 App 的说明](https://support.apple.com/zh-cn/102445)
 
