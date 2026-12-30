@@ -45,6 +45,12 @@ a = Analysis(
     hiddenimports=["tesserocr", "Crypto.PublicKey._edwards", "jmfolio.jm.jm_source", "PIL._tkinter_finder", "keyring.backends." + keyring_backend],
     noarchive=False,
 )
+if sys.platform.startswith("linux"):
+    # Tk reads the host's /etc/fonts configuration. The build machine's Fontconfig
+    # may predate the syntax used there. Keep Pillow's private, renamed FreeType.
+    system_fonts = ("libfontconfig.so", "libfreetype.so")
+    a.binaries = [entry for entry in a.binaries if not entry[0].startswith(system_fonts)]
+    a.datas = [entry for entry in a.datas if not entry[0].startswith(system_fonts)]  # symlinks
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

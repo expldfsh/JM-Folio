@@ -95,6 +95,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb desktop-file-utils
+          # Updates need a CA bundle even if OpenSSL's build-time paths do not exist.
+          test -s dist/JMFolio/_internal/certifi/cacert.pem
+          # Tk must use the same Fontconfig as the desktop's font configuration.
+          if compgen -G 'dist/JMFolio/_internal/libfontconfig.so*' || compgen -G 'dist/JMFolio/_internal/libfreetype.so*'; then
+            echo "::error::The Linux package contains a system font library"
+            exit 1
+          fi
           launcher=$(dist/JMFolio/JMFolio --install-launcher "$RUNNER_TEMP/menu test")
           desktop-file-validate "$launcher"
           cmp assets/JMFolio-128.png dist/JMFolio/_internal/assets/JMFolio-128.png
