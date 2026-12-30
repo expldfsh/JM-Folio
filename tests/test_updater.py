@@ -6,6 +6,7 @@ import ssl
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -126,6 +127,22 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue(context.check_hostname)
             self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
             self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+
+    def test_explicit_linux_trust_store_is_respected_and_rejected_certificates_stop_the_check(self):
+        for variable in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+            error = urllib.error.URLError(ssl.SSLCertVerificationError("untrusted issuer"))
+            with (
+                self.subTest(variable=variable),
+                patch.object(updater, "FROZEN", True),
+                patch.object(sys, "platform", "linux"),
+                patch.dict(os.environ, {variable: "/custom/trust"}),
+                patch("urllib.request.urlopen", side_effect=error) as get,
+            ):
+                with self.assertRaises(updater.UpdateError) as caught:
+                    updater.check_list()
+                get.assert_called_once()
+                self.assertIsNone(get.call_args.kwargs.get("context"))
+                self.assertIs(caught.exception.__cause__, error)
 
     def test_a_newer_jm_component_is_offered_without_a_new_jmfolio(self):
         self.publish_component()
